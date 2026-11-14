@@ -12,7 +12,8 @@ the state of the kept supermodes, each squeezed in ``x``, as a
    then ``"waveguide output coupling"``;
 4. ``"excess antisqueezing"`` (kind ``"excess"``), if asked: added ``p`` noise at the output.
 
-**SPOPO** below threshold (Patera et al. 2010; Collett and Gardiner 1984). The supermodes of the
+**SPOPO** below threshold (Patera et al., Eur. Phys. J. D 56, 123, 2010; Collett and Gardiner,
+Phys. Rev. A 30, 1386, 1984; CONVENTIONS.md, "Sources and errata"). The supermodes of the
 cavity are those of the single-pass JSA; supermode ``k`` sees the pump parameter
 ``σ_k = σ s_k/s₀`` (``σ = √(P/P_thr)``, threshold of supermode 0 at ``σ = 1``). At analysis
 (sideband) frequency ``Ω``, with cavity half width ``γ`` and escape efficiency ``η``, the output

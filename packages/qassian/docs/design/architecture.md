@@ -66,8 +66,9 @@ an adapter in `qassian.backends.qttlind`.
 *Consequences.* qttlind is an optional extra (`qassian[qttlind]`); everything else works with NumPy
 and SciPy alone. Features qttlind lacks (an `interferometer` or general `(X, Y)` channel
 instruction, multimode homodyne) are **worked around in the adapter** — Clements decomposition into
-beam splitters and rotations, explicit refusal with a precise error otherwise — and listed in
-`docs/design/qttlind_interface.md` for a possible qttlind 2.1, decided later.
+beam splitters and rotations, explicit refusal with a precise error otherwise — and will be listed
+in `docs/design/qttlind_interface.md` (written with the adapter session, not yet present) for a
+possible qttlind 2.1, decided later.
 
 ### D2. An independent Gaussian engine, cross-validated against qttlind's, and switchable
 
@@ -131,3 +132,11 @@ Gaussian channels, to first order otherwise, and labelled as such.
 *Decision.* The work is split into sessions S00–S38 (`PROGRESS.md`), each one branch with its tests
 and changelog entry, merged with `--no-ff` only when every gate is green, and reviewed by the
 project owner before the next session starts.
+
+## 5. Known deviations from this page
+
+Recorded by the audit of S00–S11; each is removed by the session named.
+
+| Deviation | Where | Resolved by |
+| --- | --- | --- |
+| `FockState`, a state representation (layer 2 by section 3), is defined in layer 4 next to the backend that uses it. | `qassian/backends/fock.py` | the session that creates `qassian.fock` |
