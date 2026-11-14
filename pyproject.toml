@@ -1,23 +1,23 @@
 # Monorepo root: a *virtual* uv workspace (no package of its own).
 #
 #   packages/qttlind  -- QTT Lindblad solver + CV extension (imported with its history, v2.0.0)
-#   packages/cvsim    -- hardware-aware continuous-variable simulator (this project)
+#   packages/qassian    -- hardware-aware continuous-variable simulator (this project)
 #
 # One lockfile (uv.lock) for both. `uv sync` installs both packages (editable) with the dev and
 # notebook tools; each package keeps its own pytest / ruff / mypy configuration in its own
 # pyproject.toml, so commands are run from the package directory (see CONTRIBUTING.md).
 
 [tool.uv.workspace]
-members = ["packages/qttlind", "packages/cvsim"]
+members = ["packages/qttlind", "packages/qassian"]
 
 [tool.uv.sources]
 qttlind = { workspace = true }
-cvsim = { workspace = true }
+qassian = { workspace = true }
 
 [dependency-groups]
 dev = [
     "qttlind",
-    "cvsim[qttlind,compare]",
+    "qassian[qttlind,compare]",
     "pytest>=8.0",
     "pytest-cov>=5.0",
     "hypothesis>=6.100",
