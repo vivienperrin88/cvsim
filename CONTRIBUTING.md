@@ -10,7 +10,7 @@ git switch main && git pull
 git switch -c feat/gaussian-channels          # <type>/<topic>; one session = one branch
 # ... implement, test, commit often ...
 uv run ruff check && uv run ruff format --check            # from the root: both packages
-(cd packages/cvsim   && uv run mypy && uv run pytest)
+(cd packages/qassian   && uv run mypy && uv run pytest)
 (cd packages/qttlind && uv run mypy && uv run pytest)      # when qttlind or the adapter changed
 git switch main && git merge --no-ff feat/gaussian-channels
 ```
@@ -21,8 +21,8 @@ Small and focused, tests included, [Conventional Commits](https://www.convention
 with the package in the scope when it is not obvious:
 
 ```
-feat(cvsim/gaussian): thermal-loss channel with ledger entry
-test(cvsim/contract): squeezing agrees with qttlind.gaussian on random inputs
+feat(qassian/gaussian): thermal-loss channel with ledger entry
+test(qassian/contract): squeezing agrees with qttlind.gaussian on random inputs
 fix(qttlind/circuits): ...
 build: bump numpy
 ```
@@ -38,23 +38,23 @@ them once with `uv run pre-commit install`. Notebooks are committed **with** the
       expected and what was received; there is a test for it.
 - [ ] New numerics are checked against an independent reference (dense oracle, closed form, the
       other Gaussian engine, a measured convergence order) — values, not just "it runs".
-- [ ] **Reference baselines (cvsim, every session):** every Gaussian or CV feature that The Walrus
+- [ ] **Reference baselines (qassian, every session):** every Gaussian or CV feature that The Walrus
       or MrMustard also implements is compared with both in `tests/contract`
-      (markers `thewalrus`, `mrmustard`; `packages/cvsim/tools/setup_reference_envs.sh` builds the
+      (markers `thewalrus`, `mrmustard`; `packages/qassian/tools/setup_reference_envs.sh` builds the
       MrMustard environment), with the convention mapping stated in the test. A disagreement is
       arbitrated by the Fock oracle or a closed form; an upstream error becomes an
       `xfail(strict=True)` test naming it. `docs/design/equivalence.md` is updated in the same
       session, including what neither library offers and how that part is checked instead.
 - [ ] No `numpy.linalg` / `scipy.linalg` call outside the package's `core/linalg.py` on a hot path.
-- [ ] A module imports only from its own layer or lower ones (`cvsim._layers`; enforced by
-      `tests/test_guards.py` in cvsim, by review in qttlind).
+- [ ] A module imports only from its own layer or lower ones (`qassian._layers`; enforced by
+      `tests/test_guards.py` in qassian, by review in qttlind).
 - [ ] `ruff`, `ruff format --check` and `mypy` are clean; the docs build with `-W`.
 - [ ] The package's `CHANGELOG.md` has an entry under "Unreleased"; `PROGRESS.md` is updated.
 
 ## Dependencies
 
 ```bash
-uv add --package cvsim <package>       # runtime dependency of one package (keep cvsim at NumPy/SciPy)
+uv add --package qassian <package>       # runtime dependency of one package (keep qassian at NumPy/SciPy)
 uv add --dev <package>                 # development tool (root dev group)
 uv lock --upgrade-package numpy        # bump one package deliberately
 ```

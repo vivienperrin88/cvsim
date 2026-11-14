@@ -7,7 +7,7 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Changed
 
-- Repository: qttlind now lives in `packages/qttlind` of the cvsim monorepo (uv workspace, one
+- Repository: qttlind now lives in `packages/qttlind` of the qassian monorepo (uv workspace, one
   root `uv.lock`); CI, pre-commit and `.python-version` moved to the repository root. The
   package itself is unchanged.
 
