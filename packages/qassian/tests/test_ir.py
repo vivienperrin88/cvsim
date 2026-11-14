@@ -185,3 +185,67 @@ class TestProgram:
 
     def test_repr(self):
         assert repr(Program(2, name="x") >> op("S", 0, r=Parameter("a"))) == "Program 'x'(modes=2, ops=1, free=['a'])"
+
+
+class TestOpValidationAndEquality:
+    """Audit S00-S11: every validation branch of the registry and every way two ops can differ."""
+
+    @pytest.mark.parametrize("name", ["1a", "a-b", ""])
+    def test_parameter_name_must_be_an_identifier(self, name):
+        """A free parameter is bound by keyword, so its name must be usable as one."""
+        with pytest.raises(InputError, match="identifier"):
+            Parameter(name)
+        assert repr(Parameter("theta_1")) == "Parameter('theta_1')"
+
+    @pytest.mark.parametrize(
+        ("call", "match"),
+        [
+            (lambda: op("D", 0, alpha="a"), "must be a number, got str"),
+            (lambda: op("Interferometer", (0, 1), U=np.ones((2, 3))), r"square matrix, got shape \(2, 3\)"),
+            (lambda: op("Interferometer", (0, 1), U=np.array([[1.0, np.nan], [0.0, 1.0]])), "non-finite"),
+        ],
+    )
+    def test_parameter_checks_say_what_was_received(self, call, match):
+        """Wrong type, wrong shape and non-finite entries each raise InputError naming the value."""
+        with pytest.raises(InputError, match=match):
+            call()
+
+    def test_numpy_scalars_are_stored_as_python_numbers(self):
+        """NumPy scalars are frozen to the built-in types, so JSON and equality do not depend on dtype."""
+        n = op("Fock", 0, n=np.int64(2)).params["n"]
+        theta = op("R", 0, theta=np.float32(0.5)).params["theta"]
+        assert type(n) is int and n == 2
+        assert type(theta) is float and theta == 0.5
+
+    def test_ops_differ_by_modes_scalars_or_arrays(self):
+        """Equality compares name, modes, provenance and every parameter (arrays element-wise)."""
+        r = op("R", 0, theta=0.1)
+        assert r == op("R", 0, theta=0.1)
+        assert r != op("R", 1, theta=0.1)
+        assert r != op("R", 0, theta=0.2)
+        assert r != op("R", 0, theta=0.1, component="shaper")
+        assert r.__eq__("R") is NotImplemented
+        u1, u2 = np.eye(2), np.array([[0.0, 1.0], [1.0, 0.0]])
+        assert op("Interferometer", (0, 1), U=u1) == op("Interferometer", (0, 1), U=u1.copy())
+        assert op("Interferometer", (0, 1), U=u1) != op("Interferometer", (0, 1), U=u2)
+
+
+class TestProgramValidationAndEquality:
+    """Audit S00-S11: the remaining construction errors and comparisons of a program."""
+
+    def test_empty_register_is_refused(self):
+        """A program needs at least one mode, given as a count or as names."""
+        with pytest.raises(InputError, match="at least one mode"):
+            Program([])
+
+    def test_composition_needs_equal_registers(self):
+        """``a >> b`` joins programs on the same register; the message gives both sizes."""
+        with pytest.raises(InputError, match="1 and 2 modes"):
+            Program(1) >> Program(2)
+
+    def test_name_and_comparison(self):
+        """The label is kept and takes part in equality; other types are not equal."""
+        p = Program(1, name="probe")
+        assert p.name == "probe"
+        assert p == Program(1, name="probe") and p != Program(1)
+        assert p.__eq__(3) is NotImplemented

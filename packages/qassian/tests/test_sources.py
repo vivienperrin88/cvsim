@@ -508,3 +508,11 @@ class TestValidation:
         for n in (np.True_, 64.5, np.array([64]), "64"):
             with pytest.raises(InputError, match="integer"):
                 jsa.FrequencyGrid.centered(n, 1.0)
+
+
+def test_opo_oracle_refuses_parameters_outside_its_model():
+    """The oracle is valid below threshold only (``0 <= σ < 1``, ``0 < η <= 1``)."""
+    with pytest.raises(ValueError, match="need 0 <= pump < 1"):
+        ref.opo_spectra(1.2, 0.9, [0.0])
+    with pytest.raises(ValueError, match="escape_efficiency"):
+        ref.opo_spectra(0.5, 0.0, [0.0])

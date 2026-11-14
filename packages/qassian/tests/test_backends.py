@@ -167,7 +167,10 @@ def test_sampling_is_reproducible_and_distributed_correctly():
     bare = Program(1) >> op("Squeezed", 0, r=0.4) >> op("Homodyne", 0, phi=0.3)
     draws = np.array([FockBackend(30).run(bare, rng=rng).outcomes[0].value for _ in range(3000)])
     var = (math.cos(0.3) ** 2 * math.exp(-0.8) + math.sin(0.3) ** 2 * math.exp(0.8)) / 2
-    assert abs(draws.mean()) < 0.05 and abs(draws.var() / var - 1) < 0.08
+    # Gaussian outcomes: 5σ on the sample mean (variance var/N) and on the sample variance
+    # (relative standard deviation √(2/(N − 1)))
+    assert abs(draws.mean()) < 5 * math.sqrt(var / draws.size)
+    assert abs(draws.var() / var - 1) < 5 * math.sqrt(2 / (draws.size - 1))
     assert exact.log_density == pytest.approx(math.log(exact.outcomes[0].density))
 
 
@@ -229,3 +232,17 @@ def test_invalid_construction_and_options():
     with pytest.raises(InputError, match="Program"):
         GaussianBackend().run("program")  # type: ignore[arg-type]
     GaussianBackend().check(Program(1) >> op("Homodyne", 0))  # check() does not need the rng
+
+
+def test_fock_backend_lists_what_it_runs():
+    """The Fock backend runs every IR operation, the non-Gaussian ones included."""
+    supported = FockBackend(5).supported
+    assert {"Fock", "Kerr", "PNR", "Threshold", "Homodyne", "Symplectic"} <= set(supported)
+
+
+def test_amplifier_of_unit_gain_is_the_identity_on_the_fock_backend():
+    """``G = 1`` adds no photon: the coherent state keeps ``⟨n⟩ = |α|²`` and its purity."""
+    prog = Program(1) >> op("Coherent", 0, alpha=0.4) >> op("Amplifier", 0, gain=1.0)
+    state = FockBackend(12).run(prog).state
+    assert math.isclose(state.mean_photons()[0], 0.16, abs_tol=1e-10)
+    assert math.isclose(state.purity(), 1.0, abs_tol=1e-10)

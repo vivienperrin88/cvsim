@@ -302,3 +302,44 @@ class TestLedger:
     def test_start_needs_a_state(self):
         with pytest.raises(InputError):
             NoiseLedger.start(np.eye(2))
+
+
+class TestConstructionErrors:
+    """Audit S00-S11: the construction errors that had no test."""
+
+    def test_matrices_must_be_real_and_finite(self):
+        """``X`` and ``Y`` are real matrices: complex or non-finite input is refused by name."""
+        with pytest.raises(InputError, match="X must be real and finite"):
+            C(1j * np.eye(2), np.zeros((2, 2)))
+        with pytest.raises(InputError, match="Y must be real and finite"):
+            C(np.eye(2), np.full((2, 2), np.inf))
+
+    def test_amplifier_noise_must_be_non_negative(self):
+        """The idler of an amplifier holds ``nbar >= 0`` thermal photons."""
+        with pytest.raises(InputError, match=r"nbar must be >= 0, got -0\.1"):
+            C.amplifier(2.0, nbar=-0.1)
+
+    def test_transfer_matrix_must_be_square(self):
+        """A lossy linear network maps M modes to M modes."""
+        with pytest.raises(ShapeError, match=r"square matrix, got shape \(2, 3\)"):
+            C.from_transfer(np.ones((2, 3)))
+
+    def test_ancilla_gate_must_be_symplectic(self):
+        """The gate coupling system and ancilla must be a Gaussian unitary."""
+        with pytest.raises(InputError, match="not symplectic"):
+            C.from_ancilla(2.0 * np.eye(4), GaussianState.vacuum(1))
+
+    def test_apply_channel_is_the_loss_closed_form(self):
+        """``apply_channel``: loss η takes |α⟩ to |√η α⟩, still at the vacuum covariance."""
+        eta, alpha = 0.36, 0.8 - 0.3j
+        out = channels.apply_channel(GaussianState.coherent(alpha), C.loss(eta))
+        assert np.allclose(out.mean, math.sqrt(eta) * cv.displacement_vector(alpha), atol=1e-14)
+        assert np.allclose(out.cov, 0.5 * np.eye(2), atol=1e-14)
+
+
+def test_transmissivities_list_only_loss_like_steps():
+    """Additive noise has no transmissivity: only the loss ``η = 0.5`` is reported."""
+    led = NoiseLedger.start(GaussianState.squeezed(0.5))
+    led = led.channel(C.loss(0.5), component="path", kind="loss")
+    led = led.channel(C.additive_noise(0.1), component="electronics", kind="electronic")
+    assert led.transmissivities() == pytest.approx({"path": 0.5}, abs=1e-15)

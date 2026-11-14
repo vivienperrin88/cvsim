@@ -134,19 +134,37 @@ class TestBehaviour:
         assert res.state is None and math.isclose(res.mean[0], math.sqrt(2) * 0.5)
 
     def test_sampling_statistics(self, rng):
+        """Sampled outcomes follow the predicted Gaussian: means and covariances within 5σ.
+
+        For ``N`` Gaussian samples of covariance ``Σ`` the sample mean has variance ``Σ_ii/N`` and the
+        sample covariance ``(Σ_ii Σ_jj + Σ_ij²)/(N − 1)``; 5σ on each of the few entries compared
+        is a false-alarm probability below ``1e-5`` (and the seed is fixed).
+        """
         s = GaussianState.from_symplectic(
             sy.random_symplectic(rng, 3), nu=[0.6, 0.8, 1.0], mean=[0.3, -0.2, 0.1, 0.0, 0.5, -0.4]
         )
-        samples = measure.sample_homodyne(s, [0, 2], [0.2, 1.1], 40000, rng, efficiency=0.9, electronic=0.05)
+        shots = 40000
+        samples = measure.sample_homodyne(s, [0, 2], [0.2, 1.1], shots, rng, efficiency=0.9, electronic=0.05)
         res = measure.homodyne(s, [0, 2], [0.2, 1.1], efficiency=0.9, electronic=0.05, outcome=[0.0, 0.0])
-        assert np.allclose(samples.mean(axis=0), res.mean, atol=0.03)
-        assert np.allclose(np.cov(samples.T), res.cov, rtol=0.05, atol=0.02)
+        variances = np.diag(res.cov)
+        assert np.all(np.abs(samples.mean(axis=0) - res.mean) < 5 * np.sqrt(variances / shots))
+        cov_sigma = np.sqrt((np.outer(variances, variances) + res.cov**2) / (shots - 1))
+        assert np.all(np.abs(np.cov(samples.T) - res.cov) < 5 * cov_sigma)
+        single = measure.homodyne(s, 1, 0.5, outcome=0.0)
         draws = np.array([measure.homodyne(s, 1, 0.5, rng=rng).outcome for _ in range(4000)])
-        assert abs(draws.mean() - measure.homodyne(s, 1, 0.5, outcome=0.0).mean[0]) < 0.06
+        assert abs(draws.mean() - single.mean[0]) < 5 * math.sqrt(single.cov[0, 0] / draws.size)
 
     def test_heterodyne_sampling_returns_alpha(self, rng):
-        res = measure.heterodyne(GaussianState.coherent(0.4 + 0.3j), 0, rng=rng)
-        assert isinstance(res.outcome, complex)
+        """Heterodyne outcomes of ``|α⟩`` follow its Husimi function: mean ``α``, variance ½ per
+        quadrature of ``α`` (5σ on the mean of 2000 draws)."""
+        alpha, shots = 0.4 + 0.3j, 2000
+        state = GaussianState.coherent(alpha)
+        draws = np.array([measure.heterodyne(state, 0, rng=rng).outcome for _ in range(shots)])
+        assert isinstance(measure.heterodyne(state, 0, rng=rng).outcome, complex)
+        tolerance = 5 * math.sqrt(0.5 / shots)
+        assert abs(draws.real.mean() - alpha.real) < tolerance
+        assert abs(draws.imag.mean() - alpha.imag) < tolerance
+        assert abs(draws.real.var() - 0.5) < 5 * 0.5 * math.sqrt(2 / (shots - 1))
 
 
 class TestLocalOscillator:

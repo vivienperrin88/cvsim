@@ -438,3 +438,32 @@ class TestValidation:
 
     def test_repr(self):
         assert repr(GaussianState.vacuum(2)) == "GaussianState(modes=2, purity=1, photons=0)"
+
+
+class TestConstructionErrors:
+    """Audit S00-S11: the construction errors and the limiting value that had no test."""
+
+    def test_non_finite_parameters_are_refused(self):
+        """Amplitudes, thermal occupations and squeezing parameters must be finite."""
+        with pytest.raises(InputError, match="alpha has non-finite entries"):
+            GaussianState.coherent([1.0, math.inf])
+
+    def test_from_symplectic_needs_a_2m_square_matrix(self):
+        """The symplectic matrix fixes the number of modes."""
+        with pytest.raises(ShapeError, match=r"2M x 2M, got shape \(2, 3\)"):
+            GaussianState.from_symplectic(np.ones((2, 3)))
+
+    def test_product_needs_a_state(self):
+        """An empty tensor product has no mode."""
+        with pytest.raises(InputError, match="at least one state"):
+            GaussianState.product()
+
+    def test_fidelity_of_far_apart_coherent_states_underflows_to_zero(self):
+        """``F = exp(−|α − β|²)``: for |α − β| = 40 it is ``e^{−1600}``, below the smallest double."""
+        assert GaussianState.coherent(0.0).fidelity(GaussianState.coherent(40.0)) == 0.0
+
+    def test_fidelity_is_zero_when_a_pure_mode_has_no_overlap(self):
+        """Pure ⊗ mixed against displaced ⊗ mixed: the pure mode alone gives ``e^{−1600}`` → 0."""
+        a = GaussianState.product(GaussianState.vacuum(1), GaussianState.thermal(0.5))
+        b = GaussianState.product(GaussianState.coherent(40.0), GaussianState.thermal(0.5))
+        assert a.fidelity(b) == 0.0
