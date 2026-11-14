@@ -27,7 +27,7 @@ from ..core import linalg as la
 from ..errors import CutoffWarning, InputError
 from ..gaussian import symplectic as sy
 from ..ir import Op, Program
-from .base import Outcome, Result, check_runnable
+from .base import Outcome, Result, check_runnable, require_rng
 
 __all__ = ["FockBackend", "FockState"]
 
@@ -48,8 +48,7 @@ def _hermite_functions(N: int, q: np.ndarray) -> np.ndarray:
     """``ψ_n(q) = ⟨q|n⟩`` (ħ = 1), shape ``(N, len(q))``."""
     psi = np.zeros((N, q.size))
     psi[0] = math.pi**-0.25 * np.exp(-(q**2) / 2)
-    if N > 1:
-        psi[1] = math.sqrt(2.0) * q * psi[0]
+    psi[1] = math.sqrt(2.0) * q * psi[0]  # N >= 2: the backend refuses smaller cutoffs
     for n in range(2, N):
         psi[n] = math.sqrt(2.0 / n) * q * psi[n - 1] - math.sqrt((n - 1) / n) * psi[n - 2]
     return psi
@@ -158,7 +157,6 @@ class FockBackend:
         N = self.cutoff
         self._a = _destroy(N)
         self._ad = self._a.conj().T
-        self._n = np.diag(np.arange(N, dtype=float)).astype(complex)
         self._x = (self._a + self._ad) / math.sqrt(2)
         self._p = (self._a - self._ad) / (1j * math.sqrt(2))
         self._I = np.eye(N, dtype=complex)
@@ -168,17 +166,15 @@ class FockBackend:
         """Operation names this backend runs."""
         return _SUPPORTED
 
-    def check(self, program: Program, rng: np.random.Generator | None = None) -> None:
+    def check(self, program: Program) -> None:
         """Raise ``InputError`` naming the first operation this backend cannot run.
 
         Parameters
         ----------
         program
             Bound program.
-        rng
-            The generator the run will get.
         """
-        check_runnable(program, _SUPPORTED, self.name, rng if rng is not None else np.random.default_rng(0))
+        check_runnable(program, _SUPPORTED, self.name)
         for k, o in enumerate(program.ops):
             if o.name == "Heterodyne" and o.params["outcome"] is None:
                 raise InputError(f"{self.name} cannot sample operation {k} (Heterodyne): give its outcome")
@@ -353,8 +349,8 @@ class FockBackend:
         rng
             Generator for sampled homodyne outcomes.
         """
-        self.check(program, rng)
-        check_runnable(program, _SUPPORTED, self.name, rng)
+        self.check(program)
+        require_rng(program, rng)
         N, M = self.cutoff, program.num_modes
         vac = np.zeros((N, N), dtype=complex)
         vac[0, 0] = 1

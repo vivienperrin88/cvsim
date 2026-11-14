@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
@@ -20,7 +20,7 @@ import numpy as np
 from ..errors import InputError
 from ..ir import Op, Program
 
-__all__ = ["Backend", "Outcome", "Result", "check_runnable"]
+__all__ = ["Backend", "Outcome", "Result", "check_runnable", "require_rng"]
 
 
 @dataclass(frozen=True)
@@ -49,7 +49,6 @@ class Result:
     outcomes: tuple[Outcome, ...] = ()
     backend: str = ""
     ledger: Any = None
-    info: dict[str, Any] = field(default_factory=dict)
 
     @property
     def log_density(self) -> float:
@@ -76,8 +75,8 @@ class Backend(Protocol):
         ...
 
 
-def check_runnable(program: Program, supported: Sequence[str], backend: str, rng: np.random.Generator | None) -> None:
-    """Common checks: a :class:`Program`, bound, only ``supported`` operations, ``rng`` when sampling.
+def check_runnable(program: Program, supported: Sequence[str], backend: str) -> None:
+    """Common checks before a run: a :class:`Program`, bound, with only ``supported`` operations.
 
     Parameters
     ----------
@@ -87,8 +86,6 @@ def check_runnable(program: Program, supported: Sequence[str], backend: str, rng
         Operation names the backend runs.
     backend
         Its name, for messages.
-    rng
-        The generator the run will get (``None`` if none).
     """
     if not isinstance(program, Program):
         raise InputError(f"expected a qassian.ir.Program, got {type(program).__name__}")
@@ -97,6 +94,18 @@ def check_runnable(program: Program, supported: Sequence[str], backend: str, rng
     for k, o in enumerate(program.ops):
         if o.name not in supported:
             raise InputError(f"{backend} cannot run operation {k} ({o.name}); it supports {sorted(supported)}")
+
+
+def require_rng(program: Program, rng: np.random.Generator | None) -> None:
+    """Raise ``InputError`` if ``program`` samples a measurement outcome and no generator is given.
+
+    Parameters
+    ----------
+    program
+        The program about to run.
+    rng
+        The generator the run will get (``None`` if none).
+    """
     if rng is None and any(_sampled(o) for o in program.ops):
         raise InputError("program samples a measurement outcome: pass rng=np.random.default_rng(seed)")
 
