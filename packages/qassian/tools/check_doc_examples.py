@@ -15,7 +15,19 @@ import traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = ["README.md", "docs/index.md", "docs/quickstart.md"]
+FILES = [
+    "README.md",
+    "docs/index.md",
+    "docs/quickstart.md",
+    "docs/guide/conventions.md",
+    "docs/guide/states.md",
+    "docs/guide/gates.md",
+    "docs/guide/channels.md",
+    "docs/guide/measurements.md",
+    "docs/guide/programs.md",
+    "docs/guide/photon_counting.md",
+    "docs/guide/sources.md",
+]
 BLOCK = re.compile(r"```python\n(.*?)```", re.S)
 
 
