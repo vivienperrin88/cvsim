@@ -200,6 +200,23 @@ angular frequencies in rad/s; `NM`, `MM`, `FS`, `MHZ`, … are scale factors (`2
   hash by identity; `SPOPO`, `Waveguide`, `Pump`, `PhaseMatching` compare their fields.
 * **Ledger order**: squeezing gate → gain fluctuations → source losses → excess antisqueezing.
 
+## Sources and errata
+
+Papers the formulas are taken from, and any typo or convention difference found in them. A formula
+is implemented only after an independent re-derivation; a published error gets a test that would
+fail with the printed version.
+
+| Formula | Source | Conversion to qassian | Status |
+| --- | --- | --- | --- |
+| SPOPO supermodes, `σ_k = σ s_k/s₀` | G. Patera, N. Treps, C. Fabre, G. J. de Valcárcel, Eur. Phys. J. D 56, 123 (2010) | supermodes = Takagi vectors of the JSA; threshold of supermode 0 at `σ = 1` | re-derived; equation numbers not yet checked against the paper |
+| OPO output spectra `S_∓(Ω)` | M. J. Collett, C. W. Gardiner, Phys. Rev. A 30, 1386 (1984) | shot-noise units; booked as squeezing `r_k(Ω)` then loss `η` (identical spectra) | re-derived (input–output oracle `reference.sources.opo_spectra`); equation numbers not yet checked |
+| `sinc x ≈ exp(−γ x²)`, `γ = 0.193` | W. P. Grice, A. B. U'Ren, I. A. Walmsley, Phys. Rev. A 64, 063815 (2001); A. B. U'Ren et al., Laser Phys. 15, 146 (2005) | equal amplitude FWHM: `γ = ln 2/1.8955² = 0.1929` | checked numerically |
+| Mixed-state fidelity | L. Banchi, S. L. Braunstein, S. Pirandola, Phys. Rev. Lett. 115, 260501 (2015) | ħ = 1, xxpp; pure modes removed first (the closed form is singular at `ν = ½`) | checked against the Fock oracle; equation numbers not yet checked |
+| Rectangular mesh | W. R. Clements et al., Optica 3, 1460 (2016) | cell and phase conventions of "Decompositions" | reconstruction tests |
+| Waveguide with distributed loss | own derivation (`dV/dz = A V + V Aᵀ + (κ/2) I`) | — | Van Loan oracle `reference.sources.lossy_multimode_squeezer` |
+
+No error has been found in a cited paper so far.
+
 ## Figures of merit **[tested]**
 
 `qassian.gaussian.GaussianState`, checked against the Fock oracle and, where it has them, qttlind:

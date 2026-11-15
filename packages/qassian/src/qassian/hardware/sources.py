@@ -12,7 +12,8 @@ the state of the kept supermodes, each squeezed in ``x``, as a
    then ``"waveguide output coupling"``;
 4. ``"excess antisqueezing"`` (kind ``"excess"``), if asked: added ``p`` noise at the output.
 
-**SPOPO** below threshold (Patera et al. 2010; Collett and Gardiner 1984). The supermodes of the
+**SPOPO** below threshold (Patera et al., Eur. Phys. J. D 56, 123, 2010; Collett and Gardiner,
+Phys. Rev. A 30, 1386, 1984; CONVENTIONS.md, "Sources and errata"). The supermodes of the
 cavity are those of the single-pass JSA; supermode ``k`` sees the pump parameter
 ``σ_k = σ s_k/s₀`` (``σ = √(P/P_thr)``, threshold of supermode 0 at ``σ = 1``). At analysis
 (sideband) frequency ``Ω``, with cavity half width ``γ`` and escape efficiency ``η``, the output
@@ -298,6 +299,7 @@ class SPOPO:
         anti = 1.0 + eta * 4 * sk / ((1 - sk) ** 2 + x2)
         return Spectrum(w, sq, anti)
 
+    @property
     def threshold_power_ratio(self) -> float:
         """``P/P_thr = σ²``."""
         return float(self.pump) ** 2
@@ -364,15 +366,14 @@ class Waveguide:
         """``η = e^{−κℓ}``."""
         return math.exp(-self.attenuation_length)
 
-    @property
     def squeezing_parameters(self) -> FloatArray:
-        """Lossless squeezing ``r_k = r₀ s_k/s₀`` of the kept supermodes."""
+        """Lossless squeezing ``r_k = r₀ s_k/s₀`` of the kept supermodes (a method, as for the SPOPO)."""
         return self.supermodes.squeezing(self.r0)
 
     def effective_transmissivity(self) -> FloatArray:
         """Lumped transmissivity that, after lossless squeezing ``r_k``, costs the same squeezing as
         the distributed loss: ``η_eff = (1 − 2V_x)/(1 − e^{−2r_k})`` (``nan`` where ``r_k = 0``)."""
-        r = self.squeezing_parameters
+        r = self.squeezing_parameters()
         yx, _ = waveguide_propagation(r, self.attenuation_length)
         vx = 0.5 * self.propagation_transmissivity * np.exp(-2 * r) + yx
         with np.errstate(invalid="ignore", divide="ignore"):
@@ -389,7 +390,7 @@ class Waveguide:
             exact.
         """
         ex = ExcessNoise() if excess is None else excess
-        r = self.squeezing_parameters
+        r = self.squeezing_parameters()
         M = r.size
         a = self.attenuation_length
         if ex.gain_rms > 0:

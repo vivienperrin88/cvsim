@@ -107,7 +107,7 @@ def test_waveguide_converges_to_thewalrus_slices(tw, sm):
     wg = sources.Waveguide(sm, length=0.02, loss_db_per_cm=1.5, r0=1.0, output_coupling=0.9)
     exact = to_ref(np.zeros(2 * sm.grid.size), wg.output().in_pixel_basis().cov)[1]
     n, M = sm.grid.size, sm.kept
-    r = wg.squeezing_parameters
+    r = wg.squeezing_parameters()
     half = math.exp(-wg.attenuation_length / 2)
 
     def sliced(N: int) -> np.ndarray:
@@ -154,7 +154,7 @@ def test_waveguide_converges_to_mrmustard_slices(sm):
     wg = sources.Waveguide(sm, length=0.02, loss_db_per_cm=1.5, r0=1.0, output_coupling=1.0)
     out = wg.output()
     M = out.num_modes
-    r = wg.squeezing_parameters
+    r = wg.squeezing_parameters()
     half = math.exp(-wg.attenuation_length / 2)
     exact = out.state.cov
 

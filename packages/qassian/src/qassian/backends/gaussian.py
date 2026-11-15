@@ -31,7 +31,7 @@ from ..core import conventions as cv
 from ..errors import InputError
 from ..gaussian import GaussianChannel, GaussianState, NoiseLedger, channels, measure, ops
 from ..ir import Op, Program
-from .base import Outcome, Result, check_runnable
+from .base import Outcome, Result, check_runnable, require_rng
 
 __all__ = ["GaussianBackend", "op_symplectic"]
 
@@ -92,7 +92,7 @@ def _prepared(o: Op) -> GaussianState:
 
 
 def _insert(
-    rest: GaussianState | None, rest_modes: Sequence[int], new: GaussianState, k: int, order: list[int]
+    rest: GaussianState | None, rest_modes: Sequence[int], new: GaussianState, k: int
 ) -> tuple[GaussianState, list[int]]:
     """Put single-mode ``new`` on register mode ``k`` next to ``rest`` (on ``rest_modes``)."""
     modes = sorted([*rest_modes, k])
@@ -130,17 +130,15 @@ class GaussianBackend:
         names = _PREPARE + _GATES + _CHANNELS + _MEASURE
         return tuple(n for n in names if not (self.engine == "qttlind" and n == "PhaseNoise"))
 
-    def check(self, program: Program, rng: np.random.Generator | None = None) -> None:
+    def check(self, program: Program) -> None:
         """Raise ``InputError`` naming the first operation this backend cannot run.
 
         Parameters
         ----------
         program
             Bound program.
-        rng
-            The generator the run will get.
         """
-        check_runnable(program, self.supported, self.name, rng if rng is not None else np.random.default_rng(0))
+        check_runnable(program, self.supported, self.name)
 
     def run(self, program: Program, rng: np.random.Generator | None = None) -> Result:
         """Execute ``program`` from the vacuum.
@@ -152,7 +150,8 @@ class GaussianBackend:
         rng
             Generator for sampled measurement outcomes.
         """
-        check_runnable(program, self.supported, self.name, rng)
+        self.check(program)
+        require_rng(program, rng)
         M = program.num_modes
         state: GaussianState | None = GaussianState.vacuum(M)
         live = list(range(M))  # register modes held by `state`, in its order (always sorted)
@@ -169,7 +168,7 @@ class GaussianBackend:
                     state_rest = None if not rest else state.reduce([live.index(x) for x in rest])  # type: ignore[union-attr]
                 else:
                     rest, state_rest = live, state
-                state, live = _insert(state_rest, rest, _prepared(o), m, live)
+                state, live = _insert(state_rest, rest, _prepared(o), m)
                 continue
             seen_other = True
             assert state is not None  # a measured mode is only reused after a preparation (IR check)

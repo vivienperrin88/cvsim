@@ -233,10 +233,12 @@ class TestConsistency:
     def test_fock_backend_pnr_sampling(self, rng):
         prog = Program(1) >> op("Coherent", 0, alpha=1.0) >> op("PNR", 0, efficiency=0.5)
         draws = [FockBackend(14).run(prog, rng=rng).outcomes[0].value for _ in range(4000)]
-        assert abs(np.mean(draws) - 0.5) < 0.04  # Poisson(0.5)
+        # Poisson(0.5): mean 0.5, variance 0.5; 5σ on the sample mean
+        assert abs(np.mean(draws) - 0.5) < 5 * math.sqrt(0.5 / len(draws))
         t = Program(1) >> op("Coherent", 0, alpha=1.0) >> op("Threshold", 0)
         clicks = [FockBackend(14).run(t, rng=rng).outcomes[0].value for _ in range(2000)]
-        assert abs(np.mean(clicks) - (1 - math.exp(-1))) < 0.04
+        p_click = 1 - math.exp(-1)  # Bernoulli: 5σ on the click frequency
+        assert abs(np.mean(clicks) - p_click) < 5 * math.sqrt(p_click * (1 - p_click) / len(clicks))
 
 
 class TestValidation:

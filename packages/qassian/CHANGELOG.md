@@ -11,6 +11,13 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
   `packages/qassian`, `QassianError` / `QassianWarning`, the Gaussian engine name
   (`GaussianBackend(engine="qassian")`), the program schema (`qassian.ir/1`) and the environment
   variables (`QASSIAN_…`). No behaviour change; the old names are not kept as aliases.
+- **Audit of S00–S11.** `Backend.check(program)` has the signature of the protocol on both
+  backends; `check_runnable(program, supported, backend)` no longer takes a generator and the
+  sampling check is the new `require_rng(program, rng)`. `Result.info` (never used) is removed.
+  `Waveguide.squeezing_parameters()` is a method, `SPOPO.threshold_power_ratio` a property.
+  Property tests are derandomised (Hypothesis profile `qassian`), sampling tests state their
+  tolerance at 5σ, and every validation branch has a test. CONVENTIONS.md gains "Sources and
+  errata"; `architecture.md` gains "Known deviations".
 
 ### Added
 

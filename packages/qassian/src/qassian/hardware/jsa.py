@@ -59,7 +59,8 @@ __all__ = [
 ]
 
 #: Width parameter of the Gaussian approximation of ``sinc``: ``sinc x ≈ exp(−γ x²)``, both ½ at
-#: ``x ≈ 1.8955`` (equal amplitude FWHM; U'Ren et al. 2005).
+#: ``x ≈ 1.8955`` (equal amplitude FWHM, ``γ = ln 2/1.8955²``; Grice, U'Ren and Walmsley,
+#: Phys. Rev. A 64, 063815, 2001).
 SINC_GAUSSIAN_GAMMA = 0.193
 
 #: Degeneracy tolerance of the Schmidt decomposition. Schmidt coefficients span many decades;

@@ -2,6 +2,7 @@
 
 * Falls back to the in-tree ``src/`` sources when qassian is not installed.
 * ``rng``: a seeded NumPy generator, so stochastic tests are reproducible.
+* Hypothesis profile ``qassian``: derandomised, so property tests are reproducible too.
 * Tests marked ``slow`` are skipped unless ``--runslow`` is given (CI runs them weekly).
 * qassian's own warnings (``QassianWarning``) fail a test unless it expects them (``pytest.warns``).
 * Tests marked ``qttlind`` are skipped when the optional qttlind package is not importable, so the
@@ -18,6 +19,13 @@ from collections.abc import Iterator
 
 import numpy as np
 import pytest
+from hypothesis import settings
+
+# Every Hypothesis test draws the same examples on every run and machine (no dependence on the
+# local example database), and a failure prints the blob that replays it. Loaded before the test
+# modules are imported, so their own ``settings(max_examples=...)`` inherit it.
+settings.register_profile("qassian", derandomize=True, print_blob=True)
+settings.load_profile("qassian")
 
 if importlib.util.find_spec("qassian") is None:  # not installed: use the source tree
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))

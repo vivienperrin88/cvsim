@@ -114,7 +114,7 @@ class TestSPOPO:
         assert opo.escape_efficiency == pytest.approx(0.20 / 0.21)
         assert opo.linewidth == pytest.approx(76e6 * 0.21 / 2)
         assert u.hertz(opo.linewidth) / 1e6 == pytest.approx(1.270, abs=1e-3)
-        assert opo.threshold_power_ratio() == pytest.approx(0.25)
+        assert opo.threshold_power_ratio == pytest.approx(0.25)
         assert opo.output().ledger.transmissivities() == {"OPO escape": pytest.approx(0.20 / 0.21)}
 
     @pytest.mark.parametrize(
@@ -174,7 +174,7 @@ class TestWaveguide:
         wg = sources.Waveguide(sm4, length=0.02, loss_db_per_cm=1.0, r0=1.5, output_coupling=1.0)
         exact = wg.output().state.cov
         errors = [
-            np.abs(sliced_waveguide(wg.squeezing_parameters, wg.attenuation_length, n).cov - exact).max()
+            np.abs(sliced_waveguide(wg.squeezing_parameters(), wg.attenuation_length, n).cov - exact).max()
             for n in (50, 100)
         ]
         assert errors[1] < 1e-4
@@ -183,7 +183,7 @@ class TestWaveguide:
     def test_lossless_limit_and_zero_squeezing(self, sm4):
         wg = sources.Waveguide(sm4, loss_db_per_cm=0.0, r0=1.0, output_coupling=1.0)
         out = wg.output()
-        assert out.state.isclose(GaussianState.squeezed(wg.squeezing_parameters), atol=1e-14)
+        assert out.state.isclose(GaussianState.squeezed(wg.squeezing_parameters()), atol=1e-14)
         assert lossless(out.state)
         assert np.allclose(wg.effective_transmissivity(), 1.0, atol=1e-14)
         flat = sources.Waveguide(sm4, loss_db_per_cm=1.0, r0=0.0).output().state
@@ -204,7 +204,7 @@ class TestWaveguide:
         assert np.all(eff < 1)
         # and reproduces the squeezed variance by construction
         out = wg.output()
-        r = wg.squeezing_parameters
+        r = wg.squeezing_parameters()
         lumped = 0.5 * (eff * np.exp(-2 * r) + 1 - eff)
         assert np.allclose(np.diag(out.state.cov)[:4], lumped, atol=1e-14)
 
@@ -333,7 +333,7 @@ class TestGainFluctuations:
         wg = sources.Waveguide(sm4, length=0.02, loss_db_per_cm=1.0, r0=1.2, output_coupling=1.0)
         with pytest.warns(ApproximationWarning):
             noisy = wg.output(excess=ex.ExcessNoise(gain_rms=g))
-        r = wg.squeezing_parameters
+        r = wg.squeezing_parameters()
         kl = wg.attenuation_length
         x = np.linspace(-8, 8, 4001)
         w = np.exp(-(x**2) / 2)
@@ -508,3 +508,11 @@ class TestValidation:
         for n in (np.True_, 64.5, np.array([64]), "64"):
             with pytest.raises(InputError, match="integer"):
                 jsa.FrequencyGrid.centered(n, 1.0)
+
+
+def test_opo_oracle_refuses_parameters_outside_its_model():
+    """The oracle is valid below threshold only (``0 <= σ < 1``, ``0 < η <= 1``)."""
+    with pytest.raises(ValueError, match="need 0 <= pump < 1"):
+        ref.opo_spectra(1.2, 0.9, [0.0])
+    with pytest.raises(ValueError, match="escape_efficiency"):
+        ref.opo_spectra(0.5, 0.0, [0.0])
