@@ -1,0 +1,160 @@
+\chapter{Photon counting}
+\label{ch:photon}
+
+Counting photons on a Gaussian state is the standard way out of the Gaussian world: the state of
+the unmeasured modes, conditioned on a count, is not Gaussian. The probabilities and the
+conditional states are still computable from the covariance matrix, through matrix functions
+(hafnians) whose cost grows exponentially with the number of detected photons, not with the
+number of modes.
+
+\section{The Fock representation of a Gaussian state}
+\label{sec:fockrep}
+
+Work in the complex basis $(a, \adag) = W\vr$: mean $\bm\beta = W\vd = (\bm\alpha, \bar{\bm\alpha})$
+and covariance $\sigma = WVW^\dagger$. The Husimi function of a Gaussian state is a Gaussian with
+covariance $Q = \sigma + \tfrac12 I$. Define
+\begin{equation}
+  \mathsf X = \begin{pmatrix}0 & I\\ I & 0\end{pmatrix},\qquad
+  \mathsf A = \mathsf X\,(I - Q^{-1}),\qquad
+  \bm\gamma = \mathsf X\,Q^{-1}\bm\beta,\qquad
+  \mathcal T = \frac{\exp(-\tfrac12\bm\beta^\dagger Q^{-1}\bm\beta)}{\sqrt{\det Q}} .
+  \label{eq:husimi}
+\end{equation}
+$\mathsf A$ is complex symmetric and $\mathcal T$ is the vacuum probability (\cref{eq:p0} in
+another basis). The matrix elements in the Fock basis are (Hamilton \emph{et al.}, Phys.\ Rev.\
+Lett.\ 119, 170501, 2017; Kruse \emph{et al.}, Phys.\ Rev.\ A 100, 032326, 2019)
+\begin{equation}
+  \bra{\bm n}\rho\ket{\bm m}
+  = \mathcal T\;\frac{\lhaf\!\big(\mathsf A_{(\bm m\oplus\bm n)};\ \bm\gamma_{(\bm m\oplus\bm n)}\big)}
+                     {\sqrt{\bm n!\,\bm m!}} ,
+  \label{eq:fockelements}
+\end{equation}
+where $\mathsf A_{(\bm m\oplus\bm n)}$ repeats row and column $j$ of the first half $m_j$ times and
+of the second half $n_j$ times, and $\bm\gamma$ likewise. These formulas are quoted from the
+references; they are checked against the Fock oracle and two libraries.
+
+\paragraph{Hafnians.} For a symmetric $2n\times2n$ matrix,
+$\haf(A) = \sum_{\text{perfect matchings}}\prod_{(i,j)}A_{ij}$: the sum over all ways to pair the
+indices. The \emph{loop hafnian} also allows an index to be paired with itself, with weight
+$\gamma_i$; it is what a non-zero displacement requires. A probability of a pattern with $n$
+photons in total needs a (loop) hafnian of size $2n$.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+Function (\code{core.hafnian}) & Cost & Algorithm \\
+\midrule
+\code{permanent(A)} & $O(n2^n)$ & Glynn's formula, Gray-code walk over sign vectors \\
+\code{hafnian(A)} & $O(n^32^{n/2})$ & power traces (Bj\"orklund, Cygan, Husfeldt 2019) \\
+\code{hafnian(A, method="recursive")} & $O(n2^n)$ & dynamic programming over subsets (independent check) \\
+\code{loop_hafnian(A, diag)} & $O(n2^n)$ & the same dynamic programming, with self-loops \\
+\code{torontonian(O)} & $O(m^32^m)$ & definition, sum over subsets of modes \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{algorithm}[ht]
+\caption{Loop hafnian by dynamic programming over subsets (\code{core.hafnian})}
+\begin{algorithmic}[1]
+\Require symmetric $A$ ($n\times n$), loop weights $\gamma$
+\Function{F}{set $R$ of remaining indices} \Comment{memoised on $R$, a bit mask}
+  \If{$R = \emptyset$} \Return 1 \EndIf
+  \State $i \gets \min R$; \quad $t \gets \gamma_i\cdot$\Call{F}{$R\setminus\{i\}$} \Comment{$i$ paired with itself}
+  \For{$j \in R\setminus\{i\}$} $t \gets t + A_{ij}\cdot$\Call{F}{$R\setminus\{i,j\}$} \EndFor
+  \State \Return $t$
+\EndFunction
+\State \Return \Call{F}{$\{0,\dots,n-1\}$}
+\end{algorithmic}
+\end{algorithm}
+
+Pairing the lowest remaining index first counts each matching once. Dropping the self-loop term
+gives the hafnian.
+
+\section{A whole density matrix at once}
+
+Computing every element of \cref{eq:fockelements} separately would repeat most of the work. The
+elements are the Taylor coefficients of one generating function, and satisfy a recurrence. With a
+multi-index $\bm k = (\bm m, \bm n)$ over the $2M$ variables and
+$g_{\bm k} = \bra{\bm n}\rho\ket{\bm m}$,
+\begin{equation}
+  \sqrt{k_i+1}\;g_{\bm k + \bm e_i} = \gamma_i\,g_{\bm k}
+     + \sum_{j}\mathsf A_{ij}\sqrt{k_j}\;g_{\bm k - \bm e_j},
+  \qquad g_{\bm 0} = \mathcal T .
+  \label{eq:recurrence}
+\end{equation}
+
+\begin{incode}
+\code{photon.fock_density_matrix(state, cutoff)} fills the array in order of increasing total
+$|\bm k|$ with \cref{eq:recurrence} and returns a $\code{cutoff}^M\times\code{cutoff}^M$ matrix,
+mode 0 most significant: the layout of the Fock backend. \code{photon.pattern_probability(state,
+pattern)} evaluates a single diagonal element by \cref{eq:fockelements}.
+\code{photon.husimi_parameters(state)} returns $(\mathsf A, \bm\gamma, \mathcal T)$.
+\end{incode}
+
+Cost: $O(\code{cutoff}^{2M}\cdot M)$ operations and $\code{cutoff}^{2M}$ numbers. This is for a few
+modes; use \code{reduce} first to keep only the modes that matter.
+
+\section{Detectors}
+
+\paragraph{Photon-number-resolving (PNR).} \code{photon.pnr_distribution(state, modes, cutoff,
+efficiency, dark_counts)} returns the joint distribution of counts on the listed modes. The
+detector model is the usual one: efficiency $\eta$ is a loss channel before an ideal detector,
+applied exactly to the Gaussian state; dark counts are Poissonian with mean $\nu$ and add to the
+count, a convolution of each axis with a Poisson kernel.
+
+\paragraph{Threshold (click) detectors.} They tell ``no photon'' from ``at least one''. The
+probability that exactly the modes of a set $S$ click follows by inclusion--exclusion from
+vacuum probabilities of reduced states,
+\begin{equation}
+  P(\text{clicks exactly on } S) = \sum_{Z\subseteq S}(-1)^{|Z|}\;p_0\big(S^{\mathrm c}\cup Z\big),
+\end{equation}
+with $p_0$ from \cref{eq:p0}. For zero mean this is the torontonian; the formula holds with
+displacement too. A dark-click probability $p_\mathrm{d}$ multiplies each silent detector by
+$(1-p_\mathrm{d})$. Cost: $2^{|S|}$ determinants.
+
+\begin{pitfall}[Truncation]
+Distributions are returned for counts $0,\dots,\code{cutoff}-1$; their sum falls short of one by
+the population above the cutoff. \Cref{fig:cutoff} shows how fast that population decays for a
+squeezed vacuum: it is the guide for choosing a cutoff (\cref{ch:backends}).
+\end{pitfall}
+
+\section{Heralding}
+
+Conditioning on a count pattern on some modes leaves the others in the state
+\begin{equation}
+  \rho_\mathrm{rest} \propto \Tr_\mathrm{h}\big[(\Pi_{\bm n}\otimes I)\,\rho\big],
+  \qquad \Pi_n = \sum_{j\le n}P_\mathrm{dark}(n-j)\,\ket j\!\bra j ,
+\end{equation}
+where $\Pi_n$ is the detector's operator for the outcome $n$ (a projector $\ket n\!\bra n$ without
+dark counts) and the normalisation is the probability of the pattern.
+
+\begin{incode}
+\code{photon.herald(state, modes, pattern, cutoff, efficiency, dark_counts)} returns a
+\code{HeraldResult}: \code{probability}, the normalised density matrix \code{dm} of the remaining
+modes in the Fock basis, their indices and the cutoff.
+\end{incode}
+
+The textbook case is the heralded single photon. The two-mode squeezed vacuum is
+$\sqrt{1-\lambda^2}\sum_n(-\lambda)^n\ket{n,n}$ with $\lambda = \tanh r$. One count on a perfect
+detector projects the other mode on $\ket1$, with probability $(1-\lambda^2)\lambda^2$. With a
+detector of efficiency $\eta$, pairs with $n>1$ photons that lost $n-1$ of them also give one
+count. Summing the series,
+\begin{equation}
+  p_\mathrm{herald} = \frac{\eta\,\lambda^2(1-\lambda^2)}{\big(1-(1-\eta)\lambda^2\big)^2},\qquad
+  \bra1\rho_\mathrm{rest}\ket1 = \big(1-(1-\eta)\lambda^2\big)^2 .
+  \label{eq:herald}
+\end{equation}
+For $r = 0.5$ and $\eta = 0.6$ the library gives $p_\mathrm{herald} = \valHeraldP$ and a fidelity
+of $\valHeraldF$, equal to \cref{eq:herald}; \cref{fig:herald} compares the two over a range. The
+trade-off is plain: more squeezing heralds more often and worse.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/herald.pdf}
+\caption{Heralded single photon from a two-mode squeezed vacuum. Markers: \code{photon.herald}
+(cutoff 30). Lines: \cref{eq:herald}.}
+\label{fig:herald}
+\end{figure}
+
+\booklisting{05_photon.py}{Photon statistics, heralding with a lossy detector, click
+probabilities.}{ex:photon}

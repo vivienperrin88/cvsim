@@ -1,0 +1,181 @@
+\chapter{The experimental platform and what the models assume}
+\label{ch:experiment}
+
+The library is written for the multimode quantum optics experiments of the Laboratoire Kastler
+Brossel (LKB) and platforms like them. This chapter relates the pieces of such an experiment to
+the models of the previous chapters, lists the assumptions under which the simulations hold, and
+states which experimental parameters are still missing.
+
+\begin{pitfall}[Status of the experimental facts in this chapter]
+The parameter values below were collected from the publications of the group when the project
+plan was written. They have not yet been re-checked against the papers line by line, and the
+thesis that documents the telecom set-up could not be consulted. They are orientation, not
+reference data: each session that uses one must verify it at its opening review.
+\end{pitfall}
+
+\section{Anatomy of the experiment}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[done] (laser) at (0,0) {mode-locked laser\\[-1pt]\footnotesize comb, rate $f_\mathrm{rep}$};
+  \node[done] (shg) at (3.3,0) {doubling\\[-1pt]\footnotesize pump $\alpha(\Omega_+)$};
+  \node[done] (src) at (6.3,0) {$\chi^{(2)}$ medium\\[-1pt]\footnotesize cavity or waveguide};
+  \node[done] (path) at (9.4,0) {losses\\[-1pt]\footnotesize escape, optics};
+  \node[done] (hd) at (12.2,0) {homodyne\\[-1pt]\footnotesize $\eta$, $v_\mathrm{el}$};
+  \node[todo] (shaper) at (6.3,-1.7) {pulse shaper\\[-1pt]\footnotesize local oscillator: mode $f$, phase $\varphi$};
+  \node[todo] (sub) at (9.4,1.7) {photon subtraction\\[-1pt]\footnotesize mode-selective};
+  \node[todo] (daq) at (12.2,1.7) {acquisition\\[-1pt]\footnotesize covariance};
+  \draw[flow] (laser) -- (shg); \draw[flow] (shg) -- (src); \draw[flow] (src) -- (path); \draw[flow] (path) -- (hd);
+  \draw[flow] (laser.south) |- (shaper.west);
+  \draw[flow] (shaper.east) -| (hd.south);
+  \draw[flow,dashed,draw=qmuted] (path) -- (sub);
+  \draw[flow] (hd) -- (daq);
+\end{tikzpicture}
+\caption{Block diagram of a multimode CV experiment. Filled blocks have a model in \qa{} today;
+dashed blocks are planned. The local oscillator comes from the same laser, shaped to select the
+measured mode.}
+\label{fig:setup}
+\end{figure}
+
+A mode-locked laser emits a train of femtosecond pulses: in frequency, a comb of some $10^5$
+teeth. Part of it is frequency-doubled and pumps a $\chi^{(2)}$ medium, where down-conversion
+creates correlated photon pairs across the whole comb. The result is a set of independently
+squeezed supermodes (\cref{ch:sources}). The rest of the laser is the local oscillator of a
+homodyne detector; its spectral amplitude and phase are set by a pulse shaper, which selects the
+mode that is measured (\cref{sec:lo}). Measuring a set of modes that are linear combinations of
+the supermodes reveals entanglement between them: a cluster state is obtained by choosing the
+measurement basis, without changing the source.
+
+Two generations of the platform differ in the nonlinear medium.
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}lXX@{}}
+\toprule
+ & Cavity platform (SPOPO) & Waveguide platform (telecom) \\
+\midrule
+Laser & Ti:sapphire, about 795\,nm, 76\,MHz, pulses of order 100\,fs & fibre laser, 1560\,nm, 100\,MHz, about 57\,fs \\
+Pump & second harmonic, about 397.5\,nm & second harmonic (780\,nm) from periodically poled lithium niobate \\
+Medium & crystal in a synchronous cavity, below threshold & type-0 periodically poled KTP waveguide, single pass \\
+Squeezed modes & frequency supermodes of the comb & more than 21 reported \\
+What limits squeezing & escape efficiency, detection & coupling and propagation loss, detection, mode matching \\
+Model in \qa & \code{sources.SPOPO} (\cref{sec:spopo}) & \code{sources.Waveguide} (\cref{sec:waveguide}) \\
+Defaults in the code & 76\,MHz, $T = 20\,\%$, $L = 1\,\%$ & 10\,mm, 0.2\,dB/cm, coupling 0.9 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The defaults in the last row are plausible placeholders chosen when the models were written; they
+are not measured values of either set-up.
+
+\section{From experimental element to model}
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.2}
+\begin{longtable}{@{}p{3.3cm}p{6.6cm}p{4.6cm}@{}}
+\toprule
+Element & Model & Where \\
+\midrule
+\endhead
+Pump spectrum & Gaussian amplitude with optional chirp, or sampled data & \code{jsa.Pump} \\
+Crystal & phase matching from $\tau$, $\beta_s$, $\beta_p$; sinc or Gaussian & \code{jsa.PhaseMatching} \\
+Emitted modes & Takagi factorisation of the JSA on a frequency grid & \code{jsa.supermodes} \\
+Cavity & one linewidth $\gamma$, escape efficiency $\eta$, pump $\sigma$ & \code{sources.SPOPO} \\
+Waveguide & uniform gain, flat distributed loss, output coupling & \code{sources.Waveguide} \\
+Excess noise & added $p$ noise; gain fluctuations (second moments) & \code{hardware.excess} \\
+Optical loss & pure-loss channel, booked by component & \code{GaussianChannel.loss} \\
+Homodyne detector & efficiency, electronic noise, rescaled outcome & \code{gaussian.measure} \\
+Shaped local oscillator & measurement of the mode $\sum\overline{f_j}a_j$, ideal overlap & \code{measure.homodyne_lo} \\
+Phase noise of the lock & moment-matched dephasing (Gaussian), exact in Fock & \code{channels.phase_diffusion} \\
+Photon counters & efficiency, dark counts; PNR and threshold & \code{gaussian.photon} \\
+\midrule
+Pulse shaper & finite resolution, pixelation, mode mismatch & planned \\
+Mode-selective subtraction & sum-frequency gate, selectivity, heralding rate & planned \\
+Time multiplexing & pulse-by-pulse modes, delays, feed-forward latency & planned \\
+Device description & components and calibration as a data file & planned \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\section{The conditions under which the simulations hold}
+
+Every result of the current models rests on the following assumptions. A comparison with data
+that violates one of them will disagree for reasons that are not bugs.
+
+\begin{enumerate}
+\item \textbf{Undepleted classical pump.} The pump is a fixed classical amplitude; the
+interaction is quadratic and the output is Gaussian. Valid well below threshold and for
+moderate single-pass gain.
+\item \textbf{No time ordering.} The squeezing parameters are proportional to the Schmidt
+coefficients (\cref{eq:rk}). At high gain the supermode shapes and the gain distribution change;
+this is not modelled.
+\item \textbf{Degenerate, single polarisation, single spatial mode.} Type-0 or type-I
+interaction; signal and idler are the same field. No type II, no spatial multimode effects.
+\item \textbf{Second-order dispersion.} The phase mismatch is the expansion \eqref{eq:dkL}. For
+bandwidths where third-order dispersion matters, or to design from material data, a
+Sellmeier-based phase matching is needed (planned).
+\item \textbf{Frequency-flat loss.} Propagation, escape and detection losses are the same for
+all modes, so they commute with any change of mode basis. A loss that depends on frequency would
+couple supermodes.
+\item \textbf{Stationary Gaussian noise.} Excess noise is phenomenological and Gaussian;
+fluctuating parameters are represented by their second moments.
+\item \textbf{One sideband frequency} for the cavity source; the measurement is assumed to be at
+that analysis frequency with a resolution bandwidth narrow against the cavity linewidth.
+\item \textbf{Perfectly matched local oscillator.} The measured mode is exactly the intended one;
+mismatch must be lumped in the detection efficiency for now.
+\item \textbf{Ideal phase reference} unless a phase-noise step is added explicitly.
+\end{enumerate}
+
+\section{Reading the published numbers with the current models}
+
+The reservoir-computing experiment on the waveguide platform reports a first supermode with
+$-0.45\dB$ of squeezing and $+0.7\dB$ of antisqueezing. Under pure loss, \cref{eq:calibrate}
+gives (\cref{ex:calibrate})
+\[
+  r = \valCalR\ \ (\valCalRdB\dB\ \text{at the source}),\qquad \eta = \valCalEta .
+\]
+So this reading is compatible with a source squeezing of $\valCalRdB\dB$ seen through a total
+efficiency of about 22\,\%, with no excess noise. That source value is close to the $2.5\dB$
+reported for the first mode in the earlier characterisation of the waveguide. Whether the two
+measurements share a loss budget is one of the consistency checks planned for the digital-twin
+sessions; it is noted here as an observation, not a result.
+
+\section{Inputs still needed from the experiment}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Quantity & Needed for \\
+\midrule
+waveguide length, poling period, cross-section or confinement model & phase matching from
+  material data; position of the phase-matched wavelength \\
+pump bandwidth at 780\,nm, and its spectral phase & the JSA, hence mode shapes and Schmidt number \\
+measurement window and the frequency bands (``frexels'') of the shaper & measured modes and their overlaps with supermodes \\
+fitted squeezing of each supermode & the gain $r_0$ and the validity of \cref{eq:rk} \\
+loss budget: coupling, propagation, optics, detection, mode matching & the ledger of a realistic setup \\
+electronic-noise clearance and resolution bandwidth & the detector model \\
+the thesis describing the telecom set-up & cluster nullifier data for reproduction \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Reference publications}
+
+For orientation; citations are from memory and are re-verified when a session relies on them.
+\begin{itemize}
+\item G.~Patera, N.~Treps, C.~Fabre, G.~J.~de Valc\'arcel, Eur.\ Phys.\ J.\ D 56, 123 (2010):
+theory of the SPOPO and its supermodes.
+\item J.~Roslund \emph{et al.}, Nature Photonics 8, 109 (2014): multimode squeezing and
+entanglement of a frequency comb.
+\item Y.-S.~Ra \emph{et al.}, Nature Physics 16, 144 (2020): mode-selective photon subtraction on
+the comb.
+\item T.~Kouadou \emph{et al.}, APL Photonics 8, 086113 (2023): single-pass waveguide source,
+pulse-by-pulse multiplexing.
+\item V.~Roman-Rodriguez \emph{et al.}, Phys.\ Rev.\ Research 6, 043113 (2024): multimode
+squeezed states at telecom wavelengths, cluster states by basis choice.
+\item D.~Fainsin \emph{et al.}, arXiv:2503.20547: entanglement routing in complex networks of
+modes.
+\item I.~Paparelle \emph{et al.}, arXiv:2506.07279: reservoir computing with the multimode
+squeezed source and its digital twin.
+\end{itemize}

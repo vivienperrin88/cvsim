@@ -16,6 +16,9 @@ import qassian
 assert qassian.__version__
 ```
 
+The {download}`guide book (PDF) <book/qassian-guide.pdf>` explains the conception, the mathematics,
+the algorithms and the physical models in one document.
+
 ```{toctree}
 :hidden:
 :maxdepth: 2

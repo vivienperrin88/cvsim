@@ -1,0 +1,79 @@
+\chapter{The planned SDK}
+\label{ch:roadmap}
+
+\begin{planned}
+Nothing in this chapter exists in the package. It summarises the plan approved by the project
+owner so that the reader knows where the present code is heading; the authoritative documents are
+\code{docs/design/roadmap.md} and \code{PROGRESS.md}, and each item becomes a chapter of this book
+when its session is merged.
+\end{planned}
+
+\section{Goal}
+
+Turn the simulator core into an end-to-end toolkit for continuous-variable measurement-based
+quantum computing on the laboratory platform: from the drawing of a graph, through a compiler
+that targets a described device, to a digital twin of the experiment (\cref{fig:flow}).
+
+\section{The three layers to come}
+
+\paragraph{Programming.} A measurement-pattern language for CV: weighted open graphs with inputs
+and outputs; the commands $N$ (prepare a squeezed node), $E$ (entangle with a $CZ$ of given
+weight), $M$ (measure), $X$ and $Z$ (corrections that depend on earlier outcomes); the search for
+a CV flow, which decides whether a pattern is deterministic and in what order to measure; and
+rewriting rules that bring a pattern to a standard form. The semantics follow the existing
+libraries \textsf{qlustrix} (CV) and \textsf{graphix} (qubits), which become reference
+implementations for comparison tests. A qubit engine with the same pattern language is planned
+alongside, sharing the graph and flow code.
+
+\paragraph{Compilation.} A pipeline of passes from a pattern to an \code{ir.Program} for a
+\emph{target}: the ideal canonical device, or a description of the laboratory set-up. For the
+comb platform the central step is the one this book has prepared: a graph state is a set of
+squeezers followed by an interferometer (\cref{sec:bm}), and the interferometer is realised by the
+choice of measured modes (\cref{sec:lo}).
+
+\paragraph{Simulation.} New representations where the Gaussian engine stops: linear combinations
+of Gaussians for cat and grid states; a Gaussian-times-polynomial form for mode-selective photon
+subtraction; and, only if an assessment with numbers justifies it, tensor networks.
+
+\section{What must change in the present code first}
+
+Three limits of the current code, already noted in this book, block the plan and are its first
+sessions.
+\begin{enumerate}
+\item The IR has no classical control: a parameter cannot depend on a measurement outcome
+(\cref{ch:ir}). The next version of the IR adds references to outcomes and affine expressions of
+them.
+\item Backends run one shot and are chosen from a fixed list of three names
+(\cref{ch:backends}). They get a registry with declared capabilities, a number of shots, and a
+policy for outcomes (sample, post-select, fixed branch).
+\item The ledger stops at the first measurement (\cref{ch:backends}). A Gaussian pattern is as a
+whole a Gaussian channel $(X, Y)$; computing it gives the noise of a measurement-based gate with
+its attribution.
+\end{enumerate}
+
+\section{Order of work}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Phase & Content \\
+\midrule
+A, consolidate & user guide and tutorials for the existing features; test catalogue; design
+  records for the new layers \\
+B, a thin end-to-end slice & IR with feed-forward; execution model; graphs; patterns; flow;
+  circuits to patterns; drawing \\
+Qubit engine & state-vector and density-matrix simulators, patterns, flows, Pauli-measurement
+  preprocessing, circuits \\
+C, digital twin & mode bases and pulse shaper; phase matching from material data; detectors;
+  device files; compilation to the platform; reproductions of published experiments \\
+D, networks & entanglement routing in complex networks of modes \\
+E, non-Gaussian & Fock layer, linear combinations of Gaussians, photon subtraction, cubic phase,
+  grid states; assessment of tensor networks \\
+F, applications & reservoir computing, variational circuits \\
+G, release & backend selection by cost, benchmarks, frozen interface \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Each session opens with a review of the repository, verifies every formula it takes from a paper
+in two independent ways, and ends by extending this book.

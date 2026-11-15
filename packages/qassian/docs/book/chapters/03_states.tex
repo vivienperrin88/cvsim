@@ -1,0 +1,178 @@
+\chapter{Gaussian states}
+\label{ch:states}
+
+\section{Definition}
+
+A state is Gaussian when its Wigner function is a Gaussian,
+\begin{equation}
+  W(\vr) = \frac{\exp\!\big(-\tfrac12 (\vr - \vd)^\T V^{-1}(\vr - \vd)\big)}{(2\pi)^M\sqrt{\det V}},
+  \qquad \int W\,\dd^{2M}r = 1 .
+  \label{eq:wigner}
+\end{equation}
+It is then entirely specified by $\vd$ ($2M$ numbers) and $V$ ($2M\times2M$, real symmetric,
+satisfying \cref{eq:uncertainty}). Vacuum, coherent, squeezed and thermal states are Gaussian;
+Gaussian unitaries, loss, amplification and homodyne conditioning keep a state Gaussian. Storage
+is $O(M^2)$ and every operation is at most $O(M^3)$, whatever the photon number: this is why the
+Gaussian engine is the workhorse for the multimode source.
+
+\Cref{fig:wigner} shows the three states used as running examples.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/wigner.pdf}
+\caption{Wigner functions (contours) of the vacuum, a squeezed vacuum and the same state after a
+40\,\% loss. The dashed circle is one standard deviation of the vacuum (radius $1/\sqrt2$). Loss
+shrinks the antisqueezed axis less than it restores the squeezed one: the state becomes mixed.}
+\label{fig:wigner}
+\end{figure}
+
+\section{The class}
+
+\begin{incode}
+\code{qassian.gaussian.GaussianState(mean, cov, validate=True, atol=1e-10)}. Properties
+\code{mean}, \code{cov} (read-only arrays), \code{num_modes}.
+\end{incode}
+
+Construction checks, in this order: shapes; real and finite entries; symmetry of $V$ within
+\code{atol} relative to $\max(1, \lVert V\rVert)$; and the uncertainty principle, by computing the
+smallest eigenvalue of the Hermitian matrix $V + \tfrac{\ii}{2}\Omega$ and raising
+\code{PhysicalityError} if it is below $-\code{atol}\cdot\max(1,\lVert V\rVert)$. The error
+message points to \code{core.linalg.nearest_physical_covariance}, which repairs a covariance
+estimated from noisy data (\cref{sec:physical}).
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Constructor & State \\
+\midrule
+\code{vacuum(M)} & $\vd = 0$, $V = I/2$ \\
+\code{coherent(alpha)} & $\vd = \sqrt2(\re\alpha, \im\alpha)$, $V = I/2$ \\
+\code{thermal(nbar)} & $V = (\bar n + \tfrac12) I$ per mode \\
+\code{squeezed(r, phi)} & $S(r,\phi)\ket0$ on each mode \\
+\code{two_mode_squeezed(r, phi)} & $S_2(r,\phi)\ket{0,0}$ \\
+\code{from_symplectic(S, nu, mean)} & $V = S\,\diag(\nu,\nu)\,S^\T$: a Gaussian unitary applied to thermal modes \\
+\code{product(*states)} & tensor product, modes in the order listed \\
+\code{from_hbar}, \code{from_xpxp} & import from another convention \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Structure: \code{reduce(modes)} is the partial trace (it keeps the rows and columns of the listed
+modes, \emph{in the order listed}, so it also permutes modes); \code{tensor(other)};
+\code{isclose(other, atol)}.
+
+\booklisting{01_states.py}{Gaussian states, units and figures of merit.}{ex:states}
+
+\section{Figures of merit}
+
+All of them are functions of $V$ and $\vd$. Let $\nu_1 \le \dots \le \nu_M$ be the
+\emph{symplectic eigenvalues} of $V$ (\cref{sec:williamson}); $\nu_k = \bar n_k + \tfrac12$ is the
+thermal occupation of the $k$-th normal mode and a state is pure iff every $\nu_k = \tfrac12$.
+
+\paragraph{Purity.} $\Tr\rho^2 = 1/(2^M\sqrt{\det V})$. Computed from a Cholesky factor
+($\log\det$), so it does not overflow for strongly squeezed many-mode states.
+
+\paragraph{Entropy.} The von Neumann entropy is $\sum_k g(\nu_k)$ with
+\begin{equation}
+  g(\nu) = (\nu+\tfrac12)\ln(\nu+\tfrac12) - (\nu-\tfrac12)\ln(\nu-\tfrac12) ,
+\end{equation}
+in nats by default (\code{entropy(base=2)} for bits).
+
+\paragraph{Photon numbers.} With $J = (x_j, p_j)$ the pair of indices of mode $j$,
+\begin{align}
+  \avg{n_j} &= \tfrac12\big(V_{x_jx_j} + V_{p_jp_j} - 1\big) + \tfrac12\big(d_{x_j}^2 + d_{p_j}^2\big),\\
+  \Cov(n_j, n_k) &= \tfrac12\sum V[J,K]^2 + \vd_J^\T V[J,K]\,\vd_K - \tfrac14\delta_{jk},
+\end{align}
+the second by Wick's theorem for the symmetrically ordered forms $x^2 + p^2$; the term
+$-\tfrac14\delta_{jk}$ is the ordering correction (it makes $\Var n = 0$ for the vacuum and
+$\bar n^2 + \bar n$ for a thermal mode). \code{complex_moments()} returns
+$\avg{a_j}$, $\avg{\adag_j a_k}$ and $\avg{a_ja_k}$.
+
+\paragraph{Overlap and vacuum probability.}
+$\Tr\rho_1\rho_2 = \exp\!\big(-\tfrac12\bm\delta^\T(V_1+V_2)^{-1}\bm\delta\big)/\sqrt{\det(V_1+V_2)}$
+with $\bm\delta = \vd_2 - \vd_1$. Taking $\rho_2$ to be the vacuum on a subset of modes gives the
+probability that those modes are empty,
+\begin{equation}
+  p_0 = \frac{\exp\!\big(-\tfrac12\vd^\T (V + \tfrac12 I)^{-1}\vd\big)}{\sqrt{\det(V + \tfrac12 I)}},
+  \label{eq:p0}
+\end{equation}
+evaluated on the reduced state (\code{vacuum_probability(modes)}). It is the building block of
+click statistics (\cref{ch:photon}).
+
+\paragraph{Logarithmic negativity.} For the bipartition ``\code{modes} $|$ rest'', partial
+transposition flips the momenta of one side: $\tilde V = \Lambda V \Lambda$,
+$\Lambda = \diag(1,\dots,1,\pm1,\dots)$. With $\tilde\nu_k$ the symplectic eigenvalues of $\tilde V$,
+\begin{equation}
+  E_N = \sum_k \max\!\big(0, -\log_2(2\tilde\nu_k)\big) .
+\end{equation}
+Bits by default. For the two-mode squeezed vacuum $E_N = 2r/\ln 2$.
+
+\section{Fidelity, and why pure modes are removed first}
+\label{sec:fidelity}
+
+\code{fidelity} returns the \emph{squared} Uhlmann fidelity
+$F = \big(\Tr\sqrt{\sqrt{\rho_1}\rho_2\sqrt{\rho_1}}\big)^2$, which is $|\langle\psi|\phi\rangle|^2$
+for pure states. For two arbitrary Gaussian states there is a closed form (Banchi, Braunstein and
+Pirandola, Phys.\ Rev.\ Lett.\ 115, 260501, 2015), which in the conventions of this book reads
+\begin{align}
+  V_\mathrm{aux} &= \Omega^\T (V_1 + V_2)^{-1}\Big(\tfrac{\Omega}{4} + V_2\,\Omega\,V_1\Big), \\
+  F_\mathrm{tot}^4 &= \det\!\Big[2\Big(\sqrt{I + \tfrac14 (V_\mathrm{aux}\Omega)^{-2}} + I\Big)V_\mathrm{aux}\Big]
+   = \prod_{\lambda}\, 2\Big(\sqrt{1 + \tfrac{1}{4\lambda^2}} + 1\Big)\lambda , \\
+  F &= \frac{F_\mathrm{tot}^{2}}{\sqrt{\det(V_1+V_2)}}\,
+       \exp\!\Big(-\tfrac12\bm\delta^\T (V_1+V_2)^{-1}\bm\delta\Big),
+\end{align}
+where $\lambda$ runs over the eigenvalues of $V_\mathrm{aux}\Omega$. The code evaluates the
+product over eigenvalues, with no matrix square root. The formula is quoted, not derived here; it
+is checked against the Fock oracle and against the thermal and pure-state special cases.
+
+The closed form has a defect that matters in practice: it is singular when a symplectic
+eigenvalue equals $\tfrac12$. A round-off error $\varepsilon$ on a pure mode enters the result as
+$\sqrt\varepsilon$, so two states that should have fidelity $1 - 10^{-14}$ come out wrong in the
+seventh digit. Pure modes are the common case (a squeezed vacuum before loss), so the library
+removes them exactly before using the formula (\cref{alg:fidelity}).
+
+The identity behind the removal: in the Williamson basis of $\rho_1$ (\cref{sec:williamson}) a pure
+mode of $\rho_1$ is a vacuum mode, and for $\rho_1 = \tau\otimes\ket0\!\bra0$
+\begin{equation}
+  F\big(\tau\otimes\ket0\!\bra0,\ \rho_2\big) = p_0\,F(\tau, \tilde\rho_2),
+\end{equation}
+where $p_0$ is the probability of finding $\rho_2$ in the vacuum on those modes
+(\cref{eq:p0}) and $\tilde\rho_2$ is $\rho_2$ conditioned on that outcome (a Schur complement,
+\cref{ch:measure}).
+
+\begin{algorithm}[ht]
+\caption{Fidelity of two Gaussian states (\code{GaussianState.fidelity})}
+\label{alg:fidelity}
+\begin{algorithmic}[1]
+\Require moments $(V_1,\vd_1)$, $(V_2,\vd_2)$; threshold \code{pure_tol}
+\Function{Fid}{$V_1,\vd_1,V_2,\vd_2$, swapped}
+  \State Williamson: $V_1 = S\,\diag(\nu,\nu)\,S^\T$
+  \State transform state 2: $V_2 \gets S^{-1}V_2S^{-\T}$, $\bm\delta \gets S^{-1}(\vd_2 - \vd_1)$
+  \State $P \gets \{k : \nu_k - \tfrac12 < \code{pure_tol}\cdot\max(1,\lVert S\rVert^2)\}$ \Comment{pure modes of state 1}
+  \If{$P = \emptyset$}
+    \If{swapped} \Return \textsc{ClosedForm}$(\diag(\nu,\nu), 0, V_2, \bm\delta)$ \EndIf
+    \State \Return \Call{Fid}{$V_2,\bm\delta,\diag(\nu,\nu),0$, true} \Comment{try the other state's pure modes}
+  \EndIf
+  \State $p_0 \gets$ vacuum probability of state 2 on $P$
+  \If{every mode is in $P$} \Return $p_0$ \Comment{state 1 is pure: $F = \bra\psi\rho_2\ket\psi$} \EndIf
+  \State condition state 2 on vacuum in $P$ (Schur complement); drop the modes $P$ from both
+  \State \Return $p_0\cdot$\Call{Fid}{remaining moments, false}
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+Each removal drops at least one mode, so the recursion ends. Measured accuracy: $10^{-13}$ to
+$10^{-11}$ relative, growing with the squeezing, including pure modes entangled with mixed ones.
+
+\begin{pitfall}[What ``pure'' means numerically]
+A mode counts as pure when $\nu - \tfrac12$ is below \code{pure_tol} (default $10^{-12}$) times
+$\max(1,\lVert S\rVert^2)$: a covariance in double precision does not determine $\nu - \tfrac12$
+more finely. A state that is mixed by less than that threshold is answered to about
+$\sqrt{\code{pure_tol}}$.
+\end{pitfall}
+
+\section{Phase-space functions}
+
+\code{wigner(points)} evaluates \cref{eq:wigner} at an array of points of shape $(\dots, 2M)$;
+\code{wigner_grid(x, p, mode)} gives the single-mode Wigner function of one mode on a grid (the
+others traced out), which is what \cref{fig:wigner} plots.

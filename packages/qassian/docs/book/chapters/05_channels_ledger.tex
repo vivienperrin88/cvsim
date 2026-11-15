@@ -1,0 +1,207 @@
+\chapter{Channels and the noise ledger}
+\label{ch:channels}
+
+\section{Gaussian channels}
+
+A Gaussian channel is what a Gaussian unitary on system plus environment looks like from the
+system alone. On the moments it acts as
+\begin{equation}
+  \vd \to X\vd + \bm c, \qquad V \to X V X^\T + Y,
+  \label{eq:channel}
+\end{equation}
+with real $X$, real symmetric $Y \succeq 0$ and a deterministic shift $\bm c$. $X$ transforms the
+signal; $Y$ is the noise the environment adds. A gate is the special case $X = S$, $Y = 0$.
+
+Not every pair is physical. The map must be completely positive, which for \cref{eq:channel} is
+the matrix inequality
+\begin{equation}
+  Y + \tfrac{\ii}{2}\big(\Omega - X\Omega X^\T\big) \succeq 0 .
+  \label{eq:cp}
+\end{equation}
+It says that the added noise must at least compensate what $X$ does to the commutators: a pure
+attenuation $X = \sqrt\eta I$ shrinks them by $\eta$ and \emph{must} add
+$Y \succeq \tfrac12(1-\eta)I$.
+
+\begin{incode}
+\code{gaussian.GaussianChannel(X, Y, c=None)} checks \cref{eq:cp} at construction and raises
+\code{PhysicalityError} otherwise. \code{channel.apply(state, modes)} applies it to a subset of
+modes; \code{a.then(b)} composes ($a$ first): $X = X_bX_a$, $Y = X_bY_aX_b^\T + Y_b$,
+$\bm c = X_b\bm c_a + \bm c_b$; \code{tensor} and \code{embed} place channels side by side.
+\end{incode}
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}lllX@{}}
+\toprule
+Constructor & $X$ & $Y$ & Models \\
+\midrule
+\code{loss(eta, nbar)} & $\sqrt\eta\,I$ & $(1-\eta)(\bar n + \tfrac12)I$ & beam splitter of
+  transmissivity $\eta$ onto a thermal bath \\
+\code{amplifier(gain, nbar)} & $\sqrt G\,I$ & $(G-1)(\bar n+\tfrac12)I$ & phase-insensitive amplifier \\
+\code{additive_noise(cov)} & $I$ & $\Sigma$ & random displacements of covariance $\Sigma$ \\
+\code{from_transfer(T)} & $S(T)$ & $\tfrac12(I - XX^\T)$ & lossy linear optics $a\to Ta$, $\lVert T\rVert\le1$ \\
+\code{from_ancilla(S, ancilla)} & $S_{ss}$ & $S_{sa}V_aS_{sa}^\T$ & any Gaussian dilation; shift $S_{sa}\vd_a$ \\
+\code{from_symplectic(S)} & $S$ & $0$ & a gate \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Where loss comes from.} Mix the mode $a$ with an environment mode $e$ on a beam
+splitter: $a \to \sqrt\eta\,a + \sqrt{1-\eta}\,e$. If $e$ is thermal with $\bar n$ photons and is
+then discarded, the quadrature variance becomes $\eta V + (1-\eta)(\bar n+\tfrac12)$: the first
+row of the table. In shot-noise units and for a vacuum environment,
+\begin{equation}
+  V_\mathrm{out} = \eta\,V_\mathrm{in} + (1 - \eta),
+  \label{eq:lossSNU}
+\end{equation}
+the most used formula of experimental squeezing: a squeezed variance $\ee^{-2r}$ can never be
+measured below $1-\eta$. The same channel is the solution of the Lindblad equation with jump
+operator $\sqrt\kappa\,a$ after a time $t$, with $\eta = \ee^{-\kappa t}$.
+
+\code{from_ancilla} is the general statement: any symplectic $S$ on system $\oplus$ ancilla, with
+the ancilla in a Gaussian state and traced out, gives the channel made of the system--system and
+system--ancilla blocks of $S$.
+
+\section{Phase diffusion is not Gaussian}
+\label{sec:dephasing}
+
+A random phase $\varphi\sim\mathcal N(0,\sigma^2)$ on one mode,
+$\rho \to \int R(\varphi)\rho R(\varphi)^\dagger p(\varphi)\,\dd\varphi$, turns a Gaussian state
+into a mixture of rotated Gaussians, which is not Gaussian. \qa{} returns the Gaussian state that
+has the \emph{exact} first and second moments of the mixture, and warns with
+\code{ApproximationWarning}.
+
+The moments follow from $\mathbb E[\cos\varphi] = \ee^{-\sigma^2/2}$ and
+$\mathbb E[\cos2\varphi] = \ee^{-2\sigma^2}$. A vector rotates at $\varphi$; the anisotropic part
+of a $2\times2$ second-moment block rotates at $2\varphi$; its isotropic part does not rotate:
+\begin{align}
+  \vd_m &\to \ee^{-\sigma^2/2}\vd_m, \qquad G_{mk} \to \ee^{-\sigma^2/2}G_{mk}\quad(k\ne m), \\
+  G_{mm} &\to \tfrac12\Tr(G_{mm})\,I + \ee^{-2\sigma^2}\big(G_{mm} - \tfrac12\Tr(G_{mm})I\big),
+\end{align}
+with $G = V + \vd\vd^\T$ the raw second moments. The covariance is then $G' - \vd'\vd'^\T$.
+
+\begin{pitfall}[What the approximation keeps and loses]
+Mean values and variances of quadratures are exact. Anything that depends on the shape of the
+distribution (photon-number statistics, Wigner negativity after later non-Gaussian steps, the
+purity) is that of the moment-matched Gaussian, not of the true state. The Fock backend
+applies the exact dephasing $\rho_{nm}\to\rho_{nm}\ee^{-\sigma^2(n-m)^2/2}$ instead.
+\end{pitfall}
+
+\section{The noise ledger}
+\label{sec:ledger}
+
+Applying channels answers ``what is the output state?''. An experimentalist also asks ``where
+does the noise come from?''. The ledger answers the second question exactly.
+
+Consider a chain of steps $k = 1,\dots,n$, each acting on covariances as a linear map
+$\mathcal L_k(V) = X_kVX_k^\T$ and adding $Y_k$. Unrolling \cref{eq:channel},
+\begin{equation}
+  V_\mathrm{out}
+  = \underbrace{\mathcal L_n\cdots\mathcal L_1(V_\mathrm{in})}_{\text{signal}}
+  \;+\; \sum_{k=1}^{n}\underbrace{\mathcal L_n\cdots\mathcal L_{k+1}(Y_k)}_{C_k} .
+  \label{eq:ledger}
+\end{equation}
+$C_k$ is the noise added by step $k$, \emph{carried forward to the output} through every later
+element: attenuated by later losses, amplified and rotated by later gates. The decomposition is an
+identity, not an approximation; the $C_k$ sum to $V_\mathrm{out} - \text{signal}$ to round-off.
+Each $C_k$ is tagged with the \emph{component} that caused it (``OPO escape'', ``detector 2'') and
+the \emph{kind} of imperfection (\code{loss}, \code{gain}, \code{thermal}, \code{electronic},
+\code{phase}, \code{excess}, \code{mismatch}, \code{other}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=4mm and 9mm]
+  \node[lab] (vin) {$V_\mathrm{in}$};
+  \node[done,right=of vin] (g) {gate\\[-1pt]\footnotesize $S$};
+  \node[done,right=of g] (c1) {channel 1\\[-1pt]\footnotesize $X_1, Y_1$};
+  \node[done,right=of c1] (c2) {channel 2\\[-1pt]\footnotesize $X_2, Y_2$};
+  \node[lab,right=of c2] (vout) {$V_\mathrm{out}$};
+  \draw[flow] (vin) -- (g); \draw[flow] (g) -- (c1); \draw[flow] (c1) -- (c2); \draw[flow] (c2) -- (vout);
+  \node[lab,above=7mm of c1] (y1) {$Y_1$};
+  \node[lab,above=7mm of c2] (y2) {$Y_2$};
+  \draw[flow,draw=qorange] (y1) -- (c1);
+  \draw[flow,draw=qaqua] (y2) -- (c2);
+  \node[lab,below=8mm of c2,align=left,anchor=north east,xshift=22mm] (sum)
+   {$V_\mathrm{out} = \underbrace{X_2X_1S\,V_\mathrm{in}\,S^\T X_1^\T X_2^\T}_{\text{signal}}
+     + \underbrace{X_2Y_1X_2^\T}_{C_1}+\underbrace{Y_2}_{C_2}$};
+\end{tikzpicture}
+\caption{The ledger of a three-step chain. The noise of channel 1 reaches the output after being
+transformed by channel 2; the noise of the last channel reaches it unchanged.}
+\label{fig:ledger}
+\end{figure}
+
+\begin{algorithm}[ht]
+\caption{Evaluation of a ledger (\code{NoiseLedger}, internal \code{_run})}
+\label{alg:ledger}
+\begin{algorithmic}[1]
+\Require initial state $(\vd, V)$, steps; optionally a component to skip
+\State signal $\gets V$; contributions $\gets$ empty list
+\For{each step $k$}
+  \If{the step is noisy and belongs to the skipped component} \textbf{continue} \EndIf
+  \State $\vd' \gets$ the step's map on the mean
+  \State signal $\gets \mathcal L_k(\text{signal})$; \quad $C_j \gets \mathcal L_k(C_j)$ for all earlier $j$
+  \If{channel} append $C_k \gets Y_k$
+  \ElsIf{phase diffusion} append $C_k \gets \mathbb E[R\vd\vd^\T R^\T] - \vd'\vd'^\T$ \Comment{flagged approximate}
+  \EndIf
+  \State $\vd \gets \vd'$
+\EndFor
+\Ensure $\vd$, signal, contributions (with component, kind, step, transmissivity)
+\end{algorithmic}
+\end{algorithm}
+
+For phase diffusion $\mathcal L_k$ is the dephasing map of \cref{sec:dephasing}, which is linear
+on second moments; what the step books is the variance of the randomly rotated mean.
+
+\begin{incode}
+\code{NoiseLedger.start(state)}, then chain \code{.gate(S, modes, component, shift)},
+\code{.channel(channel, modes, component, kind)}, \code{.phase_diffusion(sigma, mode, component)};
+each returns a new ledger. Read it with \code{.state}, \code{.signal}, \code{.contributions},
+\code{.by("component" | "kind")}, \code{.budget(mode, phi, key, snu)},
+\code{.transmissivities()}, \code{.db_recovered(component, mode, phi)}.
+\end{incode}
+
+\section{Reading a budget: variances add, decibels do not}
+
+\code{budget(mode, phi)} projects \cref{eq:ledger} on the quadrature
+$x_\varphi = \cos\varphi\,x + \sin\varphi\,p$ of a mode: it returns $\bm u^\T C_k\bm u$ for each
+component, in shot-noise units by default, and their fraction of the total. These rows add up to
+the measured variance.
+
+Take a squeezer with $r = 1$ ($-\valDbPerNeper\dB$), an escape efficiency of $0.9$ and a detector
+efficiency of $0.8$ (\cref{ex:ledger}, \cref{fig:budget}). The measured squeezing is
+$\valLedgerDb\dB$: $\valLedgerLost\dB$ have been lost. The budget of the squeezed quadrature is
+\[
+  \underbrace{0.9\times0.8\times\ee^{-2}}_{\text{signal } = \valLedgerSignal}
+  \;+\; \underbrace{0.8\times(1-0.9)}_{\text{escape } = 0.08}
+  \;+\; \underbrace{(1 - 0.8)}_{\text{detector } = 0.2} .
+\]
+The detector contributes more than half of the noise although it loses only twice as much light
+as the escape: its vacuum arrives unattenuated, while that of the escape loss is itself attenuated
+by the detector.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/budget.pdf}
+\caption{Left: additive budget of the squeezed quadrature for the chain of \cref{ex:ledger}.
+Right: measured squeezing against total efficiency for three squeezing parameters
+(\cref{eq:lossSNU}); the dotted line is the limit set by loss alone.}
+\label{fig:budget}
+\end{figure}
+
+How many decibels does each component cost? The question has no additive answer, because the
+logarithm of a sum is not the sum of logarithms. What can be computed is a \emph{what-if}:
+\code{db_recovered(component)} replays the chain with that component made ideal. Here, a perfect
+escape would gain $\valLedgerEsc\dB$ and a perfect detector $\valLedgerDet\dB$; together
+$\valLedgerBoth\dB$, not the $\valLedgerLost\dB$ lost, because removing one loss makes the other one hurt
+more.
+
+\begin{pitfall}[Do not add what-if decibels]
+Report the additive budget in variance (shot-noise units) and the what-if figures separately,
+labelled as such. A table of ``dB lost per component'' that sums to the total does not exist.
+\end{pitfall}
+
+\booklisting{03_ledger.py}{The ledger of a lossy squeezer.}{ex:ledger}
+
+A loss-like step ($X = \sqrt\eta I$, $\eta<1$) also records its transmissivity;
+\code{transmissivities()} returns the product per component, which is what an efficiency budget
+quotes.

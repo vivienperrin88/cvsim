@@ -1,0 +1,181 @@
+\chapter{Backends: how programs are executed}
+\label{ch:backends}
+
+A backend runs a bound program from the vacuum and returns a \code{Result}. Three engines exist.
+Two are Gaussian and independent of each other; the third is a dense Fock-space simulator that
+knows nothing about phase space. Running one program on all three is the strongest internal check
+the library has (\cref{ex:program}).
+
+\section{The contract}
+
+\begin{incode}
+\code{backends.Backend} is a protocol with a \code{name}, \code{check(program)} and
+\code{run(program, rng=None)}. \code{backends.run(program, backend=None, rng=None, cutoff=20)}
+is the dispatcher: \code{backend} is an instance, one of \code{"gaussian"}, \code{"qttlind"},
+\code{"fock"}, or \code{None} to choose automatically (Gaussian engine if
+\code{program.is_gaussian}, Fock otherwise).
+\end{incode}
+
+Every backend follows the same rules.
+\begin{enumerate}
+\item It refuses \emph{before} running: an unbound program, or an operation it does not support,
+raises \code{InputError} naming the first offending operation and its index
+(\code{check_runnable}).
+\item A program that samples an outcome needs a generator: \code{require_rng} raises otherwise.
+\item A measured mode is consumed; a preparation on a mode resets it.
+\item The \code{Result} holds the \code{state} of the modes not measured at the end, the tuple
+\code{modes} naming them in register order, one \code{Outcome} per measurement (index of the
+operation, value, probability density, whether it was post-selected), the backend name, and a
+\code{ledger} when one could be kept. \code{log_density} sums the log densities.
+\end{enumerate}
+
+\section{The Gaussian backend}
+
+\begin{algorithm}[ht]
+\caption{\code{GaussianBackend.run}}
+\label{alg:gaussrun}
+\begin{algorithmic}[1]
+\Require bound Gaussian program on $M$ modes, generator
+\State state $\gets$ vacuum on $M$ modes; \quad live $\gets [0,\dots,M-1]$ \Comment{register modes held by the state}
+\For{each operation $o$ with index $k$}
+  \If{$o$ is a preparation on mode $m$}
+     \State trace $m$ out if it is live; tensor the new single-mode state in; keep live sorted
+  \ElsIf{$o$ is a measurement on mode $m$}
+     \State measure (\cref{eq:schur}), record \code{Outcome}; remove $m$ from live
+  \Else
+     \State translate $o$'s modes to positions in live; apply the gate or channel
+  \EndIf
+\EndFor
+\State ledger $\gets$ replay as a \code{NoiseLedger} if the program allows it (see below)
+\Ensure \code{Result}(state, live, outcomes, ledger)
+\end{algorithmic}
+\end{algorithm}
+
+The bookkeeping of \emph{live} modes is the only subtle part: after a measurement the state has
+fewer modes than the register, and operation modes must be translated to positions in the current
+state.
+
+\paragraph{When a ledger is returned.} With the \qa{} engine, a program made of preparations
+\emph{followed by} gates and channels is replayed through a \code{NoiseLedger}
+(\cref{sec:ledger}): the initial state is the product of the prepared modes, each channel is
+booked under its operation's \code{component} (or its name) and \code{noise_kind} (default:
+\code{loss} for \code{Loss}, \code{gain} for \code{Amplifier}, \code{thermal} for
+\code{AdditiveNoise}). The ledger is dropped as soon as the program contains a measurement or a
+preparation after another operation: conditioning is not a linear map on the input covariance,
+and \cref{eq:ledger} no longer applies as it stands.
+
+\begin{pitfall}[No budget for measurement-based programs yet]
+Because the ledger stops at the first measurement, a program with homodyne conditioning returns
+\code{ledger=None}. Attributing the noise of a measurement-based gate needs the Gaussian map of
+the whole pattern, a planned extension (\cref{ch:roadmap}).
+\end{pitfall}
+
+\paragraph{The engine switch.} \code{GaussianBackend("qttlind")} runs the same loop but applies
+each step with \textsf{qttlind}'s Gaussian functions, converting the state in and out. Gates that
+\textsf{qttlind} has natively are called by name; \code{P}, \code{CZ}, \code{CX} and
+\code{Symplectic} are passed as \qa's matrix to \textsf{qttlind}'s generic application; \code{F}
+is a rotation by $\pi/2$; detector imperfections are applied as explicit loss and noise before
+\textsf{qttlind}'s ideal measurement, with the rescaling of \cref{sec:detector}. \code{PhaseNoise}
+is refused: \textsf{qttlind} has no moment-matched dephasing. The two engines agree to $10^{-11}$
+on random programs; the comparison is a contract test.
+
+\section{The Fock backend}
+
+\code{FockBackend(cutoff=20, cutoff_tol=1e-8)} stores the density matrix of $m$ live modes as a
+tensor with $2m$ axes of length \code{cutoff} ($m$ ket axes, then $m$ bra axes). It runs every
+operation of \cref{tab:specs}. Nothing in it uses a covariance matrix.
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Operation & How it is applied \\
+\midrule
+single- and two-mode gates & $U = \exp(G)$ with $G$ the generator of \cref{tab:gates} built from
+truncated $a$, $\adag$; contracted on the gate's axes, $\rho\to U\rho U^\dagger$ \\
+\code{R}, \code{F}, \code{Kerr} & diagonal phases $\ee^{\ii\theta n}$, $\ee^{\ii\pi n/2}$, $\ee^{\ii\kappa n^2}$ \\
+\code{Interferometer} & its Clements mesh (\cref{fig:clements}): rotations and beam splitters \\
+\code{Symplectic} & Bloch--Messiah (\cref{sec:bm}): mesh of $U_2$, squeezers $S(r_k)$, mesh of $U_1$ \\
+pure loss $\eta$ & Kraus operators
+  $K_k = \sum_n\sqrt{\binom nk(1-\eta)^k\eta^{n-k}}\;\ket{n-k}\!\bra n$ \\
+quantum-limited gain $G$ & Kraus operators
+  $A_k = \sum_n\sqrt{\binom{n+k}{k}}\;\frac{\tanh^k r}{\cosh^{n+1}r}\ket{n+k}\!\bra n$, $\cosh^2r = G$ \\
+\code{PhaseNoise} & exact dephasing $\rho_{nm}\to\rho_{nm}\,\ee^{-\sigma^2(n-m)^2/2}$ \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Thermal channels from two primitives.} Only pure loss and the quantum-limited
+amplifier are implemented as Kraus sums. Every other phase-insensitive channel is a pure loss
+followed by such an amplifier, an exact identity of the pairs $(X, Y)$:
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Channel & loss & then gain \\
+\midrule
+thermal loss $(\eta,\bar n)$ & $\eta/G'$ & $G' = 1 + (1-\eta)\bar n$ \\
+thermal amplifier $(G,\bar n)$ & $G/G'$ & $G' = G + (G-1)\bar n$ \\
+additive noise $\sigma^2$ & $1/G'$ & $G' = 1 + \sigma^2$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Check of the first row with the composition rule of \cref{ch:channels}: loss $\eta/G'$ then gain
+$G'$ has $X = \sqrt{G'\cdot\eta/G'}\,I = \sqrt\eta\,I$ and
+$Y = \big[G'\cdot\tfrac12(1-\eta/G') + \tfrac12(G'-1)\big]I
+   = \tfrac12(2G' - \eta - 1)I = (1-\eta)(\bar n+\tfrac12)I$. The others follow the same way.
+
+\paragraph{Measurements.} The detector model is that of \cref{sec:detector}: loss $\eta$, then
+electronic noise as an additive-noise channel, then an ideal projection, and the outcome divided
+by $\sqrt\eta$.
+\begin{itemize}
+\item \emph{Homodyne}: rotate by $R(-\varphi)$, then project the measured axis on the quadrature
+eigenstate $\bra q$, whose Fock components are the Hermite functions
+$\psi_n(q) = \langle q|n\rangle$ (three-term recurrence). A sampled outcome is drawn from the
+marginal $\bra q\rho\ket q$ tabulated on 8001 points by inverting its cumulative sum.
+\item \emph{Heterodyne}: projection on the coherent state $\ket\alpha$, density
+$\bra\alpha\rho\ket\alpha/\pi$. Only post-selected outcomes are supported.
+\item \emph{PNR and threshold}: loss $\eta$, then the diagonal operators of the dark-count model
+of \cref{ch:photon}; the outcome is sampled from the count distribution or post-selected.
+\end{itemize}
+
+\paragraph{The cutoff.} A truncated Fock space is exact only if the population near the cutoff is
+negligible. After each operation the backend sums the population of the highest kept level of
+every mode and issues a \code{CutoffWarning} once it exceeds \code{cutoff_tol}. \Cref{fig:cutoff}
+is the rule of thumb for squeezed light.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.68\textwidth]{figures/cutoff.pdf}
+\caption{Population above the cutoff for a squeezed vacuum. A squeezed state has a long
+photon-number tail: at 4.3\,dB about 20 levels reach the warning level, at 8.7\,dB about 60, and
+13\,dB is beyond a dense simulation.}
+\label{fig:cutoff}
+\end{figure}
+
+\begin{pitfall}[The test suite turns warnings into errors]
+In the tests, and in the examples of this book, any \code{QassianWarning} is an error unless the
+test expects it. In interactive use a \code{CutoffWarning} or \code{ApproximationWarning} is
+printed once; do not ignore it.
+\end{pitfall}
+
+\section{Which engine for what}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}lXXl@{}}
+\toprule
+Engine & Handles & Memory, time per gate & Exactness \\
+\midrule
+Gaussian (\qa) & Gaussian operations, homodyne, heterodyne; ledger &
+  $O(M^2)$, $O(M^2)$ to $O(M^3)$ & round-off \\
+Gaussian (\textsf{qttlind}) & the same without \code{PhaseNoise}; no ledger & same & round-off \\
+Fock & every operation & $N^{2m}$, $O(N^{2m+2})$ for a two-mode gate & truncation at $N$ \\
+\code{gaussian.photon} & photon statistics and heralding of Gaussian states &
+  $N^{2m}$ on the $m$ modes kept & truncation at $N$ \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+In practice: stay Gaussian as long as possible, reduce to the few modes of interest, and convert
+to the Fock basis only for the non-Gaussian step. With $N = 30$ a two-mode
+density matrix is $8\times10^5$ complex numbers; a three-mode one is $7\times10^8$, about
+12\,GB, which is the practical limit of a workstation.

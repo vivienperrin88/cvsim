@@ -1,0 +1,215 @@
+\chapter{Symplectic decompositions}
+\label{ch:decomp}
+
+Three factorisations carry most of the physics of Gaussian optics. Williamson's theorem says what
+a mixed Gaussian state \emph{is} (thermal modes seen through a Gaussian unitary). The
+Bloch--Messiah decomposition says what a Gaussian unitary \emph{is} (an interferometer,
+single-mode squeezers, another interferometer). The Takagi factorisation finds the modes in which
+a pair-creation process is diagonal: the supermodes. Together they give a recipe to prepare any
+Gaussian state, and Clements' construction turns each interferometer into beam splitters.
+
+All of them live in \code{core.linalg}, the only module that calls LAPACK.
+
+\section{Williamson normal form}
+\label{sec:williamson}
+
+\begin{proposition}[Williamson]
+Every real symmetric positive-definite $2M\times 2M$ matrix $V$ can be written
+$V = S\,\diag(\nu_1,\dots,\nu_M,\nu_1,\dots,\nu_M)\,S^\T$ with $S$ symplectic and $\nu_k > 0$.
+The $\nu_k$ are the symplectic eigenvalues; $V$ is a physical covariance iff all
+$\nu_k \ge \tfrac12$.
+\end{proposition}
+
+The $\nu_k$ are the moduli of the eigenvalues of $\ii\Omega V$. The code computes them as the
+positive eigenvalues of the Hermitian matrix $\ii V^{1/2}\Omega V^{1/2}$, which has the same
+spectrum and lets a symmetric eigensolver be used.
+
+\begin{algorithm}[ht]
+\caption{Williamson normal form (\code{linalg.williamson})}
+\label{alg:williamson}
+\begin{algorithmic}[1]
+\Require covariance $V \succ 0$
+\State $V^{\pm1/2}$ from the eigendecomposition of $V$
+\State $A \gets V^{-1/2}\Omega V^{-1/2}$ \Comment{real antisymmetric}
+\State eigenpairs of the Hermitian $\ii A$: eigenvalues $\pm 1/\nu_k$; keep $+1/\nu_k$, vectors $z_k$
+\State $u_k \gets \sqrt2\,\re z_k$, $w_k \gets \sqrt2\,\im z_k$ \Comment{real, orthonormal, $A u_k = w_k/\nu_k$}
+\State $K \gets [\,u_1\dots u_M \mid -w_1\dots -w_M\,]$ \Comment{$K^\T A K = \begin{psmallmatrix}0 & D^{-1}\\ -D^{-1} & 0\end{psmallmatrix}$}
+\State $S \gets V^{1/2} K\,\diag(\nu,\nu)^{-1/2}$, with $\nu$ sorted ascending
+\State fix the gauge inside each group of equal $\nu$ (\cref{sec:gauge})
+\Ensure $\nu$, $S$, groups
+\end{algorithmic}
+\end{algorithm}
+
+That $S$ is symplectic follows from line 5:
+$S^{-1}\Omega S^{-\T} = D^{1/2}K^\T A K D^{1/2} = \Omega$.
+
+\section{Bloch--Messiah decomposition}
+\label{sec:bm}
+
+\begin{proposition}[Bloch--Messiah, or Euler]
+Every symplectic matrix factorises as
+\begin{equation}
+  S = O_1\,\diag(\ee^{-r_1},\dots,\ee^{-r_M},\ee^{r_1},\dots,\ee^{r_M})\,O_2,
+\end{equation}
+with $O_1$, $O_2$ orthogonal symplectic (interferometers) and $r_k \ge 0$.
+\end{proposition}
+
+Physically: any multimode Gaussian unitary is an interferometer $U_2$, then one squeezer per mode,
+then an interferometer $U_1$. The columns of $U_1$, with
+$O_1 = \begin{psmallmatrix}\re U_1 & -\im U_1\\ \im U_1 & \re U_1\end{psmallmatrix}$, are the
+\emph{supermodes} of the transformation: the modes in which the squeezing is diagonal.
+
+\begin{algorithm}[ht]
+\caption{Bloch--Messiah decomposition (\code{linalg.bloch_messiah})}
+\label{alg:bm}
+\begin{algorithmic}[1]
+\Require symplectic $S$
+\State left polar decomposition $S = P\,O$, $P = (SS^\T)^{1/2}$ \Comment{$O$ orthogonal symplectic}
+\State eigendecomposition of $P$: eigenvalues come in pairs $\ee^{-r}, \ee^{r}$
+\State $E_<$: eigenvectors with eigenvalue $<1$ (squeezed directions); $E_1$: eigenvalue $1$
+\State $X \gets$ symplectic Gram--Schmidt on $[E_<\,|\,E_1]$ keeping $M$ vectors with $X^\T\Omega X = 0$
+\State $r \gets$ the $r_k > 0$ in descending order, completed by zeros
+\State fix the gauge inside each group of equal $r$ (\cref{sec:gauge})
+\State $O_1 \gets [\,X \mid \Omega^\T X\,]$, \quad $O_2 \gets O_1^\T O$
+\Ensure $O_1$, $r$, $O_2$, groups
+\end{algorithmic}
+\end{algorithm}
+
+Line 4 uses the fact that if $v$ is an eigenvector of $P$ with eigenvalue $\ee^{-r}$ then
+$\Omega^\T v$ is one with eigenvalue $\ee^{r}$. The Gram--Schmidt step (done twice for numerical
+orthogonality) also repairs the eigenvectors when some $r_k$ are tiny and LAPACK cannot separate
+a direction from its partner; it guarantees that $O_1$ is orthogonal symplectic to round-off.
+
+\begin{pitfall}[Ordering differs from other libraries]
+\qa{} puts the squeezed quadratures first, $\diag(\ee^{-r},\ee^{r})$, with $r$ descending (most
+squeezed supermode first). The Walrus and Strawberry Fields return $\diag(\ee^{r},\ee^{-r})$.
+Squeezing below the relative tolerance \code{rtol} $= 10^{-8}$ is reported as exactly $r = 0$.
+\end{pitfall}
+
+\section{Takagi factorisation}
+\label{sec:takagi}
+
+\begin{proposition}[Autonne--Takagi]
+Every complex \emph{symmetric} matrix $A = A^\T$ factorises as $A = U\,\diag(s)\,U^\T$ with $U$
+unitary and $s_k \ge 0$.
+\end{proposition}
+
+Note the transpose, not the conjugate transpose: this is not an eigendecomposition. It is the
+natural decomposition of a pair-creation amplitude $\sum_{jk}A_{jk}\adag_j\adag_k$, which becomes
+$\sum_k s_k\,(\bdag_k)^2$ in the modes $b_k = \sum_j\overline{U_{jk}}a_j$ (\cref{ch:sources}).
+
+\begin{algorithm}[ht]
+\caption{Takagi factorisation (\code{linalg.takagi})}
+\label{alg:takagi}
+\begin{algorithmic}[1]
+\Require complex symmetric $A$
+\State singular value decomposition $A = W\,\diag(s)\,V^\dagger$, $s$ descending
+\State $Z \gets W^\dagger\,\overline{V}$ \Comment{unitary, symmetric, block diagonal on groups of equal $s$}
+\For{each group $g$ of equal singular values}
+  \State $U_{:,g} \gets W_{:,g}\,(Z_{gg})^{1/2}$ \Comment{principal square root of a unitary block}
+  \State fix the gauge of the group (\cref{sec:gauge})
+\EndFor
+\Ensure $s$, $U$, groups
+\end{algorithmic}
+\end{algorithm}
+
+Line 2: symmetry of $A$ gives $A = \overline V\,\diag(s)\,W^\T$ as well, so $W$ and $\overline V$
+differ by a unitary $Z$ that commutes with $\diag(s)$; taking its square root restores the
+symmetric form.
+
+\section{Degeneracy and gauge}
+\label{sec:gauge}
+
+When several $\nu_k$, $r_k$ or $s_k$ are equal, the factors are not unique: any rotation inside
+the degenerate subspace gives another valid decomposition. LAPACK returns \emph{some} basis, which
+can change with the machine, the scaling of the input or the order of the modes. A parameter
+sweep would then show supermodes that jump between neighbouring points for no physical reason.
+
+\qa{} makes the choice explicit and reproducible.
+
+\begin{enumerate}
+\item \textbf{Groups.} Sorted values that differ by less than
+$\code{rtol}\cdot\max(1,|v_i|,|v_{i+1}|)$ (default $10^{-8}$) form a group. Every decomposition
+returns its \code{groups}.
+\item \textbf{Gauge group.} For equal $r > 0$ or equal $s > 0$ the freedom is a real orthogonal
+rotation $O(k)$; for $r = 0$, $s = 0$ and every Williamson group it is a unitary $U(k)$.
+\item \textbf{Fixing.} The basis of each group is rotated to be as close as possible to a
+\emph{reference basis}: among the reference columns, the $k$ with the largest weight in the
+group's subspace are selected, and the rotation $Q$ maximising $\re\Tr(Q^\dagger C^\dagger R)$ is
+the unitary polar factor of $C^\dagger R$ (orthogonal Procrustes problem), restricted to real
+matrices for an $O(k)$ group.
+\end{enumerate}
+
+The default reference is the input modes. For a one-dimensional group this reduces to a sign or a
+phase: the largest component is made real and positive. The argument \code{reference=} accepts a
+previous result, which keeps a sweep continuous, or a user basis such as Hermite--Gauss functions.
+
+Consequences that are tested: the factors do not change when the covariance is rescaled from
+$\hbar = 1$ to $\hbar = 2$, and they follow a relabelling of the modes.
+
+\begin{pitfall}[Comparing with another library]
+Never compare decomposition factors entry by entry across libraries. Compare gauge-invariant
+quantities ($\nu$, $r$, $s$, the reconstructed matrix, projectors on degenerate groups), or
+compute the relating rotation as the contract tests do.
+\end{pitfall}
+
+\section{Repairing an unphysical covariance}
+\label{sec:physical}
+
+A covariance estimated from a finite number of homodyne samples can violate
+\cref{eq:uncertainty}. \code{linalg.nearest_physical_covariance(V)} writes $V$ in Williamson form
+and raises every $\nu_k < \tfrac12$ to $\tfrac12$. The correction $S\,\diag(\nu'-\nu)\,S^\T$ is
+positive: it is pure added noise, and it vanishes for a physical input. It is not the closest
+physical matrix in Frobenius norm (that requires a semidefinite program); it is the cheapest
+well-defined repair.
+
+\section{Building any state, and any interferometer}
+
+\paragraph{Preparation recipe.} Williamson then Bloch--Messiah of the symplectic factor give
+\begin{equation}
+  \rho = D(\vd)\;\mathcal U(U_1)\;\Big[\bigotimes_k S(r_k)\Big]\;\mathcal U(U_2)\;
+         \Big[\bigotimes_k \rho_\mathrm{th}(\nu_k)\Big]\;(\dots)^\dagger ,
+\end{equation}
+where $\mathcal U(U)$ is the interferometer of unitary $U$. For a pure state the thermal modes are
+vacua, on which $U_2$ does nothing, and it is returned as the identity.
+\code{symplectic.preparation(state)} returns the five ingredients; \code{.state()} rebuilds the
+state.
+
+\paragraph{Clements mesh.} Any $N\times N$ unitary is a rectangular mesh of $N(N-1)/2$ two-mode
+cells of depth $N$, followed by one phase per mode (Clements \emph{et al.}, Optica 3, 1460, 2016).
+The cell on modes $(m, m+1)$ is a phase on the first mode followed by a beam splitter,
+\begin{equation}
+  T(\theta,\phi) = BS(\theta, 0)\,R_m(\phi)
+  = \begin{pmatrix} \ee^{\ii\phi}\cos\theta & -\sin\theta \\ \ee^{\ii\phi}\sin\theta & \cos\theta\end{pmatrix}.
+\end{equation}
+The algorithm nulls the entries below the diagonal of $U$ one anti-diagonal at a time, alternately
+with cells applied on the right (acting on columns) and on the left (acting on rows), until a
+diagonal matrix $D$ remains; the left cells are then commuted through $D$ using
+$T(\theta,\phi)^\dagger D = D'\,T(\theta,\phi')$, which leaves
+$U = D'\,T_K\cdots T_1$ (\cref{fig:clements}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1.15cm,y=0.62cm]
+  \foreach \m in {0,1,2,3}{
+    \draw[opt] (0,-\m) -- (5.6,-\m);
+    \node[lab,left] at (0,-\m) {mode \m};
+    \node[draw=qink,fill=qaqua!20,circle,inner sep=1.6pt] at (5.2,-\m) {};}
+  \foreach \x/\m in {1/0,1/2,2/1,3/0,3/2,4/1}{
+    \draw[fill=qblue!18,draw=qink,line width=0.5pt,rounded corners=1.5pt] (\x-0.3,-\m+0.22) rectangle (\x+0.3,-\m-1.22);
+    \node[font=\scriptsize] at (\x,-\m-0.5) {$T$};}
+  \node[lab] at (5.2,0.75) {phases};
+  \node[lab] at (2.5,0.75) {$N(N-1)/2 = 6$ cells, depth $N = 4$};
+\end{tikzpicture}
+\caption{A Clements mesh on four modes. Each cell $T(\theta,\phi)$ is a phase shifter and a beam
+splitter; a final column of phases completes the unitary.}
+\label{fig:clements}
+\end{figure}
+
+\code{symplectic.clements(U)} returns the cells $(m,\theta,\phi)$ in time order and the output
+phases; \code{.unitary()} rebuilds $U$, \code{.depth()} counts layers, \code{.gates()} lists the
+physical gates in the conventions of \cref{tab:gates}. The Fock backend uses it to run an
+\code{Interferometer} operation as two-mode gates (\cref{ch:backends}).
+
+\booklisting{02_decompositions.py}{Williamson, Bloch--Messiah, the preparation recipe and a
+Clements mesh.}{ex:decomp}
