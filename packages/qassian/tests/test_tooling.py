@@ -1,11 +1,18 @@
-"""The project's own tooling: version, licence, workspace wiring."""
+"""The project's own tooling: version, licence, workspace wiring, test documentation."""
 
+import ast
 import os
+import subprocess
+import sys
 import tomllib
+from pathlib import Path
 
 from conftest import REPO_ROOT
+from traceability import FEATURE_GUIDE, FEATURE_TESTS, INFRASTRUCTURE
 
 import qassian
+
+TESTS = Path(REPO_ROOT) / "tests"
 
 
 def _pyproject() -> dict:
@@ -38,3 +45,34 @@ def test_qttlind_is_an_optional_extra():
 
 def test_python_floor_matches_qttlind():
     assert _pyproject()["project"]["requires-python"] == ">=3.12"
+
+
+# ------------------------------------------------------------------------------- test documentation
+def _test_modules() -> set[str]:
+    return {path.relative_to(TESTS).as_posix() for path in TESTS.rglob("test_*.py")}
+
+
+def test_every_implemented_feature_has_tests_and_a_guide_page():
+    assert set(FEATURE_TESTS) == set(qassian.FEATURES) == set(FEATURE_GUIDE)
+    for feature, modules in FEATURE_TESTS.items():
+        assert any("/" not in module for module in modules), f"{feature}: no unit-test module"
+        assert (Path(REPO_ROOT) / "docs" / "guide" / FEATURE_GUIDE[feature]).is_file(), feature
+
+
+def test_every_test_module_belongs_to_a_feature():
+    mapped = {module for modules in FEATURE_TESTS.values() for module in modules} | set(INFRASTRUCTURE)
+    assert mapped == _test_modules()
+
+
+def test_every_test_module_says_what_it_compares_with():
+    """A module docstring is the first thing the catalogue shows: it names the references used."""
+    for module in sorted(_test_modules()):
+        tree = ast.parse((TESTS / module).read_text(encoding="utf-8"))
+        assert ast.get_docstring(tree), f"tests/{module}: module docstring missing"
+
+
+def test_catalogue_is_up_to_date():
+    """``docs/testing/catalog.md`` is what ``tools/build_test_catalog.py`` generates from this suite."""
+    tool = Path(REPO_ROOT) / "tools" / "build_test_catalog.py"
+    res = subprocess.run([sys.executable, str(tool), "--check"], capture_output=True, text=True, check=False)
+    assert res.returncode == 0, res.stdout + res.stderr
