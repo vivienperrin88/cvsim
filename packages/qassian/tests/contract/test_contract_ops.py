@@ -49,6 +49,8 @@ def same(ours: GaussianState, theirs) -> None:
 @FAST
 @given(s=states(), r=small, a=angles, b=angles, z=st.complex_numbers(max_magnitude=2.0))
 def test_single_and_two_mode_gates(qs, qo, s, r, a, b, z):
+    """Displacement, rotation, squeezing, beam splitter and two-mode squeezing applied to chosen modes of a random
+    state: same moments as qttlind."""
     q = qs.GaussianState(s.mean, s.cov)
     last = s.num_modes - 1
     same(ops.displace(s, z, modes=last), qo.displace(q, z, mode=last))
@@ -61,6 +63,8 @@ def test_single_and_two_mode_gates(qs, qo, s, r, a, b, z):
 @FAST
 @given(s=states(), seed=st.integers(0, 2**32 - 1))
 def test_interferometer_and_symplectic(qs, qo, s, seed):
+    """A random interferometer on all modes and a random symplectic matrix on a subset of modes in reversed order: same
+    moments as qttlind."""
     rng = np.random.default_rng(seed)
     q = qs.GaussianState(s.mean, s.cov)
     U = random_unitary(rng, s.num_modes)

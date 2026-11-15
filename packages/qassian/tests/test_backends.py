@@ -83,6 +83,8 @@ def assert_states_agree(a: Result, b: Result, atol: float) -> None:
 @needs_qttlind
 @pytest.mark.parametrize("k", range(6))
 def test_same_program_on_three_engines(k):
+    """Six Gaussian programs give the same state on qassian's engine and qttlind's (1e-12) and on the Fock backend
+    (1e-8, the truncation error)."""
     p = gaussian_programs()[k]
     a = GaussianBackend("qassian").run(p)
     b = GaussianBackend("qttlind").run(p)
@@ -92,6 +94,8 @@ def test_same_program_on_three_engines(k):
 
 
 def test_phase_noise_moments_agree_with_exact_dephasing():
+    """The Gaussian backend's moment-matched phase noise (with its warning) has the moments of the Fock backend's exact
+    dephasing."""
     p = (
         Program(2)
         >> op("Coherent", 0, alpha=0.6)
@@ -106,6 +110,8 @@ def test_phase_noise_moments_agree_with_exact_dephasing():
 
 
 def test_dispatcher():
+    """run picks the Gaussian backend for a Gaussian program and the Fock backend otherwise, and accepts a backend by
+    name, by instance and with options."""
     g = Program(1) >> op("S", 0, r=0.1)
     ng = Program(1) >> op("Fock", 0, n=1) >> op("Kerr", 0, kappa=0.2)
     assert isinstance(select_backend(g), GaussianBackend) and isinstance(select_backend(ng), FockBackend)
@@ -118,6 +124,8 @@ def test_dispatcher():
 
 # ------------------------------------------------------------------------------- Fock-only physics
 def test_hong_ou_mandel():
+    """Two single photons on a balanced beam splitter never leave in different modes: p(1,1) = 0 and p(2,0) = p(0,2) =
+    1/2."""
     p = Program(2) >> op("Fock", 0, n=1) >> op("Fock", 1, n=1) >> op("BS", (0, 1), theta=math.pi / 4)
     dm = FockBackend(6).run(p).state.dm
     idx = lambda i, j: i * 6 + j  # noqa: E731
@@ -138,6 +146,8 @@ def test_kerr_on_a_coherent_state():
 
 
 def test_fock_state_helpers():
+    """FockState prints its size, reduces to subsets of modes in any order, and refuses repeated modes and a matrix of
+    the wrong size."""
     st = FockBackend(8).run(Program(2) >> op("Fock", 0, n=1) >> op("Thermal", 1, nbar=0.05)).state
     assert repr(st).startswith("FockState(modes=2, cutoff=8")
     assert math.isclose(st.reduce([0]).purity(), 1.0) and st.reduce([1, 0]).num_modes == 2
@@ -149,12 +159,15 @@ def test_fock_state_helpers():
 
 
 def test_cutoff_warning():
+    """A state that does not fit below the cutoff raises CutoffWarning advising to raise it."""
     with pytest.warns(CutoffWarning, match="raise the cutoff"):
         FockBackend(6).run(Program(1) >> op("Coherent", 0, alpha=1.5))
 
 
 # ------------------------------------------------------------------------------- results, sampling, ledger
 def test_sampling_is_reproducible_and_distributed_correctly():
+    """The same seed gives the same outcomes on every backend; 3000 homodyne samples of a squeezed state from the Fock
+    backend have the exact mean and variance within 5σ; log_density is the log of the outcome density."""
     p = chain() >> op("Homodyne", 0, phi=0.7)
     for backend in (*gaussian_backends(), FockBackend(16)):
         with warnings.catch_warnings():
@@ -175,6 +188,8 @@ def test_sampling_is_reproducible_and_distributed_correctly():
 
 
 def test_ledger_and_modes():
+    """A measurement-free program on qassian's engine returns a noise ledger with one entry per channel, in order,
+    consistent with the state; no ledger after a measurement or on qttlind's engine."""
     res = GaussianBackend().run(chain())
     assert res.ledger is not None and res.modes == (0, 1)
     comps = [c.component for c in res.ledger.contributions]
@@ -186,6 +201,8 @@ def test_ledger_and_modes():
 
 
 def test_measuring_everything_and_preparing_again():
+    """After every mode is measured the result holds no state and two outcomes, on all backends; a later preparation
+    brings the mode back."""
     p = Program(2) >> op("Squeezed", 0, r=0.2) >> op("Homodyne", 0, outcome=0.1) >> op("Heterodyne", 1, outcome=0j)
     for backend in (*gaussian_backends(), FockBackend(10)):
         res = backend.run(p)
@@ -214,11 +231,15 @@ def test_measuring_everything_and_preparing_again():
     ],
 )
 def test_refusals(backend, program, match):
+    """Each backend refuses what it cannot run (non-Gaussian operations, unsupported sampling, a Fock number at the
+    cutoff, free parameters, sampling without rng) with a message naming the operation."""
     with pytest.raises(InputError, match=match):
         backend().run(program)
 
 
 def test_invalid_construction_and_options():
+    """An unknown engine, a cutoff of one, an unknown backend name, an unknown option and a non-Program raise
+    InputError; check() does not need a generator."""
     with pytest.raises(InputError):
         GaussianBackend("strawberry")
     with pytest.raises(InputError):

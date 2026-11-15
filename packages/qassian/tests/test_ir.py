@@ -63,11 +63,15 @@ def programs(draw):
 # ------------------------------------------------------------------------------- ops
 class TestOps:
     def test_defaults_and_order(self):
+        """An Op fills default parameters in the order of its specification and prints as name(params)
+        on modes."""
         o = op("S", 0, r=0.5)
         assert dict(o.params) == {"r": 0.5, "phi": 0.0} and o.kind == "gate" and o.modes == (0,)
         assert repr(o) == "S(r=0.5, phi=0.0) on [0]"
 
     def test_every_spec_accepts_its_sample(self):
+        """Every operation of the registry can be built from a valid sample of its parameters and reports the registered
+        kind."""
         rng = np.random.default_rng(0)
         for name in SPECS:
             o = sample_op(name, 0, rng)
@@ -93,10 +97,13 @@ class TestOps:
         ],
     )
     def test_validation(self, call, exc, match):
+        """Unknown names and parameters, missing or out-of-range values, wrong types, wrong or repeated modes and wrong
+        matrix sizes raise the stated error with a message naming the cause."""
         with pytest.raises(exc, match=match):
             call()
 
     def test_arrays_are_frozen_copies(self):
+        """An array parameter is copied at construction and cannot be modified afterwards."""
         U = np.eye(2, dtype=complex)
         o = op("Interferometer", (0, 1), U=U)
         U[0, 0] = 5
@@ -105,6 +112,8 @@ class TestOps:
             o.params["U"][0, 0] = 2
 
     def test_bind_validates(self):
+        """Binding a free parameter gives the value, and a bound value out of range raises InputError naming the
+        parameter."""
         o = op("Loss", 0, eta=Parameter("t"))
         assert o.free_parameters == {"t"}
         assert o.bind({"t": 0.5}).params["eta"] == 0.5
@@ -115,6 +124,8 @@ class TestOps:
 # ------------------------------------------------------------------------------- programs
 class TestProgram:
     def test_composition_is_immutable_and_ordered(self):
+        """program >> op returns a new program and leaves the original unchanged; ops, lists and programs are appended
+        in time order."""
         p = Program(2)
         q = p >> op("S", 0, r=0.3)
         r = q >> Program(2, [op("BS", (0, 1), theta=0.4)])
@@ -122,6 +133,7 @@ class TestProgram:
         assert (q >> [op("R", 1, theta=0.1), op("F", 0)]).ops[-1].name == "F"
 
     def test_modes(self):
+        """Modes can be named and described; an unknown name, a repeated name and zero modes raise InputError."""
         p = Program(["signal", Mode("idler", "the other arm")])
         assert p.mode_index("idler") == 1 and p.modes[1].description == "the other arm"
         with pytest.raises(InputError):
@@ -132,6 +144,8 @@ class TestProgram:
             Program(0)
 
     def test_measured_modes_and_reuse(self):
+        """A measured mode can be used again only after a preparation; acting on a measured mode or on a mode outside
+        the register raises InputError."""
         p = Program(2) >> op("Homodyne", 0) >> op("Vacuum", 0) >> op("S", 0, r=0.1) >> op("Heterodyne", 1)
         assert p.measured_modes == (1,)
         with pytest.raises(InputError, match="measured mode"):
@@ -140,10 +154,13 @@ class TestProgram:
             p >> op("R", 2, theta=0.1)
 
     def test_gaussianity(self):
+        """A program of Gaussian operations is Gaussian; one with a Kerr gate is not."""
         assert (Program(1) >> op("S", 0, r=0.1)).is_gaussian
         assert not (Program(1) >> op("Kerr", 0, kappa=0.1)).is_gaussian
 
     def test_bind(self):
+        """Free parameters are listed, a name used twice is bound in both places, the original stays unbound, and an
+        unknown name raises InputError."""
         p = Program(2) >> op("S", 0, r=Parameter("r")) >> op("BS", (0, 1), theta=Parameter("t"), phi=Parameter("r"))
         assert p.parameters == {"r", "t"} and not p.is_bound
         b = p.bind({"r": 0.2}, t=0.4)
@@ -154,6 +171,8 @@ class TestProgram:
     @SETTINGS
     @given(p=programs())
     def test_json_round_trip(self, p):
+        """A random program written to JSON, compact or indented, and read back is equal to the original, free
+        parameters included; the schema name is written."""
         text = p.to_json()
         assert json.loads(text)["schema"] == SCHEMA
         q = Program.from_json(text)
@@ -161,6 +180,8 @@ class TestProgram:
         assert Program.from_json(p.to_json(indent=None)) == p
 
     def test_json_rejects(self):
+        """An unknown schema, an unknown operation, text that is not JSON and an undecodable value raise InputError
+        naming the problem."""
         good = (Program(1) >> op("R", 0, theta=0.1)).to_dict()
         with pytest.raises(InputError, match="schema"):
             Program.from_dict({**good, "schema": "other/9"})
@@ -176,14 +197,17 @@ class TestProgram:
             Program.from_dict(bad)
 
     def test_provenance_survives_json(self):
+        """The component label of an operation, used by the noise ledger, is kept through JSON."""
         p = Program(1) >> op("Loss", 0, eta=0.9, component="detector", noise_kind="loss")
         assert Program.from_json(p.to_json()).ops[0].component == "detector"
 
     def test_not_an_op(self):
+        """A program built from something that is not an Op raises InputError."""
         with pytest.raises(InputError, match="not an Op"):
             Program(1, ["S"])  # type: ignore[list-item]
 
     def test_repr(self):
+        """The printed form shows the name, the number of modes and operations, and the free parameters."""
         assert repr(Program(2, name="x") >> op("S", 0, r=Parameter("a"))) == "Program 'x'(modes=2, ops=1, free=['a'])"
 
 

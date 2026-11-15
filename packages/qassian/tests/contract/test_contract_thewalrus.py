@@ -85,6 +85,8 @@ def assert_within_groups(K: np.ndarray, groups: list[np.ndarray], what: str) -> 
     ids=["generic", "pure", "degenerate"],
 )
 def test_williamson_same_up_to_ordering_and_gauge(tw, rng, nu):
+    """Williamson: same symplectic eigenvalues after sorting, and the two S factors differ by an orthogonal symplectic
+    matrix that acts only inside groups of equal eigenvalues."""
     V = covariance(rng, nu)
     ours = cl.williamson(V)
     Db, S_tw = tw.williamson(V)
@@ -127,6 +129,8 @@ def _bloch_messiah_relation(tw, S):
 
 
 def test_bloch_messiah_generic(tw, rng):
+    """Bloch–Messiah of a random three-mode symplectic matrix: same squeezings, and the factors differ from The
+    Walrus's by the swap of the two blocks and an orthogonal symplectic matrix inside each group."""
     _bloch_messiah_relation(tw, random_symplectic(rng, 3))
 
 
@@ -155,6 +159,8 @@ def test_bloch_messiah_passive_input(tw, rng):
 # ------------------------------------------------------------------------------- Takagi
 @pytest.mark.parametrize("kind", ["complex", "real", "degenerate"])
 def test_takagi_same_up_to_gauge(tw, rng, kind):
+    """Takagi: same values, and the two unitaries differ by a real orthogonal matrix inside each group of equal values
+    (complex, real and degenerate inputs)."""
     n = 4
     if kind == "degenerate":
         U0 = random_unitary(rng, n)

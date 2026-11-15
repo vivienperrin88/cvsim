@@ -98,6 +98,8 @@ def two(request):
 
 
 def test_oracle_truncation_is_negligible():
+    """Every reference density matrix of this module has trace one to 1e-12: the Fock cutoffs are large enough for the
+    tolerances below."""
     for rho in [*SINGLE.values(), *TWO.values()]:
         assert abs(np.trace(rho).real - 1) < 1e-12
 
@@ -105,16 +107,20 @@ def test_oracle_truncation_is_negligible():
 # ------------------------------------------------------------------------------- constructors
 class TestConstructors:
     def test_vacuum(self):
+        """The vacuum of three modes has zero mean and covariance I/2 exactly."""
         s = GaussianState.vacuum(3)
         assert s.num_modes == 3 and np.array_equal(s.cov, np.eye(6) / 2) and not s.mean.any()
 
     def test_coherent_matches_oracle(self):
+        """The moments of a two-mode coherent state equal those of the oracle's coherent ket."""
         alpha = [0.3 - 0.2j, -0.5 + 0.1j]
         s = GaussianState.coherent(alpha)
         d, V = fd.moments(fd.dm(fd.coherent(alpha, N2)), 2, N2)
         assert np.allclose(s.mean, d, atol=TOL) and np.allclose(s.cov, V, atol=TOL)
 
     def test_thermal_matches_oracle(self):
+        """The moments of a thermal state equal those of the oracle's diagonal Bose–Einstein density matrix; 1e-9 is the
+        truncated tail."""
         nbar = 0.3
         p = (nbar / (1 + nbar)) ** np.arange(N1) / (1 + nbar)
         d, V = fd.moments(np.diag(p / p.sum()).astype(complex), 1, N1)
@@ -123,16 +129,20 @@ class TestConstructors:
 
     @pytest.mark.parametrize(("r", "phi"), [(0.4, 0.0), (0.3, 1.2), (0.5, -2.0)])
     def test_squeezed_matches_oracle(self, r, phi):
+        """The moments of a squeezed vacuum equal those of the oracle's squeezing operator on vacuum,
+        for three (r, φ)."""
         d, V = fd.moments(fd.dm(fd.squeezing(r, phi, 1, N1) @ fd.vacuum(1, N1)), 1, N1)
         s = GaussianState.squeezed(r, phi)
         assert np.allclose(s.cov, V, atol=TOL) and np.allclose(s.mean, d, atol=TOL)
 
     def test_multimode_squeezed_is_a_product(self):
+        """squeezed with lists of r and φ is the tensor product of the single-mode squeezed states."""
         s = GaussianState.squeezed([0.2, 0.5], [0.0, 1.0])
         t = GaussianState.product(GaussianState.squeezed(0.2), GaussianState.squeezed(0.5, 1.0))
         assert s.isclose(t, 1e-14)
 
     def test_two_mode_squeezed_matches_oracle(self):
+        """The moments of a two-mode squeezed vacuum equal the oracle's, and each mode holds sinh² r photons."""
         r, phi = 0.3, 0.7
         d, V = fd.moments(fd.dm(fd.two_mode_squeezing(r, phi, 2, N2) @ fd.vacuum(2, N2)), 2, N2)
         s = GaussianState.two_mode_squeezed(r, phi)
@@ -140,6 +150,8 @@ class TestConstructors:
         assert np.allclose(s.mean_photons(), np.sinh(r) ** 2)
 
     def test_from_symplectic_with_thermal_modes(self, rng):
+        """A state built as S diag(ν) Sᵀ has those symplectic eigenvalues, the given mean, and purity
+        1/Π 2ν = 1/3."""
         S = cv.interferometer(np.linalg.qr(rng.normal(size=(2, 2)) + 1j * rng.normal(size=(2, 2)))[0])
         S = S @ cv.embed(cv.squeezing(0.4), [0], 2)
         s = GaussianState.from_symplectic(S, nu=[0.5, 1.5], mean=[0.1, 0.2, 0.3, 0.4])
@@ -148,12 +160,15 @@ class TestConstructors:
         assert math.isclose(s.purity(), 1 / 3, rel_tol=1e-12)
 
     def test_product_ordering_is_xxpp(self):
+        """The mean of a product of two coherent states reads (x₀, x₁, p₀, p₁), and reducing to either mode returns the
+        factor."""
         a, b = GaussianState.coherent(0.1 + 0.2j), GaussianState.coherent(-0.3 + 0.4j)
         s = a.tensor(b)
         assert np.allclose(s.mean, np.sqrt(2) * np.array([0.1, -0.3, 0.2, 0.4]))
         assert s.reduce([1]).isclose(b) and s.reduce([0]).isclose(a)
 
     def test_hbar_and_xpxp_round_trips(self, rng):
+        """Export to ħ = 2 (vacuum variance 1) and to xpxp ordering, then import, returns the same state."""
         s = GaussianState.from_symplectic(cv.two_mode_squeezing(0.3, 0.2), nu=[0.7, 1.0], mean=rng.normal(size=4))
         d2, V2 = s.to_hbar(2.0)
         assert np.allclose(np.diag(GaussianState.vacuum(2).to_hbar(2.0)[1]), 1.0)
@@ -164,17 +179,21 @@ class TestConstructors:
 # ------------------------------------------------------------------------------- figures of merit vs oracle
 class TestAgainstOracle:
     def test_purity_and_entropy(self, single):
+        """Purity equals Tr ρ² and the entropy equals −Tr ρ ln ρ of the oracle's density matrix, in nats and in bits,
+        for each single-mode reference state."""
         rho, s = single
         assert math.isclose(s.purity(), np.trace(rho @ rho).real, abs_tol=TOL)
         assert math.isclose(s.entropy(), oracle_entropy(rho), abs_tol=TOL_LOG)
         assert math.isclose(s.entropy(base=2), oracle_entropy(rho) / math.log(2), abs_tol=TOL_LOG)
 
     def test_two_mode_purity_and_entropy(self, two):
+        """Purity and entropy of each two-mode reference state equal the oracle's Tr ρ² and −Tr ρ ln ρ."""
         rho, s = two
         assert math.isclose(s.purity(), np.trace(rho @ rho).real, abs_tol=TOL)
         assert math.isclose(s.entropy(), oracle_entropy(rho), abs_tol=TOL_LOG)
 
     def test_complex_moments(self, two):
+        """The complex moments ⟨a⟩, ⟨a†_j a_k⟩ and ⟨a_j a_k⟩ equal the oracle's traces."""
         rho, s = two
         a = fd.mode_operators(2, N2)
         alpha, Nm, A = s.complex_moments()
@@ -185,6 +204,8 @@ class TestAgainstOracle:
                 assert abs(A[j, k] - np.trace(rho @ a[j] @ a[k])) < TOL
 
     def test_photon_moments(self, two):
+        """Mean photon numbers and the photon-number covariance matrix equal the oracle's traces with the number
+        operators."""
         rho, s = two
         a = fd.mode_operators(2, N2)
         n = [ak.conj().T @ ak for ak in a]
@@ -196,6 +217,8 @@ class TestAgainstOracle:
         assert np.allclose(s.photon_covariance(), cov, atol=TOL)
 
     def test_overlap_and_fidelity_mixed(self):
+        """For two mixed single-mode states, the overlap equals Tr ρ₁ρ₂ and the fidelity equals the oracle's Uhlmann
+        fidelity, symmetric in its arguments."""
         (r1, r2) = SINGLE["lossy squeezed coherent"], SINGLE["other lossy squeezed"]
         s1, s2 = gaussian_of(r1, 1, N1), gaussian_of(r2, 1, N1)
         assert math.isclose(s1.overlap(s2), np.trace(r1 @ r2).real, abs_tol=TOL)
@@ -203,11 +226,15 @@ class TestAgainstOracle:
         assert math.isclose(s2.fidelity(s1), s1.fidelity(s2), abs_tol=1e-12)
 
     def test_fidelity_two_mode_mixed(self):
+        """The fidelity of two mixed two-mode states equals the oracle's Uhlmann fidelity from matrix
+        square roots."""
         r1, r2 = TWO["lossy TMS"], TWO["other lossy TMS"]
         s1, s2 = gaussian_of(r1, 2, N2), gaussian_of(r2, 2, N2)
         assert math.isclose(s1.fidelity(s2), oracle_fidelity(r1, r2), abs_tol=TOL_FID_ORACLE)
 
     def test_fidelity_pure_and_mixed(self):
+        """With one pure state the fidelity equals ⟨ψ|ρ|ψ⟩ computed from the oracle's ket, and the oracle's Uhlmann
+        fidelity."""
         r1, r2 = SINGLE["pure squeezed coherent"], SINGLE["lossy squeezed coherent"]
         s1, s2 = gaussian_of(r1, 1, N1), gaussian_of(r2, 1, N1)
         assert s1.is_pure(1e-9) and not s2.is_pure()
@@ -216,11 +243,15 @@ class TestAgainstOracle:
         assert math.isclose(s1.fidelity(s2), oracle_fidelity(r1, r2), abs_tol=TOL_FID_ORACLE)
 
     def test_wigner(self, single):
+        """The Wigner function at three phase-space points equals the oracle's, computed from the
+        density matrix."""
         rho, s = single
         for x, p in [(0.0, 0.0), (0.3, -0.2), (-1.1, 0.7)]:
             assert math.isclose(float(s.wigner([x, p])), fd.wigner(rho, x, p, N1), abs_tol=TOL)
 
     def test_vacuum_probability(self, two):
+        """The vacuum probability of all modes equals ρ₀₀, and that of one mode the vacuum element of the oracle's
+        reduced density matrix."""
         rho, s = two
         assert math.isclose(s.vacuum_probability(), rho[0, 0].real, abs_tol=TOL)
         r4 = rho.reshape(N2, N2, N2, N2)
@@ -228,6 +259,8 @@ class TestAgainstOracle:
         assert math.isclose(s.vacuum_probability([1]), p0_mode1, abs_tol=TOL)
 
     def test_log_negativity(self, two):
+        """The logarithmic negativity equals log of the trace norm of the oracle's partially transposed density matrix,
+        in bits and in nats, from either side of the cut."""
         rho, s = two
         pt = rho.reshape(N2, N2, N2, N2).transpose(2, 1, 0, 3).reshape(N2 * N2, N2 * N2)
         trace_norm = np.abs(np.linalg.eigvalsh((pt + pt.conj().T) / 2)).sum()
@@ -256,6 +289,8 @@ class TestIdentities:
     @SETTINGS
     @given(s=states())
     def test_purity_entropy_and_eigenvalues(self, s):
+        """On random states: purity is Π 1/(2ν), the entropy is non-negative, and it vanishes exactly when the state is
+        pure."""
         nu = s.symplectic_eigenvalues()
         assert math.isclose(s.purity(), float(np.prod(1 / (2 * nu))), rel_tol=1e-9)
         assert (s.entropy() < 1e-9) == s.is_pure(1e-9)
@@ -264,6 +299,8 @@ class TestIdentities:
     @SETTINGS
     @given(s=states(), data=st.data())
     def test_fidelity_properties(self, s, data):
+        """On random pairs: fidelity lies in [0, 1], is symmetric, is one for identical states, and is invariant under a
+        common symplectic map and displacement."""
         t = data.draw(states(M=s.num_modes))
         f = s.fidelity(t)
         assert 0 <= f <= 1
@@ -279,6 +316,8 @@ class TestIdentities:
     @SETTINGS
     @given(s=states())
     def test_product_reduce_and_photons(self, s):
+        """Tensoring a thermal mode and reducing returns each factor; the added mode is uncorrelated with variance n̄² +
+        n̄; the diagonal of ⟨a†a⟩ is the mean photon number."""
         v = GaussianState.thermal(0.4)
         p = s.tensor(v)
         assert p.reduce(list(range(s.num_modes))).isclose(s, 1e-14)
@@ -290,10 +329,13 @@ class TestIdentities:
     @SETTINGS
     @given(s=states())
     def test_overlap_is_fidelity_for_a_pure_partner(self, s):
+        """When one state is pure, the fidelity equals the overlap Tr ρσ."""
         pure = GaussianState.from_symplectic(cv.embed(cv.squeezing(0.2), [0], s.num_modes), mean=s.mean * 0.5)
         assert math.isclose(pure.fidelity(s), pure.overlap(s), rel_tol=1e-12)
 
     def test_tms_log_negativity_closed_form(self):
+        """The logarithmic negativity of a two-mode squeezed vacuum is 2r/ln 2 bits from either side, and zero for a
+        product state."""
         r = 0.7
         s = GaussianState.two_mode_squeezed(r)
         assert math.isclose(s.log_negativity([0]), 2 * r / math.log(2), rel_tol=1e-12)
@@ -301,6 +343,7 @@ class TestIdentities:
         assert GaussianState.squeezed([0.5, 0.2]).log_negativity([0]) < 1e-12  # product state
 
     def test_wigner_is_normalised(self):
+        """The Wigner function of a displaced squeezed thermal state integrates to one on a wide grid."""
         s = GaussianState.from_symplectic(cv.squeezing(0.4, 0.5), nu=0.8, mean=[0.3, -0.2])
         x = np.linspace(-12, 12, 1201)
         W = s.wigner_grid(x, x)
@@ -308,6 +351,8 @@ class TestIdentities:
         assert W.shape == (1201, 1201)
 
     def test_multimode_wigner_factorises(self):
+        """The Wigner function of a product state is the product of the single-mode Wigner functions, with the point
+        read in xxpp ordering."""
         a, b = GaussianState.squeezed(0.3, 0.2), GaussianState.coherent(0.4j)
         pt = np.array([0.1, -0.4, 0.2, 0.5])  # (x0, x1, p0, p1)
         assert math.isclose(
@@ -337,12 +382,14 @@ def exact_single(s: GaussianState, t: GaussianState) -> float:
 class TestFidelity:
     @pytest.mark.parametrize(("n1", "n2"), [(0.1, 0.1), (0.3, 1.7), (2.0, 0.05)])
     def test_thermal_closed_form(self, n1, n2):
+        """The fidelity of two thermal states equals the closed form 1/(√((n₁+1)(n₂+1)) − √(n₁n₂))²."""
         exact = 1 / (math.sqrt((n1 + 1) * (n2 + 1)) - math.sqrt(n1 * n2)) ** 2
         assert math.isclose(GaussianState.thermal(n1).fidelity(GaussianState.thermal(n2)), exact, rel_tol=1e-12)
 
     @SETTINGS
     @given(s=states(M=1, mixed=True), t=states(M=1, mixed=True))
     def test_single_mode_matches_scutaru(self, s, t):
+        """The general fidelity formula equals Scutaru's single-mode closed form on random mixed states."""
         assert math.isclose(s.fidelity(t), scutaru(s, t), rel_tol=1e-11, abs_tol=1e-14)
 
     @SETTINGS
@@ -373,6 +420,7 @@ class TestFidelity:
             t.fidelity(t, pure_tol=-1.0)
 
     def test_fidelity_never_exceeds_one(self):
+        """The fidelity of a mixed state with itself is one within 1e-10 and never above one."""
         s = GaussianState.from_symplectic(cv.squeezing(1.0, 0.3), nu=1.3, mean=[1.0, -2.0])
         assert s.fidelity(s) <= 1.0 and math.isclose(s.fidelity(s), 1.0, abs_tol=1e-10)
 
@@ -380,11 +428,14 @@ class TestFidelity:
 # ------------------------------------------------------------------------------- validation
 class TestValidation:
     def test_uncertainty_principle(self):
+        """A covariance below the uncertainty bound raises PhysicalityError that names the principle; a minimum-
+        uncertainty one is accepted."""
         with pytest.raises(PhysicalityError, match="uncertainty principle"):
             GaussianState(np.zeros(2), np.diag([0.2, 0.5]))
         GaussianState(np.zeros(2), np.diag([0.25, 1.0]))  # minimum uncertainty is fine
 
     def test_physicality_error_is_an_input_error(self):
+        """PhysicalityError can be caught as InputError."""
         with pytest.raises(InputError):
             GaussianState(np.zeros(2), np.diag([0.2, 0.5]))
 
@@ -399,6 +450,7 @@ class TestValidation:
         ],
     )
     def test_rejects(self, mean, cov, exc):
+        """Mismatched shapes raise ShapeError; a non-symmetric, complex or NaN covariance raises InputError."""
         with pytest.raises(exc):
             GaussianState(mean, cov)
 
@@ -420,10 +472,13 @@ class TestValidation:
         ],
     )
     def test_invalid_calls(self, call):
+        """Twelve invalid calls of constructors and methods (zero modes, negative occupation, bad base, mismatched
+        sizes, repeated modes) each raise InputError."""
         with pytest.raises(InputError):
             call()
 
     def test_arrays_are_read_only(self):
+        """The mean and covariance of a state cannot be modified in place."""
         s = GaussianState.coherent(0.3)
         with pytest.raises(ValueError):
             s.mean[0] = 1.0
@@ -431,12 +486,14 @@ class TestValidation:
             s.cov[0, 0] = 1.0
 
     def test_input_arrays_are_copied(self):
+        """Changing the array passed to the constructor afterwards does not change the state."""
         d, V = np.zeros(2), np.eye(2) / 2
         s = GaussianState(d, V)
         V[0, 0] = 5.0
         assert s.cov[0, 0] == 0.5
 
     def test_repr(self):
+        """The printed form shows the number of modes, the purity and the photon number."""
         assert repr(GaussianState.vacuum(2)) == "GaussianState(modes=2, purity=1, photons=0)"
 
 

@@ -60,6 +60,8 @@ class TestSPOPO:
     @FAST
     @given(sigma=st.floats(0.0, 0.95), eta=st.floats(0.05, 1.0), x=st.floats(0.0, 20.0))
     def test_spectrum_matches_input_output_theory(self, sm4, sigma, eta, x):
+        """The squeezing and antisqueezing spectra of every supermode equal the reference input-output formula of a
+        degenerate OPO below threshold, with pump parameter σ s_k/s₀."""
         opo = sources.SPOPO(sm4, eta, linewidth=2.0, pump=sigma)
         sp = opo.spectrum([2.0 * x])
         sx, spp = ref.opo_spectra(sigma, eta, [x])
@@ -74,6 +76,8 @@ class TestSPOPO:
     @FAST
     @given(sigma=st.floats(0.0, 0.95), eta=st.floats(0.05, 1.0), x=st.floats(0.0, 5.0))
     def test_ledger_state_equals_the_spectrum(self, sm4, sigma, eta, x):
+        """The output state at one analysis frequency has, in shot-noise units, the variances of the spectrum, and no
+        correlation between supermodes."""
         opo = sources.SPOPO(sm4, eta, linewidth=1.0, pump=sigma)
         out = opo.output(omega=x)
         sp = opo.spectrum([x])
@@ -84,12 +88,16 @@ class TestSPOPO:
         assert np.allclose(V - np.diag(np.diag(V)), 0, atol=0)  # supermodes are independent, x squeezed
 
     def test_escape_what_if_gives_the_ideal_squeezing(self, sm4):
+        """Removing the escape loss in the ledger recovers exactly the difference between the measured squeezing and the
+        intracavity one."""
         out = sources.SPOPO(sm4, 0.8, 1.0, pump=0.6).output()
         sq, _ = out.quadrature_db()
         ideal = float(cv.db_from_r(-out.squeezing[0]))
         assert out.ledger.db_recovered("OPO escape") == pytest.approx(sq[0] - ideal, rel=1e-12)
 
     def test_pure_when_lossless_and_threshold_limit(self, sm4):
+        """With unit escape efficiency the output is pure; at threshold and zero frequency the squeezed variance tends
+        to 1 − η; far outside the cavity bandwidth the output is vacuum."""
         assert lossless(sources.SPOPO(sm4, 1.0, 1.0, pump=0.8).output(omega=0.37).state)
         # σ → 1 at Ω = 0: S_− → 1 − η (the OPO formula's limit)
         eta = 0.9
@@ -110,6 +118,8 @@ class TestSPOPO:
         assert opo.squeezing_parameters(0.0)[0] == pytest.approx(math.log(3.0), rel=1e-14)
 
     def test_from_cavity(self, sm4):
+        """From the default cavity (20 % coupler, 1 % loss, 76 MHz): escape efficiency 0.20/0.21, linewidth 1.27 MHz,
+        pump at a quarter of threshold power, and one ledger entry."""
         opo = sources.SPOPO.from_cavity(sm4)
         assert opo.escape_efficiency == pytest.approx(0.20 / 0.21)
         assert opo.linewidth == pytest.approx(76e6 * 0.21 / 2)
@@ -128,10 +138,14 @@ class TestSPOPO:
         ],
     )
     def test_invalid(self, sm4, kwargs):
+        """An escape efficiency outside (0, 1], a zero linewidth, and a pump parameter at threshold or negative raise
+        InputError."""
         with pytest.raises(InputError):
             sources.SPOPO(sm4, **kwargs)
 
     def test_invalid_cavity_and_frequencies(self, sm4):
+        """A pump above threshold (named in the message), wrong mode object, invalid cavity parameters, a NaN frequency
+        and a two-dimensional frequency array raise InputError."""
         with pytest.raises(InputError, match="threshold"):
             sources.SPOPO(sm4, 0.9, 1.0, pump=1.2)
         with pytest.raises(InputError):
@@ -165,12 +179,16 @@ class TestWaveguide:
     @FAST
     @given(r0=st.floats(0.0, 2.0), db=st.floats(0.0, 3.0), length=st.floats(1e-3, 0.06))
     def test_closed_form_equals_pixel_lyapunov(self, sm, r0, db, length):
+        """The closed-form lossy waveguide, taken to the pixel basis, equals the reference solution of the multimode
+        equations of motion with distributed loss, over random squeezing, loss and length."""
         wg = sources.Waveguide(sm, length=length, loss_db_per_cm=db, r0=r0, output_coupling=1.0)
         pix = wg.output().in_pixel_basis().cov
         V = ref.lossy_multimode_squeezer(sm.coupling(r0), wg.attenuation_length)
         assert np.allclose(pix, V, atol=1e-11 * math.exp(2 * r0))
 
     def test_slices_converge_quadratically(self, sm4):
+        """A waveguide cut into n slices of squeezing between losses converges to the closed form as 1/n²: error below
+        1e-4 at n = 100 and a ratio 4 from 50 to 100."""
         wg = sources.Waveguide(sm4, length=0.02, loss_db_per_cm=1.0, r0=1.5, output_coupling=1.0)
         exact = wg.output().state.cov
         errors = [
@@ -181,6 +199,8 @@ class TestWaveguide:
         assert errors[0] / errors[1] == pytest.approx(4.0, rel=0.02)
 
     def test_lossless_limit_and_zero_squeezing(self, sm4):
+        """Without loss the output is the pure squeezed state with effective transmissivity one; without squeezing it is
+        vacuum and the effective transmissivity is undefined (NaN)."""
         wg = sources.Waveguide(sm4, loss_db_per_cm=0.0, r0=1.0, output_coupling=1.0)
         out = wg.output()
         assert out.state.isclose(GaussianState.squeezed(wg.squeezing_parameters()), atol=1e-14)
@@ -198,6 +218,8 @@ class TestWaveguide:
         assert yx[0] == pytest.approx(0.25 * (1 - math.exp(-1.0)), rel=1e-14)
 
     def test_distributed_loss_costs_less_than_lumped(self, sm4):
+        """The effective transmissivity lies between the propagation transmissivity and one, and reproduces the squeezed
+        variance when used as a lumped loss."""
         wg = sources.Waveguide(sm4, length=0.02, loss_db_per_cm=1.0, r0=1.0, output_coupling=1.0)
         eff = wg.effective_transmissivity()
         assert np.all(eff > wg.propagation_transmissivity)
@@ -209,6 +231,8 @@ class TestWaveguide:
         assert np.allclose(np.diag(out.state.cov)[:4], lumped, atol=1e-14)
 
     def test_ledger(self, sm4):
+        """The ledger names propagation loss and output coupling with their transmissivities, sums to the output
+        covariance, and its what-if for the output coupling equals a waveguide built without it."""
         wg = sources.Waveguide(sm4)
         out = wg.output()
         assert out.ledger.transmissivities() == {
@@ -231,6 +255,8 @@ class TestWaveguide:
         [{"length": 0.0}, {"loss_db_per_cm": -1.0}, {"r0": -0.1}, {"output_coupling": 0.0}, {"output_coupling": 1.5}],
     )
     def test_invalid(self, sm4, kwargs):
+        """A zero length, negative loss or squeezing, an output coupling outside (0, 1] and a wrong mode object raise
+        InputError."""
         with pytest.raises(InputError):
             sources.Waveguide(sm4, **kwargs)
         with pytest.raises(InputError):
@@ -242,6 +268,8 @@ class TestWaveguide:
 # ------------------------------------------------------------------------------- output object
 class TestSourceOutput:
     def test_pixel_basis_round_trip_and_truncated_modes_in_vacuum(self, sm4):
+        """The pixel-basis state has one mode per grid point and the same purity; back in the supermode basis the kept
+        modes are the output and the others are vacuum."""
         out = sources.SPOPO(sm4, 0.9, 1.0, pump=0.7).output()
         pix = out.in_pixel_basis()
         assert pix.num_modes == sm4.grid.size
@@ -253,10 +281,13 @@ class TestSourceOutput:
         assert back.reduce(range(4, sm4.grid.size)).isclose(GaussianState.vacuum(sm4.grid.size - 4), atol=1e-12)
 
     def test_pixel_basis_when_every_mode_is_kept(self, sm):
+        """When no supermode is truncated the pixel basis has as many modes as supermodes."""
         out = sources.Waveguide(sm, r0=0.5).output()
         assert out.in_pixel_basis().num_modes == sm.kept == sm.grid.size
 
     def test_quadrature_db(self, sm4):
+        """A lossless OPO at σ = 1/2 and zero frequency squeezes by e^{−2r} = 1/9 (9.54 dB), with the same
+        antisqueezing."""
         out = sources.SPOPO(sm4, 1.0, 1.0, pump=0.5).output(omega=0.0)
         sq, anti = out.quadrature_db()
         assert sq[0] == pytest.approx(float(cv.db_from_r(-math.log(3.0))), rel=1e-12)
@@ -267,6 +298,8 @@ class TestSourceOutput:
 class TestExcessAntisqueezing:
     @pytest.mark.parametrize("db", [0.3, 1.0, 3.0])
     def test_adds_the_requested_db_to_supermode_0(self, sm4, db):
+        """Excess antisqueezing raises the antisqueezing of supermode 0 by the requested decibels, leaves the squeezing
+        untouched, scales with r_k on the other modes, and appears in the ledger."""
         opo = sources.SPOPO(sm4, 0.85, 1.0, pump=0.6)
         base = opo.output()
         noisy = opo.output(excess=ex.ExcessNoise(antisqueezing_db=db))
@@ -281,17 +314,22 @@ class TestExcessAntisqueezing:
         assert noisy.ledger.by("kind")["excess"].trace() == pytest.approx(eps.sum())
 
     def test_constant_scaling(self, sm4):
+        """With constant scaling every supermode receives the same excess noise."""
         noisy = sources.Waveguide(sm4).output(excess=ex.ExcessNoise(antisqueezing_db=1.0, scaling="constant"))
         eps = np.diag(noisy.ledger.by("component")["excess antisqueezing"])[4:]
         assert np.allclose(eps, eps[0], rtol=1e-14)
 
     def test_proportional_with_no_squeezing_adds_nothing(self):
+        """Proportional excess noise is zero when there is no squeezing; mismatched array lengths raise
+        InputError."""
         e = ex.antisqueezing_noise([0.5, 0.5], [0.0, 0.0], ex.ExcessNoise(antisqueezing_db=1.0))
         assert np.all(e == 0)
         with pytest.raises(InputError):
             ex.antisqueezing_noise([0.5], [0.0, 0.1], ex.ExcessNoise(antisqueezing_db=1.0))
 
     def test_settings_validation(self):
+        """ExcessNoise is inactive by default, active with a gain fluctuation, and refuses negative decibels, NaN and an
+        unknown scaling."""
         assert not ex.ExcessNoise().active
         assert ex.ExcessNoise(gain_rms=0.1).active
         for kw in ({"antisqueezing_db": -1.0}, {"gain_rms": math.nan}, {"scaling": "linear"}):
@@ -301,6 +339,8 @@ class TestExcessAntisqueezing:
 
 class TestGainFluctuations:
     def test_noise_is_the_exact_mixture_moment(self, rng):
+        """The noise of a fluctuating gain equals the average of e^{±2r} over a normal r: the closed form e^{±2r̄ +
+        2σ²}, and a Monte Carlo of 200 000 draws within 0.5 %."""
         r = np.array([0.8, 0.3])
         g = 0.1
         Y = ex.gain_fluctuation_noise(r, g)
@@ -313,11 +353,14 @@ class TestGainFluctuations:
         assert np.allclose(nominal + Y, 0.5 * np.concatenate([np.exp(-2 * r + 2 * sig**2), np.exp(2 * r + 2 * sig**2)]))
 
     def test_gauss_hermite_average(self):
+        """The Gauss–Hermite average of e^{2r} over the gain distribution equals its closed form to 1e-14."""
         r = np.array([0.5, 1.0])
         got = ex.gain_average(lambda q: np.exp(2 * q), r, 0.2)
         assert np.allclose(got, np.exp(2 * r + 2 * (0.2 * r) ** 2), rtol=1e-14)
 
     def test_spopo_with_gain_fluctuations(self, sm4):
+        """An OPO with gain fluctuations warns that the output is a Gaussian mixture, and its x variance is the averaged
+        squeezing sent through the escape loss."""
         opo = sources.SPOPO(sm4, 0.9, 1.0, pump=0.6)
         with pytest.warns(ApproximationWarning, match="mixture"):
             noisy = opo.output(excess=ex.ExcessNoise(gain_rms=0.05))
@@ -350,6 +393,7 @@ class TestGainFluctuations:
         assert np.allclose(V[4:], vp, rtol=1e-10)
 
     def test_invalid(self):
+        """A negative fluctuation and a two-dimensional array of squeezing parameters raise InputError."""
         with pytest.raises(InputError):
             ex.gain_fluctuation_noise([0.1], -0.1)
         with pytest.raises(InputError):
@@ -360,6 +404,8 @@ class TestCalibration:
     @FAST
     @given(r=st.floats(0.05, 2.0), eta=st.floats(0.1, 1.0))
     def test_pure_loss_round_trip(self, r, eta):
+        """From the squeezing and antisqueezing of a squeezed state after loss η, calibrate recovers r and η with zero
+        excess, with or without η given."""
         vm = eta * math.exp(-2 * r) + 1 - eta
         vp = eta * math.exp(2 * r) + 1 - eta
         cal = ex.calibrate(10 * math.log10(vm), 10 * math.log10(vp))
@@ -370,6 +416,8 @@ class TestCalibration:
         assert known.r == pytest.approx(r, rel=1e-9) and known.excess_db == 0.0
 
     def test_recovers_the_excess_of_the_model(self, sm4):
+        """With the efficiency given, calibrate recovers r and the 1.5 dB of excess antisqueezing put in the model;
+        without it, the excess is read as extra loss."""
         opo = sources.SPOPO(sm4, 0.8, 1.0, pump=0.6)
         out = opo.output(excess=ex.ExcessNoise(antisqueezing_db=1.5))
         sq, anti = out.quadrature_db()
@@ -429,6 +477,8 @@ class TestCalibration:
     @FAST
     @given(r=st.floats(1e-9, 3.0), eta=st.floats(1e-3, 1.0))
     def test_fit_is_physical(self, r, eta):
+        """On any pure-loss data representable in double precision, the fit returns r > 0 and an
+        efficiency in (0, 1]."""
         vm = eta * math.exp(-2 * r) + 1 - eta
         vp = eta * math.exp(2 * r) + 1 - eta
         if not vm < 1 < vp:
@@ -437,6 +487,8 @@ class TestCalibration:
         assert cal.r > 0 and 0 < cal.efficiency <= 1
 
     def test_inconsistent_data(self):
+        """Data below the uncertainty bound, squeezing deeper than the efficiency allows, and antisqueezing below the
+        loss-only value raise CalibrationError naming the cause; invalid arguments raise InputError."""
         with pytest.raises(CalibrationError, match="uncertainty"):
             ex.calibrate(-6.0, 3.0)
         with pytest.raises(CalibrationError, match="deeper"):
@@ -479,10 +531,14 @@ class TestValidation:
         ],
     )
     def test_invalid_scalars_raise_input_error(self, call):
+        """Strings, None, complex and boolean values, NaN and negative numbers passed as scalars to the unit, gate, JSA
+        and source functions raise InputError saying what the value must be."""
         with pytest.raises(InputError, match="must be"):
             call()
 
     def test_source_parameters(self, sm4):
+        """Wrongly typed or out-of-range parameters of SPOPO and Waveguide, and an infinite analysis frequency, raise
+        InputError."""
         for kwargs in ({"escape_efficiency": "0.9"}, {"linewidth": 0.0}, {"pump": "0.5"}, {"pump": 1.0}):
             args = {"escape_efficiency": 0.9, "linewidth": 1.0, "pump": 0.5} | kwargs
             with pytest.raises(InputError):
@@ -494,6 +550,8 @@ class TestValidation:
             sources.SPOPO(sm4, 0.9, 1.0).squeezing_parameters(math.inf)
 
     def test_gain_average_of_several_quantities(self):
+        """Averaging a function that returns two stacked quantities gives the same result as averaging each one
+        separately."""
         r = np.array([0.3, 1.0, 1.7])
         both = ex.gain_average(lambda q: np.stack(sources.waveguide_propagation(q, 0.4)), r, 0.1)
         assert both.shape == (2, 3)

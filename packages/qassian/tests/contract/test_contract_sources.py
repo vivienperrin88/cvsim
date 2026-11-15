@@ -79,6 +79,8 @@ def tw_pixel_state(tws, r, eta, U, n, eps=None):
 
 @pytest.mark.thewalrus
 def test_spopo_pixel_state_matches_thewalrus(tw, sm, opo):
+    """SPOPO output in the pixel basis, rebuilt with The Walrus as squeezers, escape loss and the supermode
+    interferometer: same covariance, mean and photon number per pixel."""
     tws, tq = tw
     out = opo.output(omega=OMEGA)
     mu, cov = tw_pixel_state(tws, out.squeezing, opo.escape_efficiency, sm.unitary, sm.grid.size)
@@ -93,6 +95,8 @@ def test_spopo_pixel_state_matches_thewalrus(tw, sm, opo):
 
 @pytest.mark.thewalrus
 def test_excess_antisqueezing_matches_thewalrus(tw, sm, opo):
+    """With excess antisqueezing, the pixel covariance equals the Walrus construction plus the ledger's excess-noise
+    term on the p quadratures."""
     tws, _ = tw
     out = opo.output(omega=OMEGA, excess=ex.ExcessNoise(antisqueezing_db=1.2))
     eps = np.diag(out.ledger.by("component")["excess antisqueezing"])[out.num_modes :]
@@ -103,6 +107,8 @@ def test_excess_antisqueezing_matches_thewalrus(tw, sm, opo):
 
 @pytest.mark.thewalrus
 def test_waveguide_converges_to_thewalrus_slices(tw, sm):
+    """The closed-form lossy waveguide is the limit of N slices of squeezing between losses built with The Walrus: the
+    error is below 1e-3 at N = 40 and falls as 1/N² (ratio 4 from 20 to 40)."""
     tws, _ = tw
     wg = sources.Waveguide(sm, length=0.02, loss_db_per_cm=1.5, r0=1.0, output_coupling=0.9)
     exact = to_ref(np.zeros(2 * sm.grid.size), wg.output().in_pixel_basis().cov)[1]
@@ -136,6 +142,8 @@ def _complex(U: np.ndarray) -> dict:
 
 @pytest.mark.mrmustard
 def test_spopo_pixel_state_matches_mrmustard(sm, opo):
+    """SPOPO output in the pixel basis equals the same circuit (squeezed vacua, attenuators, interferometer) run by
+    MrMustard."""
     out = opo.output(omega=OMEGA)
     n, M = sm.grid.size, out.num_modes
     initial = [["SqueezedVacuum", {"r": float(out.squeezing[k]), "phi": 0.0}] for k in range(M)]
@@ -151,6 +159,8 @@ def test_spopo_pixel_state_matches_mrmustard(sm, opo):
 
 @pytest.mark.mrmustard
 def test_waveguide_converges_to_mrmustard_slices(sm):
+    """The closed-form lossy waveguide is the limit of N slices of attenuator, squeezer, attenuator run by MrMustard:
+    error below 1e-3 at N = 40, falling as 1/N²."""
     wg = sources.Waveguide(sm, length=0.02, loss_db_per_cm=1.5, r0=1.0, output_coupling=1.0)
     out = wg.output()
     M = out.num_modes
@@ -176,6 +186,8 @@ def test_waveguide_converges_to_mrmustard_slices(sm):
 # ------------------------------------------------------------------------------- qttlind
 @pytest.mark.qttlind
 def test_spopo_pixel_state_matches_qttlind(sm, opo):
+    """SPOPO output in the pixel basis equals squeezing, loss and interferometer applied with qttlind's Gaussian
+    operations."""
     qs, qo = qttlind_module("gaussian.states"), qttlind_module("gaussian.ops")
     out = opo.output(omega=OMEGA)
     n, M = sm.grid.size, out.num_modes

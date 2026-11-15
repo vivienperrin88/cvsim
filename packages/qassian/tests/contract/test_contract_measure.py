@@ -49,6 +49,8 @@ def same_state(ours, theirs):
 @FAST
 @given(s=states(), phi=st.floats(-3.2, 3.2), out=st.floats(-2, 2), data=st.data())
 def test_homodyne(q, s, phi, out, data):
+    """Post-selected homodyne of a random mode of a random state: same outcome density, same conditional state and same
+    marginal density on a grid as qttlind."""
     qs, qm = q
     mode = data.draw(st.integers(0, s.num_modes - 1))
     ours = measure.homodyne(s, mode, phi, outcome=out)
@@ -67,6 +69,8 @@ def test_homodyne(q, s, phi, out, data):
 @FAST
 @given(s=states(), re=st.floats(-1.5, 1.5), im=st.floats(-1.5, 1.5), data=st.data())
 def test_heterodyne(q, s, re, im, data):
+    """Post-selected heterodyne on a complex outcome α: same density (per d²α) and same conditional
+    state as qttlind."""
     qs, qm = q
     mode = data.draw(st.integers(0, s.num_modes - 1))
     alpha = complex(re, im)

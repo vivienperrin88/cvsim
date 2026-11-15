@@ -62,6 +62,8 @@ def same_moments(mean, cov, s: GaussianState, atol: float = ROUNDOFF) -> None:
     ],
 )
 def test_gate_matrices(name, params, ours):
+    """Symplectic matrices of the one- and two-mode gates equal MrMustard's (they do not depend on ħ); two-mode
+    squeezing with MrMustard's phase shifted by π."""
     assert_same(mrmustard()("gate", name=name, **params), ours, 1e-14, name)
 
 
@@ -75,6 +77,7 @@ def test_two_mode_squeezing_phase_convention():
 @FAST
 @given(seed=st.integers(0, 2**32 - 1), N=st.integers(1, 5))
 def test_interferometer(seed, N):
+    """The symplectic matrix of a random unitary interferometer equals MrMustard's."""
     U = random_unitary(np.random.default_rng(seed), N)
     assert_same(mrmustard()("interferometer", U=U), cv.interferometer(U), 1e-14, "interferometer")
 
@@ -102,6 +105,8 @@ def test_displacement_units():
     ],
 )
 def test_states(name, params, ours):
+    """Vacuum, coherent, squeezed, two-mode squeezed, thermal and displaced squeezed states: same moments as MrMustard's
+    after the ħ = 2 conversion."""
     st_ = mrmustard()("state", name=name, **params)
     mean, cov = from_ref(st_["means"], st_["cov"])
     if ours is None:  # D(α) S(r, φ)|0⟩
@@ -113,6 +118,8 @@ def test_states(name, params, ours):
 @FAST
 @given(s=states(), data=st.data())
 def test_purity_fidelity_photon_means(s, data):
+    """Purity, fidelity with a second random state and mean photon numbers equal MrMustard's; the fidelity tolerance is
+    1e-8 because MrMustard takes a matrix square root."""
     t = data.draw(states(M=s.num_modes))
     f = mrmustard()("figures", **mm_state(s), cov2=to_ref(t.mean, t.cov)[1], means2=to_ref(t.mean, t.cov)[0])
     assert math.isclose(f["purity"], s.purity(), rel_tol=1e-10)
@@ -123,6 +130,8 @@ def test_purity_fidelity_photon_means(s, data):
 @FAST
 @given(s=states(M=1))
 def test_single_mode_entropy_and_photon_variance(s):
+    """Single-mode entropy and photon-number variance equal MrMustard's; the entropy tolerance covers the 1e-9
+    regulariser in MrMustard's formula."""
     f = mrmustard()("figures", **mm_state(s))
     # MrMustard's g(ν) has a regulariser: xlogy(ν−, ν− + 1e-9), a bias of ~1e-9 per mode
     assert math.isclose(f["entropy"], s.entropy(), rel_tol=1e-9, abs_tol=2e-9)
@@ -136,12 +145,15 @@ def _two_mode(seed: int) -> GaussianState:
 
 @pytest.mark.parametrize("seed", [0, 1, 4, 5, 7, 9, 10])
 def test_log_negativity_two_modes(seed):
+    """Logarithmic negativity of two-mode states on seeds where MrMustard's eigenvalue pairing happens
+    to be right."""
     s = _two_mode(seed)
     f = mrmustard()("figures", **mm_state(s), transpose_modes=[0])
     assert math.isclose(f["log_negativity"], s.log_negativity([0]), rel_tol=1e-9, abs_tol=1e-12)
 
 
 def test_log_negativity_of_lossy_tmsv():
+    """Logarithmic negativity of a two-mode squeezed vacuum after loss on one mode equals MrMustard's."""
     s = C.loss(0.7).apply(GaussianState.two_mode_squeezed(0.6), [1])
     f = mrmustard()("figures", **mm_state(s), transpose_modes=[0])
     assert math.isclose(f["log_negativity"], s.log_negativity([0]), rel_tol=1e-10)
@@ -152,6 +164,7 @@ def test_log_negativity_of_lossy_tmsv():
     strict=True, reason="MrMustard symplectic_eigenvals pairs eig(iΩV)[::2], which LAPACK does not order in ± pairs"
 )
 def test_mrmustard_multimode_symplectic_eigenvalues():
+    """Upstream error pinned: MrMustard returns a repeated symplectic eigenvalue for a generic two-mode state."""
     s = _two_mode(0)  # MrMustard returns (0.838, 0.838) for (0.740, 0.838)
     f = mrmustard()("figures", **mm_state(s))
     assert_same(np.sort(f["symplectic_eigenvals"]) / HBAR_REF, s.symplectic_eigenvalues(), 1e-9, "ν")
@@ -159,11 +172,15 @@ def test_mrmustard_multimode_symplectic_eigenvalues():
 
 @pytest.mark.xfail(strict=True, reason="MrMustard von_neumann_entropy inherits the eigenvalue pairing problem")
 def test_mrmustard_multimode_entropy():
+    """Upstream error pinned: MrMustard's entropy of a two-mode state is wrong because it uses those symplectic
+    eigenvalues."""
     s = _two_mode(0)
     assert math.isclose(mrmustard()("figures", **mm_state(s))["entropy"], s.entropy(), rel_tol=1e-6)
 
 
 def test_qassian_log_negativity_matches_the_walrus_where_mrmustard_does_not():
+    """On the state where MrMustard returns zero, qassian's logarithmic negativity equals The Walrus's (converted from
+    nats to bits) and is above 0.4."""
     tq = pytest.importorskip("thewalrus.quantum")
     s = _two_mode(32)
     expected = tq.log_negativity(to_ref(s.mean, s.cov)[1], [0], hbar=HBAR_REF) / math.log(2)  # nats -> bits
@@ -172,6 +189,7 @@ def test_qassian_log_negativity_matches_the_walrus_where_mrmustard_does_not():
 
 @pytest.mark.xfail(strict=True, reason="MrMustard log_negativity: same eigenvalue pairing problem (returns 0 here)")
 def test_mrmustard_log_negativity_seed_32():
+    """Upstream error pinned: MrMustard's logarithmic negativity is zero on an entangled two-mode state."""
     s = _two_mode(32)
     f = mrmustard()("figures", **mm_state(s), transpose_modes=[0])
     assert math.isclose(f["log_negativity"], s.log_negativity([0]), rel_tol=1e-9)
@@ -194,12 +212,16 @@ def _displaced_tms():
 
 
 def test_qassian_photon_covariance_matches_the_oracle_on_displaced_correlated_modes():
+    """Photon-number covariance of a displaced two-mode squeezed state equals the Fock oracle's, on the case where
+    MrMustard is wrong."""
     s, oracle = _displaced_tms()
     assert_same(s.photon_covariance(), oracle, 1e-10, "Cov(n_j, n_k)")
 
 
 @pytest.mark.xfail(strict=True, reason="MrMustard number_cov: off-diagonal displacement term is half of d_J V_JK d_K")
 def test_mrmustard_photon_covariance_on_displaced_correlated_modes():
+    """Upstream error pinned: MrMustard's photon-number covariance disagrees with the Fock oracle for displaced
+    correlated modes."""
     s, oracle = _displaced_tms()
     assert_same(mrmustard()("figures", **mm_state(s))["number_cov"], oracle, 1e-8, "Cov(n_j, n_k)")
 
@@ -214,6 +236,8 @@ def test_mrmustard_photon_covariance_on_displaced_correlated_modes():
     ],
 )
 def test_channels(name, params, ours):
+    """The (X, Y) matrices of loss, amplifier and additive noise equal MrMustard's, with Y divided by ħ = 2 and
+    MrMustard's noise parameter equal to 2σ²."""
     ch = mrmustard()("channel", name=name, **params)
     assert_same(ch["X"], ours.X, 1e-15, f"{name} X")
     assert_same(ch["Y"] / HBAR_REF, ours.Y, 1e-15, f"{name} Y")
@@ -222,6 +246,8 @@ def test_channels(name, params, ours):
 @FAST
 @given(s=states(M=3), eta=st.floats(0.0, 1.0), nbar=st.floats(0.0, 1.0))
 def test_channel_application(s, eta, nbar):
+    """Thermal loss applied to the middle mode of a random three-mode state: same output moments as MrMustard's CPTP
+    map."""
     ch = C.loss(eta, nbar)
     X, Y = ch.X, ch.Y * HBAR_REF
     r = mrmustard()("cptp", **mm_state(s), X=X, Y=Y, state_modes=[0, 1, 2], transf_modes=[1])
@@ -229,6 +255,8 @@ def test_channel_application(s, eta, nbar):
 
 
 def test_composition_with_a_diagonal_second_channel():
+    """Composition of loss then amplifier equals MrMustard's, in the case (second X proportional to the identity) where
+    its formula is right."""
     a, b = C.loss(0.7, 0.2), C.amplifier(1.3)
     r = mrmustard()("compose", X1=a.X, Y1=a.Y, X2=b.X, Y2=b.Y)
     c = a.then(b)
@@ -237,6 +265,8 @@ def test_composition_with_a_diagonal_second_channel():
 
 @pytest.mark.xfail(strict=True, reason="MrMustard compose_channels_XYd uses X2 Y1 X2 instead of X2 Y1 X2ᵀ")
 def test_mrmustard_composition_with_a_rotation():
+    """Upstream error pinned: MrMustard composes Y with X₂ Y₁ X₂ instead of X₂ Y₁ X₂ᵀ, wrong when X₂ is
+    a rotation."""
     a, b = C.additive_noise(np.diag([0.1, 0.3])), C.from_symplectic(cv.rotation(0.6))
     r = mrmustard()("compose", X1=a.X, Y1=a.Y, X2=b.X, Y2=b.Y)
     assert_same(r["Y"], a.then(b).Y, 1e-12, "Y")
@@ -246,6 +276,8 @@ def test_mrmustard_composition_with_a_rotation():
 @FAST
 @given(s=states(M=3), re=st.floats(-1, 1), im=st.floats(-1, 1))
 def test_heterodyne(s, re, im):
+    """Heterodyne of one mode of a three-mode state: same conditional state as MrMustard, and its probability equals π
+    times qassian's density per d²α."""
     alpha = complex(re, im)
     ours = measure.heterodyne(s, 2, outcome=alpha)
     scale = math.sqrt(2 * HBAR_REF)  # Heterodyne(x, y) takes the means of |α⟩: √(2ħ)(Re α, Im α)

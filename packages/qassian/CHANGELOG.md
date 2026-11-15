@@ -25,7 +25,8 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
   tolerance, reproducibility, how to add a test) and `docs/testing/catalog.md`, generated from the
   suite by `tools/build_test_catalog.py`: every test with what it verifies, its reference, its
   tolerances and its cases. `tests/traceability.py` relates each feature to its test modules and
-  guide page; the suite fails when a feature has no tests, a test module has no feature, or the
+  guide page. Every test has a docstring saying what it verifies and against what. The suite fails
+  when a feature has no tests, a test module has no feature, a test has no docstring, or the
   catalogue is out of date.
 - **User guide and tutorials for S02–S11.** Eight guide pages in `docs/guide` (conventions, states,
   gates, channels and the ledger, measurements, programs and backends, photon counting, sources),

@@ -18,7 +18,7 @@ tolerances. It is generated from the suite, so it cannot fall behind it.
 | contract | qassian agrees with qttlind, The Walrus or MrMustard on the same input, after an explicit convention mapping | `tests/contract` |
 | statistical | sampled data agree with exact moments within 5σ, sample size and seed fixed | `tests/test_measure.py`, `tests/test_photon.py`, `tests/test_backends.py` |
 | validation | an invalid input raises a `qassian.errors` type whose message names what was expected and what was received | classes `TestValidation`, tests `test_invalid`, `test_rejects` |
-| guard | the architecture rules hold: layers, the LAPACK seam, the random-number policy, docstrings, feature-to-test traceability | `tests/test_guards.py`, `tests/test_package.py`, `tests/test_tooling.py` |
+| guard | the architecture rules hold: layers, the LAPACK seam, the random-number policy, docstrings (of the package and of every test), feature-to-test traceability | `tests/test_guards.py`, `tests/test_package.py`, `tests/test_tooling.py` |
 | example | every code block of the README, the guide and the guide book runs, and its assertions hold | `tools/check_doc_examples.py`, `tools/build_book.py` |
 | notebook | every tutorial runs in a fresh kernel and its `checks` dictionary passes | `tools/run_notebooks.py` |
 | reproduction | a published experiment is reproduced within the paper's uncertainty (marker `repro`; none yet, planned with the hardware sessions) | — |
@@ -103,9 +103,9 @@ none.
 ## Adding a test
 
 1. Put it next to the tests of the same module, in the same commit as the code it tests.
-2. Compare with an independent reference, and say which one in the name or the docstring. A test
-   whose name does not say everything gets a one-paragraph docstring: it becomes its entry in the
-   catalogue.
+2. Compare with an independent reference. Give the test a one-paragraph docstring that says what
+   is verified and against what: it becomes its entry in the catalogue, and the suite fails when a
+   test has none.
 3. State the tolerance and its origin (the table above).
 4. Take randomness from the `rng` fixture or from a seeded generator.
 5. For a feature that The Walrus, MrMustard or qttlind also implement, add the contract test, with

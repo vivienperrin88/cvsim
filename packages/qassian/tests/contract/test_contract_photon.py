@@ -84,6 +84,7 @@ def qs():
 @FAST
 @given(seed=st.integers(0, 2**32 - 1), n=st.integers(0, 6))
 def test_qttlind_matrix_functions(qh, seed, n):
+    """Hafnian, loop hafnian (even and odd sizes) and torontonian of random matrices equal qttlind's."""
     rng = np.random.default_rng(seed)
     A = sym(rng, 2 * n)
     assert_same(hf.hafnian(A), qh.hafnian(A), 1e-13 * scale(A), "hafnian")
@@ -97,6 +98,8 @@ def test_qttlind_matrix_functions(qh, seed, n):
 @FAST
 @given(s=states())
 def test_qttlind_statistics(qh, qs, s):
+    """Probabilities of several photon-number patterns and of every click pattern of a random state
+    equal qttlind's."""
     q = qs.GaussianState(s.mean, s.cov)
     M = s.num_modes
     for pattern in [(0,) * M, (1,) * M, tuple(range(M)), (2,) + (0,) * (M - 1)]:
@@ -109,6 +112,7 @@ def test_qttlind_statistics(qh, qs, s):
 @FAST
 @given(s=states(M=2))
 def test_qttlind_fock_density_matrix(qf, qs, s):
+    """The Fock density matrix of a random two-mode state at cutoff 6 equals qttlind's."""
     q = qs.GaussianState(s.mean, s.cov)
     assert_same(photon.fock_density_matrix(s, 6), qf.fock_density_matrix(q, 6), 1e-12, "dm")
 
@@ -130,6 +134,8 @@ def tq():
 @FAST
 @given(seed=st.integers(0, 2**32 - 1), n=st.integers(1, 6))
 def test_walrus_matrix_functions(tw, seed, n):
+    """Hafnian (both algorithms, complex and real), loop hafnian, permanent and torontonian equal The Walrus's;
+    tolerances scaled by the size of the result."""
     rng = np.random.default_rng(seed)
     A = sym(rng, 2 * n)
     tol = 1e-13 * scale(A)
@@ -152,6 +158,8 @@ def test_walrus_matrix_functions(tw, seed, n):
 @FAST
 @given(s=states())
 def test_walrus_pnr_probabilities(tq, s):
+    """The joint photon-number distribution below cutoff 5, and single pattern probabilities, equal
+    thewalrus.quantum.probabilities."""
     mu, V = to_ref(s.mean, s.cov)
     cutoff = 5
     theirs = np.real(tq.probabilities(mu, V, cutoff, hbar=2.0))
@@ -165,6 +173,8 @@ def test_walrus_pnr_probabilities(tq, s):
 @FAST
 @given(s=states(M=2))
 def test_walrus_density_matrix(tq, s):
+    """The Fock density matrix of a random two-mode state at cutoff 6 equals The Walrus's, after reordering its tensor
+    indices."""
     assert_same(photon.fock_density_matrix(s, 6), walrus_dm(s, 6, tq), 1e-12, "dm")
 
 
@@ -172,6 +182,7 @@ def test_walrus_density_matrix(tq, s):
 @FAST
 @given(s=states())
 def test_walrus_threshold(tw, s):
+    """The probability of every click pattern equals The Walrus's threshold detection probability."""
     mu, V = to_ref(s.mean, s.cov)
     for clicks in np.ndindex(*(2,) * s.num_modes):
         theirs = float(np.real(tw.threshold_detection_prob(mu, V, np.array(clicks), hbar=2.0)))
@@ -220,6 +231,8 @@ def mm_count(kind: str, s: GaussianState, modes, **p):
 @pytest.mark.mrmustard
 @pytest.mark.parametrize(("seed", "eta", "dark"), [(0, 1.0, 0.0), (1, 0.7, 0.0), (2, 0.85, 0.1)])
 def test_mrmustard_pnr_distribution(seed, eta, dark):
+    """Two-mode photon-number distribution with detector efficiency and dark counts equals MrMustard's PNRDetector
+    (TensorFlow backend), for counts below 10."""
     s = mm_state(seed)
     theirs = mm_count("pnr", s, [0, 1], efficiency=eta, dark_counts=dark)
     ours = photon.pnr_distribution(s, [0, 1], MM_CUTOFF, eta, dark)
@@ -242,6 +255,8 @@ def test_mrmustard_pnr_herald(seed, eta, dark):
 @pytest.mark.mrmustard
 @pytest.mark.parametrize(("seed", "eta"), [(5, 1.0), (6, 0.55)])
 def test_mrmustard_threshold(seed, eta):
+    """Two-mode click distribution with detector efficiency equals MrMustard's ThresholdDetector
+    without dark counts."""
     s = mm_state(seed)
     theirs = mm_count("threshold", s, [0, 1], efficiency=eta, dark_prob=0.0)
     assert_same(photon.click_distribution(s, [0, 1], eta), theirs, 1e-9, f"clicks, η={eta}")
@@ -265,6 +280,8 @@ def test_mrmustard_threshold_dark_formula_reproduced():
     strict=True, reason="MrMustard 0.7.3 ThresholdDetector: P(no click|n) = (1-η)^n - p_dark, not (1-η)^n (1-p_dark)"
 )
 def test_mrmustard_threshold_dark_counts():
+    """Upstream error pinned: MrMustard's ThresholdDetector subtracts the dark probability instead of multiplying by (1
+    − p_dark)."""
     s, eta, p = mm_state(7), 0.8, 0.05
     theirs = mm_count("threshold", s, [0, 1], efficiency=eta, dark_prob=p)
     assert_same(photon.click_distribution(s, [0, 1], eta, p), theirs, 1e-6, "clicks with dark counts")

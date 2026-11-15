@@ -40,6 +40,8 @@ def same(ours: GaussianState, mean, cov) -> None:
 @FAST
 @given(s=states(), eta=unit, nbar=st.floats(0, 2), g=st.floats(1, 3), sigma2=st.floats(0, 1))
 def test_against_qttlind(s, eta, nbar, g, sigma2):
+    """Loss and amplifier with thermal environment, and additive noise, applied to a random state: same output moments
+    as qttlind.gaussian.ops."""
     qs, qo = qttlind_module("gaussian.states"), qttlind_module("gaussian.ops")
     q = qs.GaussianState(s.mean, s.cov)
     m = s.num_modes - 1
@@ -53,6 +55,8 @@ def test_against_qttlind(s, eta, nbar, g, sigma2):
 
 @pytest.mark.qttlind
 def test_cp_check_agrees_with_qttlind():
+    """The complete-positivity check accepts and refuses the same (X, Y) pairs as qttlind's check_channel, on both sides
+    of the bound."""
     qo = qttlind_module("gaussian.ops")
     from qttlind.errors import InputError as QInputError
 
@@ -77,6 +81,8 @@ def test_cp_check_agrees_with_qttlind():
 @FAST
 @given(s=states(), eta=unit, nbar=st.floats(0, 2), seed=st.integers(0, 2**32 - 1))
 def test_against_the_walrus(s, eta, nbar, seed):
+    """Thermal loss on one mode and a random lossy passive transformation: same output moments as thewalrus.symplectic
+    (ħ = 2 converted)."""
     pytest.importorskip("thewalrus")
     tws = importlib.import_module("thewalrus.symplectic")
     mu2, cov2 = s.to_hbar(2.0)
