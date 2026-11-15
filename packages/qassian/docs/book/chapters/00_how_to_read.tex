@@ -1,0 +1,83 @@
+\chapter{How to read this book}
+\label{ch:how}
+
+\qa{} simulates multimode continuous-variable (CV) quantum optics: many squeezed modes produced by
+one source, entangled by the choice of measurement basis, degraded by a list of small
+imperfections that the library keeps apart. This book is the bridge between a broad view of the
+project and a working knowledge of what the code does and why. It is written for a physicist
+who knows quantum optics, did not write the code, and wants to be able to check any line of it
+against an equation.
+
+\section*{What the book covers, and what it does not}
+
+The book describes \emph{what is in the repository}: sessions S00 to S11 of the roadmap. That is
+the simulator core. It contains the conventions, the linear algebra, Gaussian states, gates,
+channels, the noise ledger, Gaussian measurements, photon counting, the program representation,
+two Gaussian engines and a dense Fock engine, and the first hardware models (the joint spectral
+amplitude, the synchronously pumped optical parametric oscillator, the single-pass waveguide and
+excess noise).
+
+The measurement-based quantum computing (MBQC) layer, the compiler to a device, the digital twin
+of the laboratory platform, the non-Gaussian representations and the qubit engine are
+\emph{planned}. They appear only in \cref{ch:roadmap} and in boxes with a dashed border like this
+one:
+
+\begin{planned}
+Text in such a box describes a design that has been approved but for which no code exists yet. Do
+not look for it in the package.
+\end{planned}
+
+\section*{Three kinds of statement}
+
+\begin{description}[leftmargin=2.2cm,style=nextline]
+\item[Equations] are written in the conventions of the code ($\hbar = 1$, quadrature order
+$x_1,\dots,x_M,p_1,\dots,p_M$, vacuum covariance $I/2$) and, where the code takes them from a
+paper, the source is named. Most are derived here; a derivation that the code relies on but that
+is only quoted is marked as such.
+\item[Numbers] in the running text are produced by the build script from the library and are
+asserted against an independent closed form before they are typeset. None is typed by hand.
+\item[Examples] are complete Python files in \code{docs/book/listings}. The build runs each one;
+every value an example shows is asserted in the example itself.
+\end{description}
+
+Two coloured boxes recur. A blue rule marks where an idea lives in the code:
+
+\begin{incode}
+Module, function and argument names, so that the equation above can be found in the source.
+\end{incode}
+
+An orange rule marks a subtlety that has caused, or would cause, a wrong result:
+
+\begin{pitfall}
+A convention, a sign, a unit or a limit of validity that is easy to get wrong.
+\end{pitfall}
+
+\section*{Suggested paths}
+
+\begin{itemize}
+\item \emph{To use the library}: \cref{ch:conception} for the map, \cref{ch:phase} for the
+conventions, then the examples of each chapter in order.
+\item \emph{To review the physics}: \cref{ch:phase,ch:states,ch:channels,ch:measure,ch:photon}
+for the Gaussian formalism, \cref{ch:sources} for the source models, \cref{ch:experiment} for
+what the models leave out.
+\item \emph{To review the software}: \cref{ch:conception,ch:ir,ch:backends,ch:verification}.
+\item \emph{To know what a result can be trusted for}: \cref{ch:verification}, and the
+``accuracy'' paragraphs of each chapter.
+\end{itemize}
+
+\section*{Status of this edition}
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Sessions covered & S00--S11 (after the audit of S00--S11 and the rename to \qa) \\
+Implemented features & \code{conventions}, \code{linalg}, \code{gaussian}, \code{channels},
+  \code{gaussian_measure}, \\ & \code{ir}, \code{backends}, \code{photon_counting}, \code{sources} \\
+Test suite at this edition & 795 tests pass, 6 expected failures that pin upstream errors \\
+Next session & see \code{PROGRESS.md} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The book grows with the code: each session adds or revises the chapters of its features and a
+line in \cref{ch:log}.

@@ -1,0 +1,170 @@
+% The qassian guide book. Build with:  uv run python tools/build_book.py
+% (numbers in generated/values.tex and the data figures are produced by that script).
+\documentclass[11pt,a4paper,oneside]{book}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.6cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,longtable,array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{listings}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,shapes.geometric,decorations.pathreplacing}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage[nameinlink,capitalise]{cleveref}
+
+% Reproducible PDF: no dates, no random identifiers.
+\pdfinfoomitdate=1 \pdfsuppressptexinfo=-1 \pdftrailerid{}
+
+% ---------------------------------------------------------------- colours (same as the figures)
+\definecolor{qblue}{HTML}{2A78D6}
+\definecolor{qorange}{HTML}{EB6834}
+\definecolor{qaqua}{HTML}{1BAF7A}
+\definecolor{qyellow}{HTML}{EDA100}
+\definecolor{qink}{HTML}{0B0B0B}
+\definecolor{qmuted}{HTML}{898781}
+\definecolor{qgrid}{HTML}{E1E0D9}
+\definecolor{qpaper}{HTML}{F6F5F1}
+
+% ---------------------------------------------------------------- notation
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\ii}{\mathrm{i}}
+\newcommand{\ee}{\mathrm{e}}
+\newcommand{\T}{\mathsf{T}}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\re}{\operatorname{Re}}
+\newcommand{\im}{\operatorname{Im}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\haf}{\operatorname{haf}}
+\newcommand{\lhaf}{\operatorname{lhaf}}
+\newcommand{\sinc}{\operatorname{sinc}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\ket}[1]{\lvert #1\rangle}
+\newcommand{\bra}[1]{\langle #1\rvert}
+\newcommand{\avg}[1]{\langle #1\rangle}
+\newcommand{\adag}{a^{\dagger}}
+\newcommand{\bdag}{b^{\dagger}}
+\newcommand{\vr}{\bm{r}}
+\newcommand{\vd}{\bm{d}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\qa}{\textsf{qassian}}
+\newcommand{\dB}{\,\mathrm{dB}}
+
+\newtheorem{proposition}{Proposition}[chapter]
+\theoremstyle{definition}
+\newtheorem{definition}[proposition]{Definition}
+
+% ---------------------------------------------------------------- boxes
+\newtcolorbox{pitfall}[1][Pitfall]{enhanced,breakable,colback=qpaper,colframe=qorange,
+  boxrule=0pt,leftrule=2.5pt,arc=0pt,left=8pt,right=8pt,top=5pt,bottom=5pt,
+  fonttitle=\bfseries\small,coltitle=qink,title={#1},attach title to upper={\quad},halign=flush left}
+\newtcolorbox{incode}[1][In the code]{enhanced,breakable,colback=qpaper,colframe=qblue,
+  boxrule=0pt,leftrule=2.5pt,arc=0pt,left=8pt,right=8pt,top=5pt,bottom=5pt,
+  fonttitle=\bfseries\small,coltitle=qink,title={#1},attach title to upper={\quad},halign=flush left}
+\newtcolorbox{planned}[1][Planned, not implemented]{enhanced,breakable,colback=white,colframe=qmuted,
+  boxrule=0.4pt,arc=1pt,left=8pt,right=8pt,top=5pt,bottom=5pt,borderline={0.4pt}{1.5pt}{qmuted,dashed},
+  fonttitle=\bfseries\small,coltitle=qink,colbacktitle=white,title={#1},attach title to upper={\quad}}
+
+% ---------------------------------------------------------------- listings (ASCII sources, executed by the build)
+\lstdefinestyle{qassian}{language=Python,basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{qblue},commentstyle=\color{qmuted}\itshape,stringstyle=\color{qaqua!70!black},
+  showstringspaces=false,columns=fullflexible,keepspaces=true,breaklines=true,
+  frame=leftline,framerule=1.5pt,rulecolor=\color{qgrid},xleftmargin=10pt,framexleftmargin=4pt,
+  aboveskip=8pt,belowskip=6pt}
+\lstset{style=qassian}
+\newcommand{\booklisting}[3]{%
+  \lstinputlisting[caption={#2},label={#3},firstline=3]{listings/#1}}
+\renewcommand{\lstlistingname}{Example}
+\crefname{lstlisting}{Example}{Examples}
+\crefname{algorithm}{Algorithm}{Algorithms}
+
+% ---------------------------------------------------------------- TikZ styles
+\tikzset{
+  >={Stealth[length=5pt]},
+  box/.style={draw=qink,line width=0.5pt,rounded corners=2pt,align=center,font=\small,inner sep=5pt,fill=white},
+  done/.style={box,fill=qblue!14},
+  todo/.style={box,dashed,draw=qmuted,text=qink},
+  side/.style={box,fill=qaqua!14},
+  lab/.style={font=\footnotesize,text=qink},
+  flow/.style={->,line width=0.6pt,draw=qink},
+  opt/.style={draw=qink,line width=0.6pt},
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\nouppercase{\leftmark}}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt,topsep=4pt}
+\emergencystretch=3em
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+
+\input{generated/values}
+
+\begin{document}
+
+\frontmatter
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+{\Huge\bfseries The qassian guide\par}
+\vspace{0.6cm}
+{\Large Concepts, mathematics, algorithms and physical models\\[2pt]
+of a simulator for multimode continuous-variable photonics\par}
+\vspace{2.2cm}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \foreach \k/\w in {0/1.0,1/0.82,2/0.64,3/0.5,4/0.4,5/0.32}{
+    \draw[qblue,line width=0.9pt,rotate around={20*\k:(0,0)}] (0,0) ellipse ({2.2*\w} and {0.55/\w*0.55});}
+  \draw[qink,dashed,line width=0.5pt] (0,0) circle (0.78);
+\end{tikzpicture}
+\vfill
+{\large Covers sessions S00--S11 of the roadmap\par}
+\vspace{0.3cm}
+{\large Vivien Perrin\par}
+\vspace{1.2cm}
+{\small This book is built from the repository by \code{tools/build_book.py}: every number it quotes is
+computed by the library and checked against a closed form, and every example is executed.\par}
+\end{titlepage}
+
+\tableofcontents
+
+\mainmatter
+\input{chapters/00_how_to_read}
+\part{The software}
+\input{chapters/01_conception}
+\part{Mathematical foundations}
+\input{chapters/02_phase_space}
+\input{chapters/03_states}
+\input{chapters/04_decompositions}
+\input{chapters/05_channels_ledger}
+\input{chapters/06_measurements}
+\input{chapters/07_photon_counting}
+\part{The simulation framework}
+\input{chapters/08_ir}
+\input{chapters/09_backends}
+\input{chapters/10_verification}
+\part{Physical models and the experiment}
+\input{chapters/11_sources}
+\input{chapters/12_experiment}
+\part{What comes next}
+\input{chapters/13_roadmap}
+
+\appendix
+\input{chapters/A_reference}
+\input{chapters/B_log}
+
+\end{document}

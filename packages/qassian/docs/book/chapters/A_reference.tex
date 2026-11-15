@@ -1,0 +1,134 @@
+\chapter{Quick reference}
+\label{app:reference}
+
+\section{Notation}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$M$ & number of modes \\
+$\vr = (x_1..x_M, p_1..p_M)$ & quadrature vector, xxpp order \\
+$\vd$, $V$ & mean vector and covariance matrix; vacuum $V = I/2$ \\
+$\Omega$ & symplectic form, $[r_i,r_j] = \ii\Omega_{ij}$ \\
+$S$ & symplectic matrix of a Gaussian unitary, $S\Omega S^\T = \Omega$ \\
+$X$, $Y$, $\bm c$ & Gaussian channel: $\vd\to X\vd+\bm c$, $V\to XVX^\T+Y$ \\
+$\nu_k$ & symplectic eigenvalues, $\nu_k = \bar n_k+\tfrac12\ge\tfrac12$ \\
+$r$, $\phi$ & squeezing parameter (nepers) and phase; $x_{\phi/2}$ is squeezed \\
+$\eta$ & a transmissivity or efficiency, in $[0,1]$ \\
+$x_\varphi$ & $\cos\varphi\,x+\sin\varphi\,p$, the homodyne quadrature \\
+$\Omega_s$, $\Omega_i$, $\Omega_+$ & detunings from $\omega_0$ (rad/s); $\Omega_+ = \Omega_s+\Omega_i$ \\
+$\tau$, $\beta_s$, $\beta_p$ & group-delay mismatch (s), group-delay dispersions (s$^2$) \\
+$s_k$, $u_k$, $K$ & Schmidt coefficients, supermode functions, Schmidt number \\
+$\sigma$, $\gamma$ & SPOPO pump amplitude relative to threshold; cavity half linewidth (rad/s) \\
+$\kappa$, $\ell$ & power attenuation coefficient (1/m), waveguide length (m) \\
+SNU & shot-noise units: variances divided by the vacuum variance \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Where things are}
+
+\begin{center}\small
+\begin{longtable}{@{}p{4.9cm}p{9.6cm}@{}}
+\toprule
+Module & Main names \\
+\midrule
+\endhead
+\code{qassian} & \code{FEATURES}, \code{KNOWN_FEATURES}, \code{require}, \code{errors} \\
+\code{core.conventions} & \code{omega}, \code{mode_indices}, \code{symplectic_from_bogoliubov},
+  the gate matrices of \cref{tab:gates}, \code{embed}, \code{is_symplectic}, \code{loss_xy},
+  \code{homodyne_vector}, unit conversions (\code{to_snu}, \code{db_from_variance},
+  \code{db_from_r}, \code{convert_hbar}) \\
+\code{core.linalg} & kernels (\code{eigh}, \code{svd}, \code{solve}, \code{cholesky},
+  \code{logdet_pd}, \code{expm}, \code{polar}, \code{qr}); \code{symplectic_eigenvalues},
+  \code{williamson}, \code{takagi}, \code{bloch_messiah}, \code{degenerate_groups},
+  \code{nearest_physical_covariance}; \code{timed} \\
+\code{core.hafnian} & \code{permanent}, \code{hafnian}, \code{loop_hafnian}, \code{torontonian} \\
+\code{core.units} & \code{NM}, \code{MM}, \code{FS}, \code{MHZ}, \dots; \code{angular_frequency},
+  \code{angular_bandwidth}, \code{attenuation_from_db_per_cm}, \code{amplitude_sigma_from_fwhm} \\
+\code{gaussian} & \code{GaussianState}, \code{GaussianChannel}, \code{NoiseLedger} \\
+\code{gaussian.ops} & \code{apply_symplectic}, \code{displace}, \code{rotate}, \code{squeeze},
+  \code{beamsplitter}, \code{two_mode_squeeze}, \code{interferometer}, \code{cz}, \code{cx},
+  \code{shear}, \code{fourier} \\
+\code{gaussian.symplectic} & \code{from_hamiltonian}, \code{clements}, \code{preparation},
+  \code{change_basis}, \code{is_passive}, \code{unitary_from_passive},
+  \code{random_interferometer}, \code{random_symplectic} \\
+\code{gaussian.channels} & \code{apply_channel}, \code{phase_diffusion} \\
+\code{gaussian.measure} & \code{general_dyne}, \code{homodyne}, \code{heterodyne},
+  \code{homodyne_lo}, \code{homodyne_noise}, \code{homodyne_density}, \code{sample_homodyne} \\
+\code{gaussian.photon} & \code{fock_density_matrix}, \code{pattern_probability},
+  \code{pnr_distribution}, \code{click_probability}, \code{click_distribution}, \code{herald} \\
+\code{ir} & \code{op}, \code{Op}, \code{Parameter}, \code{Program}, \code{SPECS} \\
+\code{backends} & \code{run}, \code{select_backend}, \code{GaussianBackend}, \code{FockBackend},
+  \code{FockState}, \code{Result}, \code{Outcome} \\
+\code{hardware.jsa} & \code{FrequencyGrid}, \code{Pump}, \code{PhaseMatching},
+  \code{joint_spectral_amplitude}, \code{schmidt_decomposition}, \code{supermodes} \\
+\code{hardware.sources} & \code{SPOPO}, \code{Waveguide}, \code{SourceOutput},
+  \code{waveguide_propagation} \\
+\code{hardware.excess} & \code{ExcessNoise}, \code{calibrate} \\
+\code{reference} & \code{fock_dense}, \code{sources} (oracles; tests only) \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\section{Errors and warnings}
+\label{app:errors}
+
+Every deliberate error derives from \code{qassian.errors.QassianError}.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+Class & Also a & Raised when \\
+\midrule
+\code{InputError} & \code{ValueError} & an argument has an invalid value \\
+\code{ShapeError} & \code{InputError} & array shapes or mode counts are inconsistent \\
+\code{PhysicalityError} & \code{InputError} & a covariance violates the uncertainty principle, a
+  channel is not completely positive \\
+\code{CalibrationError} & \code{InputError} & calibration data cannot come from the model \\
+\code{ConvergenceError} & \code{RuntimeError} & an iterative method did not converge \\
+\midrule
+\code{ApproximationWarning} & \code{QassianWarning} & a result relies on an approximation
+  (moment-matched phase noise, gain fluctuations, an under-resolved grid) \\
+\code{CutoffWarning} & \code{QassianWarning} & a Fock cutoff is nearly exhausted \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{The pitfalls, in one list}
+
+\begin{enumerate}
+\item $\hbar = 1$ here, $\hbar = 2$ in The Walrus, MrMustard and several papers: covariances
+differ by a factor two (\cref{ch:phase}).
+\item $S(r,\phi)$ squeezes $x_{\phi/2}$; $S_2(r,\phi)$ is $S_2(r,\phi+\pi)$ elsewhere
+(\cref{sec:gates}).
+\item A change of mode basis is the inverse of the interferometer with the same matrix
+(\cref{sec:basis}).
+\item \code{fidelity} is the squared Uhlmann fidelity; \code{log_negativity} is in bits,
+\code{entropy} in nats (\cref{ch:states}).
+\item Decomposition factors are gauge dependent; compare invariants (\cref{sec:gauge}).
+\item Phase diffusion and gain fluctuations are represented by their second moments only
+(\cref{sec:dephasing,sec:excess}).
+\item Decibels lost per component do not add (\cref{sec:ledger}).
+\item Outcomes of an imperfect detector are rescaled by $1/\sqrt\eta$ (\cref{sec:detector}).
+\item A heterodyne density is per $\dd^2\alpha$ (\cref{ch:measure}).
+\item Photon-number distributions are truncated at the cutoff (\cref{ch:photon}).
+\item The ledger is dropped when a program measures (\cref{ch:backends}).
+\item Hardware quantities are SI and spectral widths are intensity FWHM (\cref{ch:sources}).
+\item The signal dispersion $\beta_s$ must be non-zero (\cref{ch:sources}).
+\end{enumerate}
+
+\section{Building this book}
+
+\begin{lstlisting}[language=bash]
+cd packages/qassian
+uv run python tools/build_book.py          # values, figures, listings, PDF
+uv run python tools/build_book.py --check  # gate: nothing differs from what is committed
+\end{lstlisting}
+
+Sources are in \code{docs/book}: \code{qassian-guide.tex}, \code{chapters/}, \code{listings/}
+(executed), \code{figures/} and \code{generated/values.tex} (both produced by the script). A
+number that appears in the text must be a macro of \code{values.tex}; a figure of data must be
+drawn by the script; an example must be a file of \code{listings/}.

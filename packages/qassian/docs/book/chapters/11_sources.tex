@@ -1,0 +1,349 @@
+\chapter{Sources of multimode squeezed light}
+\label{ch:sources}
+
+This chapter derives the models of \code{qassian.hardware}: how a pump spectrum and a crystal
+determine a set of squeezed modes, and how a cavity or a lossy waveguide determines how squeezed
+each one is. The chain is
+\begin{center}
+pump and crystal $\to$ joint spectral amplitude $\to$ supermodes $(s_k, u_k)$ $\to$ source
+$\to$ state and ledger.
+\end{center}
+
+\section{Parametric down-conversion and the joint spectral amplitude}
+
+In a $\chi^{(2)}$ crystal a pump photon of frequency $\omega_p \approx 2\omega_0$ splits into two
+photons at $\omega_0+\Omega_s$ and $\omega_0+\Omega_i$. Detunings $\Omega$ are measured from the
+degenerate frequency $\omega_0$; energy conservation ties the pump detuning to
+$\Omega_+ = \Omega_s+\Omega_i$. For an undepleted classical pump the interaction, integrated over
+the crystal, is quadratic in the down-converted field:
+\begin{equation}
+  \hat H_\mathrm{int} \;\propto\; \iint \dd\Omega_s\,\dd\Omega_i\;
+     f(\Omega_s,\Omega_i)\;\adag(\omega_0+\Omega_s)\,\adag(\omega_0+\Omega_i) + \text{h.c.},
+\end{equation}
+with the \emph{joint spectral amplitude} (JSA)
+\begin{equation}
+  f(\Omega_s,\Omega_i) = \alpha(\Omega_s+\Omega_i)\;\phi(\Omega_s,\Omega_i) .
+  \label{eq:jsa}
+\end{equation}
+$\alpha$ is the spectral amplitude of the pump: it enforces energy conservation and depends only
+on $\Omega_+$. $\phi$ is the phase-matching function: momentum conservation over the length $L$,
+\begin{equation}
+  \phi = \frac1L\int_0^L\ee^{\ii\Delta k\,z}\,\dd z
+       = \sinc\!\Big(\frac{\Delta kL}{2}\Big)\,\ee^{\ii\Delta kL/2},
+  \qquad \Delta k = k_p(\omega_p) - k_s(\omega_s) - k_s(\omega_i) - \frac{2\pi}{\Lambda},
+\end{equation}
+where $\Lambda$ is the poling period of a quasi-phase-matched crystal, chosen so that
+$\Delta k = 0$ at degeneracy.
+
+\paragraph{Dispersion expansion.} \qa{} parametrises the crystal by its dispersion around the
+phase-matched point, not by Sellmeier coefficients. Expanding each wave vector to second order,
+$k(\omega_0+\Omega) = k + k'\Omega + \tfrac12k''\Omega^2$, with the constant term cancelled by the
+poling:
+\begin{equation}
+  \Delta kL = \tau\,\Omega_+ + \tfrac12\beta_p\,\Omega_+^2 - \tfrac12\beta_s\,(\Omega_s^2+\Omega_i^2),
+  \qquad \tau = L(k_p'-k_s'),\quad \beta_p = Lk_p'',\quad \beta_s = Lk_s'' .
+  \label{eq:dkL}
+\end{equation}
+$\tau$ is the group-delay mismatch between pump and signal (seconds); $\beta_p$ and $\beta_s$ are
+group-delay dispersions (seconds squared). The first-order term depends on $\Omega_+$ only. Along
+the anti-diagonal $\Omega_s = -\Omega_i$ the only term left is $-\beta_s\Omega^2$: \emph{the
+signal dispersion alone limits the bandwidth of the emitted light}, and with $\beta_s = 0$ the JSA
+would be unbounded and the number of modes infinite. The code refuses that case.
+
+Only degenerate type-0 or type-I down-conversion is modelled: signal and idler are the same
+field, so $f$ is symmetric. A non-symmetric JSA (type II) is refused.
+
+\begin{incode}
+\code{jsa.Pump.gaussian(fwhm, chirp=0)}: $\alpha(\Omega) = \exp(-\Omega^2/2\sigma^2 + \ii c\,\Omega^2/2)$
+with the \emph{intensity} full width at half maximum given in rad/s
+($\sigma = \mathrm{FWHM}/2\sqrt{\ln2}$); \code{Pump.sampled(detunings, amplitudes)} for a measured
+or shaped spectrum. \code{jsa.PhaseMatching.sinc(gvm, gvd_signal, gvd_pump)} is \cref{eq:dkL} in
+the sinc; \code{PhaseMatching.gaussian(...)} replaces $\sinc x$ by $\exp(-\gamma x^2)$,
+$\gamma = 0.193$ (equal width at half maximum), the model of an apodised poling.
+\code{jsa.joint_spectral_amplitude(pump, phase_matching, grid)} samples \cref{eq:jsa}.
+\end{incode}
+
+\begin{pitfall}[Units of the hardware layer]
+Everything is SI: seconds, metres, hertz, angular frequencies in rad/s. \code{core.units}
+provides factors (\code{2 * units.NM}, \code{400 * units.FS}) and the conversions a data sheet
+needs: a bandwidth in wavelength, $\Delta\omega = 2\pi c\,\Delta\lambda/\lambda^2$; loss in dB/cm
+to an attenuation coefficient; FWHM to $\sigma$. A spectral width is always the intensity FWHM.
+\end{pitfall}
+
+\section{From the JSA to supermodes}
+
+\paragraph{Discretisation.} On a uniform grid of detunings $\Omega_j$ with step $\delta$, define
+the pixel modes $a_j = \sqrt\delta\,a(\omega_0+\Omega_j)$, which satisfy
+$[a_j,\adag_k] = \delta_{jk}$. The JSA becomes a complex symmetric matrix
+$J_{jk} = f(\Omega_j,\Omega_k)$, normalised to $\lVert J\rVert_F = 1$.
+
+\paragraph{Schmidt decomposition.} Because $J$ is symmetric, the right tool is the Takagi
+factorisation (\cref{sec:takagi}), not a general singular value decomposition:
+\begin{equation}
+  J = U\,\diag(s)\,U^\T, \qquad s_1\ge s_2\ge\dots\ge0,\quad \sum_ks_k^2 = 1 .
+\end{equation}
+In the modes $b_k = \sum_j\overline{U_{jk}}\,a_j$ the pair-creation term is diagonal,
+$\sum_{jk}J_{jk}\adag_j\adag_k = \sum_ks_k(\bdag_k)^2$: each supermode is squeezed independently.
+Column $k$ of $U$ is the spectral amplitude of supermode $k$ on the grid; $U_{jk}/\sqrt\delta$ is
+the continuous function $u_k(\Omega)$ with $\int|u_k|^2\dd\Omega = 1$. The effective number of
+modes is the Schmidt number
+\begin{equation}
+  K = \frac{1}{\sum_ks_k^4} .
+\end{equation}
+
+\paragraph{The state.} Neglecting time-ordering corrections, the source applies
+$\exp\!\big[\tfrac12\sum_{jk}(\overline{Z_{jk}}a_ja_k - Z_{jk}\adag_j\adag_k)\big]$ to the vacuum
+with $Z = (r_0/s_0)J$. In the supermode basis this is $\bigotimes_kS(r_k)$ with
+\begin{equation}
+  r_k = r_0\,\frac{s_k}{s_0},
+  \label{eq:rk}
+\end{equation}
+all squeezed in $x$ (the pump phase is chosen so). The overall gain is given through the squeezing
+$r_0$ of the first supermode.
+
+\begin{algorithm}[ht]
+\caption{Supermodes of a source (\code{jsa.supermodes})}
+\begin{algorithmic}[1]
+\Require pump $\alpha$, phase matching $\phi$; optional grid; weight tolerance \code{tol}, \code{max_modes}
+\State grid $\gets$ \code{FrequencyGrid.auto} if none is given \Comment{contains and resolves the JSA}
+\State $J_{jk}\gets\alpha(\Omega_j+\Omega_k)\,\phi(\Omega_j,\Omega_k)$; normalise $\lVert J\rVert_F = 1$
+\State refuse if $J \ne J^\T$; warn if $|J|^2$ on the boundary exceeds $10^{-3}$ of its maximum
+\State $(s, U) \gets$ Takagi of $J$, degeneracy tolerance $10^{-11}$
+\State keep the first modes until $\sum s_k^2 \ge 1-\code{tol}$, at most \code{max_modes}
+\Ensure \code{Supermodes}: grid, $J$, all $s_k$, full $U$, number kept
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Choosing the grid.} A grid too narrow truncates the JSA; a grid too coarse aliases it.
+\code{FrequencyGrid.auto} computes the half-widths of the JSA along the diagonal (the narrower of
+the pump and the phase matching) and along the anti-diagonal (phase matching, first zero of the
+sinc at $\sqrt{2\pi/|\beta_s|}$), takes a half-span of four times their sum, and a step that puts
+two points across the shortest scale, including the inverse chirp rate of a chirped pump. If the
+resulting grid would exceed 2048 points it is capped and an \code{ApproximationWarning} is raised.
+The side lobes of a sinc are not resolved to the same standard.
+
+\paragraph{A worked example.} A pump of $2$\,nm (intensity FWHM) at $397.5$\,nm, with
+$\tau = 400$\,fs, $\beta_s = 300$\,fs$^2$, $\beta_p = 400$\,fs$^2$ and a sinc phase matching:
+the automatic grid has \valGridN{} points, the Schmidt number is $K = \valSchmidtK$, the first
+coefficient is $s_0 = \valSchmidtFirst$, and the first \valSchmidtKept{} supermodes are kept
+(\cref{fig:jsa}). The moduli of the supermodes resemble Hermite--Gauss functions of increasing order.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/jsa.pdf}
+\caption{The worked example. Left: modulus of the JSA; the pump limits it along the diagonal
+$\Omega_s = \Omega_i$, the phase matching along the anti-diagonal. Centre: Schmidt coefficients of
+the kept supermodes. Right: moduli of the first three supermodes.}
+\label{fig:jsa}
+\end{figure}
+
+\paragraph{How this is checked.} For a Gaussian pump and a Gaussian phase matching the JSA is a
+two-dimensional Gaussian and Mehler's formula gives the decomposition in closed form:
+$s_n = \sqrt{1-\mu^2}\,|\mu|^n$ and Hermite--Gauss modes; the code reproduces it to $10^{-12}$.
+In the monochromatic-pump limit the JSA is anti-diagonal and the supermodes are degenerate pairs
+of sidebands. The pixel-basis state from the Takagi route equals the oracle's
+$\exp(\Omega H)$, which uses neither.
+
+\section{The synchronously pumped OPO}
+\label{sec:spopo}
+
+Placing the crystal in a cavity whose round-trip time equals the pump repetition period makes
+every tooth of the comb resonant. Below threshold the cavity enhances the single-pass process
+mode by mode: the supermodes of the cavity are those of the single-pass JSA (Patera \emph{et al.},
+Eur.\ Phys.\ J.\ D 56, 123, 2010), and supermode $k$ behaves as an independent degenerate OPO
+with normalised pump amplitude
+\begin{equation}
+  \sigma_k = \sigma\,\frac{s_k}{s_0}, \qquad \sigma = \sqrt{P/P_\mathrm{thr}}\in[0,1),
+\end{equation}
+the threshold being that of the first supermode.
+
+\paragraph{One mode: Langevin equations.} Let $\gamma = \gamma_T+\gamma_L$ be the amplitude decay
+rate of the cavity field, through the output coupler ($\gamma_T$) and through other losses
+($\gamma_L$), and $\varepsilon = \sigma\gamma$ the parametric gain. With the pump phase that
+squeezes $x$:
+\begin{equation}
+  \dot a = -\gamma a - \varepsilon\,\adag + \sqrt{2\gamma_T}\,a_\mathrm{in} + \sqrt{2\gamma_L}\,b_\mathrm{in},
+  \qquad a_\mathrm{out} = \sqrt{2\gamma_T}\,a - a_\mathrm{in}.
+\end{equation}
+The quadratures decouple, $\dot x = -\gamma(1+\sigma)x + \dots$ and
+$\dot p = -\gamma(1-\sigma)p + \dots$. In Fourier space at the analysis frequency $\Omega$, with
+$\eta = \gamma_T/\gamma$ and $w = \Omega/\gamma$,
+\[
+  x_\mathrm{out} = \Big[\frac{2\eta}{1+\sigma-\ii w} - 1\Big]x_\mathrm{in}
+                 + \frac{2\sqrt{\eta(1-\eta)}}{1+\sigma-\ii w}\,x_{b} .
+\]
+Both inputs are vacuum (unit spectrum in shot-noise units), so
+\[
+  S_-(\Omega) = \frac{(2\eta-1-\sigma)^2 + w^2 + 4\eta(1-\eta)}{(1+\sigma)^2+w^2}
+              = 1 - \frac{4\eta\sigma}{(1+\sigma)^2+w^2},
+\]
+and the same with $\sigma\to-\sigma$ for $p$. For supermode $k$:
+\begin{equation}
+  S_\mp(\Omega) = 1 \mp \eta\,\frac{4\sigma_k}{(1\pm\sigma_k)^2 + (\Omega/\gamma)^2}
+  \label{eq:spopo}
+\end{equation}
+(Collett and Gardiner, Phys.\ Rev.\ A 30, 1386, 1984). The oracle solves the same Langevin
+equations numerically and never writes \cref{eq:spopo}.
+
+\paragraph{How the ledger books it.} \Cref{eq:spopo} is \emph{exactly} a pure squeezed state
+followed by a loss $\eta$ (\cref{eq:lossSNU}), with
+\begin{equation}
+  \ee^{2r_k(\Omega)} = \frac{(1+\sigma_k)^2+w^2}{(1-\sigma_k)^2+w^2} .
+\end{equation}
+(Check: $\eta\,\ee^{-2r}+1-\eta = 1-\eta(1-\ee^{-2r}) = 1 - 4\eta\sigma/((1+\sigma)^2+w^2)$.) The
+source therefore emits, into the ledger, the gate $\bigotimes_kS(r_k(\Omega))$ followed by a loss
+$\eta$ under the component \code{"OPO escape"}. The \emph{escape efficiency}
+$\eta = T/(T+L)$ is the fraction of the intracavity loss that is the useful output; in the
+good-cavity limit $\gamma = f_\mathrm{rep}(T+L)/2$ in rad/s, half width at half maximum.
+
+\begin{incode}
+\code{sources.SPOPO(supermodes, escape_efficiency, linewidth, pump=0.5)} or
+\code{SPOPO.from_cavity(supermodes, repetition_rate, transmission, loss, pump)}. Methods:
+\code{pump_parameters} ($\sigma_k$), \code{squeezing_parameters(omega)} ($r_k(\Omega)$),
+\code{spectrum(omega)} (\cref{eq:spopo}), \code{output(omega, excess)} (a \code{SourceOutput}
+with \code{state}, \code{ledger}, \code{quadrature_db()}, \code{in_pixel_basis()}).
+\end{incode}
+
+With the supermodes of the worked example, a 76\,MHz cavity with $T = 20\,\%$ and $1\,\%$ of other
+losses, at half the threshold amplitude: $\eta = \valOpoEta$, a half linewidth of
+$\valOpoGammaMHz$\,MHz, and at the 1\,MHz sideband $\valOpoSq\dB$ of squeezing and
+$+\valOpoAnti\dB$ of antisqueezing in the first supermode, down to $\valOpoSqLast\dB$ in the last
+one kept (\cref{fig:spopo}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/spopo.pdf}
+\caption{Noise spectra of three supermodes of the SPOPO of the worked example
+(\cref{eq:spopo}). Squeezing is available within the cavity linewidth; higher supermodes are
+pumped further below their own threshold.}
+\label{fig:spopo}
+\end{figure}
+
+\begin{pitfall}[Limits of the SPOPO model]
+Below threshold only; no cavity detuning; no intracavity dispersion (all supermodes share one
+linewidth and resonance); good-cavity limit. One analysis frequency at a time: the state returned
+describes the sideband at $\Omega$, not a broadband multimode field in time.
+\end{pitfall}
+
+\section{The single-pass waveguide with distributed loss}
+\label{sec:waveguide}
+
+In a waveguide there is no cavity; the pump is tightly confined over a long length and squeezing
+builds up in a single pass. Loss, by scattering or absorption, acts \emph{during} the build-up.
+
+Assume the squeezing of each supermode grows uniformly along the length $\ell$ (rate $r_k/\ell$)
+and a power attenuation coefficient $\kappa$, the same at all frequencies. A flat loss is the same
+in every mode basis, so it commutes with the supermode decomposition and each supermode obeys a
+two-dimensional equation. For the quadrature variances,
+\begin{equation}
+  \frac{\dd V}{\dd z} = A\,V + V\!A^\T + \frac\kappa2\,I,
+  \qquad A = \diag\!\Big(-\frac r\ell-\frac\kappa2,\ \ \frac r\ell-\frac\kappa2\Big) .
+  \label{eq:lyapunov}
+\end{equation}
+The term $\kappa/2$ is the vacuum brought in by the loss (rate $\kappa$ times the vacuum variance
+$\tfrac12$). \Cref{eq:lyapunov} is linear with constant coefficients; for the squeezed quadrature
+\[
+  V_x(\ell) = \ee^{-(2r+\kappa\ell)}\,V_x(0) + \frac\kappa2\int_0^\ell\ee^{-(2r/\ell+\kappa)(\ell-z)}\dd z .
+\]
+Evaluating the integral, and likewise for $p$ with $r\to-r$, the waveguide is the gate $S(r)$
+followed by a channel
+\begin{equation}
+  X = \ee^{-\kappa\ell/2}I,\qquad
+  Y = \frac{\kappa\ell}{2}\,\diag\!\Big(\frac{1-\ee^{-(2r+\kappa\ell)}}{2r+\kappa\ell},\ \
+                                    \frac{\ee^{2r-\kappa\ell}-1}{2r-\kappa\ell}\Big),
+  \label{eq:waveguide}
+\end{equation}
+booked as \code{"waveguide propagation loss"}. This is an own derivation; its independent check is
+the oracle's integration of the Lyapunov equation in the pixel basis.
+
+Note what \cref{eq:waveguide} says. The noise added to the squeezed quadrature is \emph{smaller}
+than that of a lumped loss $\ee^{-\kappa\ell}$ placed after the crystal, which would add
+$\tfrac12(1-\ee^{-\kappa\ell})$: vacuum that enters early is itself squeezed by the rest of the
+guide. The lumped transmissivity that would cost the same squeezing,
+\begin{equation}
+  \eta_\mathrm{eff} = \frac{1-2V_x}{1-\ee^{-2r}},
+\end{equation}
+is closer to one than the propagation transmissivity. For the default guide (10\,mm, 0.2\,dB/cm,
+$r_0 = 1$) the propagation transmissivity is $\valWgEtaProp$ but
+$\eta_\mathrm{eff} = \valWgEtaEff$; after an output coupling of 0.9 the first supermode shows
+$\valWgSq\dB$ of squeezing and $+\valWgAnti\dB$ of antisqueezing (\cref{fig:waveguide}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/waveguide.pdf}
+\caption{Left: squeezing of the first supermode ($r_0 = 1$, no output coupling loss) against
+propagation loss, with the loss distributed along the guide (\cref{eq:waveguide}) or lumped after
+it. Right: the effective transmissivity is always above the propagation transmissivity.}
+\label{fig:waveguide}
+\end{figure}
+
+\begin{incode}
+\code{sources.Waveguide(supermodes, length, loss_db_per_cm, r0, output_coupling)};
+\code{sources.waveguide_propagation(r, attenuation_length)} returns the diagonal of $Y$ in
+\cref{eq:waveguide}, evaluated with a stable form of $(\ee^z-1)/z$ near $z = 0$.
+\code{effective_transmissivity()}, \code{output(excess)}.
+\end{incode}
+
+\begin{pitfall}[Limits of the waveguide model]
+Uniform gain along the guide, frequency-independent loss, no time-ordering corrections, no pump
+depletion, and the supermodes must be computed with the dispersion of the same length. The
+squeezing $r_0$ is an input: the model does not predict it from the pump power and the
+nonlinear coefficient.
+\end{pitfall}
+
+\section{Excess antisqueezing}
+\label{sec:excess}
+
+Loss alone predicts $V_\mp = \eta\,\ee^{\mp2r}+1-\eta$. Measured antisqueezing is often larger. Two
+phenomenological models are offered, both booked with kind \code{excess}.
+
+\paragraph{Phase-sensitive added noise.} $Y = \diag(0,\varepsilon_k)$ on the antisqueezed
+quadrature at the source output: a random displacement of $p$, completely positive, which leaves
+the squeezing untouched. It is specified by the number of decibels it adds to the antisqueezing of
+the first supermode; supermode $k$ receives $\varepsilon_k = \varepsilon_0r_k/r_0$ (default) or
+$\varepsilon_0$.
+
+\paragraph{Gain fluctuations.} The squeezing parameter fluctuates from pulse to pulse,
+$r\sim\mathcal N(r_k,(g\,r_k)^2)$. The state is a mixture of squeezed states, not Gaussian; the
+library keeps its exact second moments,
+\begin{equation}
+  \mathbb E\big[\ee^{\mp2r}\big] = \ee^{\mp2r_k + 2g^2r_k^2},
+\end{equation}
+which raises \emph{both} quadratures, and warns as for phase diffusion. In the waveguide the
+propagation noise \eqref{eq:waveguide} is averaged over $r$ as well, by a 48-node Gauss--Hermite
+quadrature.
+
+The order of the steps in the ledger is fixed: squeezing gate, gain fluctuations, source losses,
+excess antisqueezing.
+
+\begin{incode}
+\code{excess.ExcessNoise(antisqueezing_db=0, scaling="proportional", gain_rms=0)}, passed to
+\code{source.output(excess=...)}.
+\end{incode}
+
+\section{Reading a measurement: calibration}
+\label{sec:calibrate}
+
+Given a measured squeezing $V_-$ and antisqueezing $V_+$ (shot-noise units), the pure-loss model
+has two unknowns and two equations:
+\begin{equation}
+  \ee^{2r} = \frac{V_+-1}{1-V_-}, \qquad
+  \eta = \frac{(V_+-1)(1-V_-)}{V_++V_--2} .
+  \label{eq:calibrate}
+\end{equation}
+A solution exists for any physical data ($V_-V_+\ge1$). If the efficiency is known independently,
+the squeezing fixes $r$ and whatever antisqueezing exceeds the loss-only prediction is reported as
+excess.
+
+\begin{incode}
+\code{excess.calibrate(squeezing_db, antisqueezing_db, efficiency=None)} returns
+\code{(r, efficiency, excess, excess_db)}. The differences $V_+-1$ and $1-V_-$ are formed from the
+decibel values without cancellation, so weak squeezing keeps full precision. Inconsistent data
+(uncertainty principle violated, squeezing deeper than the efficiency allows, antisqueezing below
+the loss-only value) raise \code{CalibrationError}.
+\end{incode}
+
+\booklisting{08_calibrate.py}{Calibration of a squeezing measurement.}{ex:calibrate}
+
+\booklisting{07_source.py}{From a pump spectrum to the output of an SPOPO and of a
+waveguide.}{ex:source}

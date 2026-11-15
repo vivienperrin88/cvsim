@@ -1,0 +1,87 @@
+\chapter{Programs as data: the intermediate representation}
+\label{ch:ir}
+
+The functions of the previous chapters act on states directly. To run the \emph{same} circuit on
+several engines, to store it, to bind parameters later, and eventually to let a compiler produce
+it, the circuit must exist as an object that contains no physics. That object is the
+intermediate representation (IR), in \code{qassian.ir} (layer 1).
+
+\section{Operations}
+
+An \code{Op} is a frozen record with five fields: a \code{name} from the registry, its
+\code{params}, the \code{modes} it acts on, and two strings of provenance for the noise ledger,
+\code{component} and \code{noise_kind}. The helper \code{ir.op(name, modes, component="",
+noise_kind="", **params)} builds one.
+
+The registry \code{ir.SPECS} fixes for every name its kind, its number of modes, its parameters
+with their checks and defaults, and whether it keeps Gaussian states Gaussian
+(\cref{tab:specs}). Constructing an \code{Op} validates against it: unknown name, unknown or
+missing parameter, value out of range, wrong number of modes or repeated modes all raise
+\code{InputError} naming the operation and the parameter.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+Kind & Name & Parameters (defaults) \\
+\midrule
+prepare & \code{Vacuum} & --- \\
+        & \code{Coherent} & \code{alpha} \\
+        & \code{Squeezed} & \code{r}, \code{phi} (0) \\
+        & \code{Thermal} & \code{nbar} \\
+        & \code{Fock}$^\ast$ & \code{n} \\
+gate & \code{D}, \code{R}, \code{S}, \code{P}, \code{F} & \code{alpha}; \code{theta}; \code{r}, \code{phi} (0); \code{s}; --- \\
+     & \code{BS}, \code{S2}, \code{CZ}, \code{CX} & \code{theta}, \code{phi} (0); \code{r}, \code{phi} (0); \code{g}; \code{g} \\
+     & \code{Interferometer}, \code{Symplectic} & \code{U}; \code{S} (the matrix fixes the number of modes) \\
+     & \code{Kerr}$^\ast$ & \code{kappa}: $\exp(\ii\kappa n^2)$ \\
+channel & \code{Loss}, \code{Amplifier} & \code{eta}, \code{nbar} (0); \code{gain}, \code{nbar} (0) \\
+        & \code{AdditiveNoise}, \code{PhaseNoise} & \code{sigma2}; \code{sigma} \\
+measure & \code{Homodyne} & \code{phi} (0), \code{efficiency} (1), \code{electronic} (0), \code{outcome} (none) \\
+        & \code{Heterodyne} & \code{efficiency} (1), \code{electronic} (0), \code{outcome} (none) \\
+        & \code{PNR}$^\ast$ & \code{efficiency} (1), \code{dark_counts} (0), \code{outcome} (none) \\
+        & \code{Threshold}$^\ast$ & \code{efficiency} (1), \code{dark_prob} (0), \code{outcome} (none) \\
+\bottomrule
+\end{tabularx}
+\caption{The operations of the IR. $^\ast$: not Gaussian. Parameters follow \cref{tab:gates} and
+\cref{ch:channels,ch:measure,ch:photon}. All measurements act on one mode.}
+\label{tab:specs}
+\end{table}
+
+A measurement with \code{outcome=None} is \emph{sampled} when the program runs; with a value it is
+\emph{post-selected} on that value.
+
+\section{Programs}
+
+A \code{Program} is a register of named modes and a time-ordered tuple of operations. It is
+immutable: \code{program >> op} returns a new program, so a program can be reused, bound to
+several parameter values, and run on several backends. Composition reads left to right in time.
+
+\begin{description}[style=nextline,leftmargin=1.2cm]
+\item[Validation at construction]
+Every mode index is in the register. A mode that has been measured is \emph{consumed}: no gate,
+channel or measurement may act on it until a preparation puts a new state there. A violation
+raises \code{InputError} with the index of the offending operation.
+\item[Free parameters]
+\code{ir.Parameter("theta")} is a placeholder in any parameter slot. \code{program.parameters}
+lists the free names; \code{program.bind(theta=0.3)} returns a bound copy, each value validated
+against the specification. Backends refuse unbound programs.
+\item[Introspection]
+\code{is_gaussian} (every operation keeps states Gaussian), \code{is_bound},
+\code{measured_modes}, \code{mode_index(name)}, iteration and \code{len}.
+\item[Serialisation]
+\code{to_json()} and \code{from_json()} give a versioned text form (schema
+\code{"qassian.ir/1"}). Complex numbers and arrays are written as
+\code{{"re": ..., "im": ...}}, free parameters as \code{{"param": name}}. A program read back is
+equal to the original.
+\end{description}
+
+\begin{pitfall}[What the IR cannot express yet]
+A parameter cannot depend on an earlier measurement outcome. Feed-forward, the heart of
+measurement-based protocols, therefore cannot be written as a program today; neither can a
+shaped local oscillator (the \code{Homodyne} operation is single-mode) or several shots. These
+are the first items of the roadmap (\cref{ch:roadmap}). The functions of \cref{ch:measure} are not
+limited in this way and can be chained by hand.
+\end{pitfall}
+
+\booklisting{06_program.py}{A parametrised program, serialised, bound and run on three
+engines.}{ex:program}

@@ -1,0 +1,166 @@
+\chapter{Gaussian measurements}
+\label{ch:measure}
+
+Homodyne detection is the measurement of the platform: it reads a quadrature of the mode selected
+by the local oscillator. In measurement-based computing it is also the gate: measuring one mode of
+an entangled state transforms the others. Both facts are one formula.
+
+\section{One model for every Gaussian measurement}
+
+A measurement on a set of modes $A$ records a vector
+\begin{equation}
+  \bm y = L\,\vr_A + \bm\xi, \qquad \bm\xi\sim\mathcal N(0, N),
+\end{equation}
+where the $k\times2|A|$ matrix $L$ selects the measured quadratures and $N$ is the noise of the
+measurement itself. Split the modes into $A$ (measured) and $B$ (the rest), with covariance
+blocks $V_A$, $V_B$, $V_{BA}$.
+
+Because the state is Gaussian, the outcome is Gaussian,
+\begin{equation}
+  \bm y \sim \mathcal N(\bm\mu, \Sigma), \qquad \bm\mu = L\vd_A, \qquad \Sigma = L V_A L^\T + N,
+  \label{eq:outcome}
+\end{equation}
+and the state of $B$ given the outcome is Gaussian, with moments given by the conditioning rule
+of a joint normal distribution:
+\begin{equation}
+  K = V_{BA}L^\T\Sigma^{-1}, \qquad
+  V_B' = V_B - K\,\Sigma\,K^\T, \qquad
+  \vd_B' = \vd_B + K(\bm y - \bm\mu) .
+  \label{eq:schur}
+\end{equation}
+Three properties are visible in \cref{eq:schur}. The conditional covariance $V_B'$ is a Schur
+complement and \emph{does not depend on the outcome}: the randomness of the measurement only
+displaces the remaining modes. That displacement is linear in the outcome, with a known gain $K$:
+this is what feed-forward corrects in measurement-based protocols. And measurement noise $N$ only
+enters through $\Sigma$: a noisier detector conditions less.
+
+\begin{incode}
+\code{measure.general_dyne(state, modes, L, noise, outcome=None, rng=None)} implements
+\cref{eq:outcome,eq:schur}. Exactly one of \code{outcome} (post-selection on a given value) and
+\code{rng} (sampling) must be given. It returns a \code{MeasurementResult} with the outcome, its
+probability density, the conditional state (or \code{None} if no mode is left), and
+$\bm\mu$, $\Sigma$. The measured modes are consumed.
+\end{incode}
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}llXl@{}}
+\toprule
+Measurement & $L$ & ideal $N$ & function \\
+\midrule
+homodyne of $x_\varphi$ & $(\cos\varphi, \sin\varphi)$ & $0$ & \code{homodyne} \\
+joint homodyne of several modes & one such row per mode & $0$ & \code{homodyne} (list of modes) \\
+heterodyne & $I_2$ & $I/2$ & \code{heterodyne} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Homodyne.} $x_\varphi = \cos\varphi\,x + \sin\varphi\,p$; equivalently, rotate by
+$R(-\varphi)$ and measure $x$. An ideal homodyne is a projection on a quadrature eigenstate. The
+outcome covariance $\Sigma$ must be invertible: an infinitely squeezed quadrature is refused.
+
+\paragraph{Heterodyne.} Both quadratures are measured after a balanced beam splitter whose second
+input is vacuum; the price is half a unit of vacuum on each, $N = I/2$. The outcome is reported
+as the complex amplitude $\alpha = (y_x + \ii y_p)/\sqrt2$ and its density is per $\dd^2\alpha$:
+for an ideal detector it is the Husimi function $\bra\alpha\rho\ket\alpha/\pi$.
+
+\begin{pitfall}[Density conventions]
+A homodyne density is per unit of $x_\varphi$ in $\hbar = 1$ units. A heterodyne density is per
+$\dd^2\alpha = \dd\re\alpha\,\dd\im\alpha$; MrMustard reports $\bra\alpha\rho\ket\alpha$, which is
+$\pi$ times larger. MrMustard's homodyne is a projection on a finitely squeezed state ($r = 10$),
+so its reported number is not a density at all (\cref{ch:verification}).
+\end{pitfall}
+
+\section{A realistic detector}
+\label{sec:detector}
+
+Two numbers describe a homodyne detector: its efficiency $\eta$ (photodiodes, optics, and, when it
+is lumped in, mode matching) and its electronic noise $v_\mathrm{el}$, quoted in shot-noise
+units: the dark-noise level relative to the shot-noise level, as read on a spectrum analyser
+(a clearance of $13\dB$ is $v_\mathrm{el} = 0.05$).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=5mm and 9mm]
+  \node[lab] (in) {mode $a$};
+  \node[done,right=of in,minimum height=8mm] (bs) {loss $\eta$};
+  \node[done,right=of bs,minimum height=8mm] (el) {$+\ v_\mathrm{el}$};
+  \node[done,right=of el,minimum height=8mm] (hd) {ideal homodyne\\[-1pt]\footnotesize $x_\varphi$};
+  \node[done,right=of hd,minimum height=8mm] (sc) {$\times\,1/\sqrt\eta$};
+  \node[lab,right=of sc] (y) {$y$};
+  \node[lab,above=6mm of bs] (v) {vacuum};
+  \draw[flow] (in) -- (bs); \draw[flow] (bs) -- (el); \draw[flow] (el) -- (hd); \draw[flow] (hd) -- (sc); \draw[flow] (sc) -- (y);
+  \draw[flow,draw=qorange] (v) -- (bs);
+\end{tikzpicture}
+\caption{The detector model: loss and electronic noise before an ideal detector, the outcome
+rescaled so that it estimates the quadrature at the detector input.}
+\label{fig:detector}
+\end{figure}
+
+Following \cref{fig:detector}, the recorded value is
+$\sqrt\eta\,x_\varphi + \sqrt{1-\eta}\,x_\mathrm{vac} + x_\mathrm{el}$ with
+$\Var x_\mathrm{vac} = \tfrac12$ and $\Var x_\mathrm{el} = \tfrac12 v_\mathrm{el}$. Dividing by
+$\sqrt\eta$ gives an unbiased estimate of $x_\varphi$ with added variance
+\begin{equation}
+  N_\mathrm{hom} = \frac{1 - \eta + v_\mathrm{el}}{2\eta}
+  \qquad(\hbar = 1\text{ units}).
+  \label{eq:detnoise}
+\end{equation}
+For heterodyne each arm receives half of the signal, so the same imperfection weighs twice, on
+top of the unavoidable vacuum: $N_\mathrm{het} = \tfrac12 + (1-\eta+v_\mathrm{el})/\eta$ per
+quadrature.
+
+\begin{incode}
+\code{measure.homodyne(state, mode, phi, efficiency=1, electronic=0, outcome=None, rng=None)};
+\code{measure.homodyne_noise(efficiency, electronic, heterodyne=False)} returns
+\cref{eq:detnoise}. Because of the rescaling, outcomes of an imperfect detector are directly
+comparable with those of an ideal one; only their spread differs.
+\end{incode}
+
+\booklisting{04_measure.py}{Homodyne conditioning of an EPR pair, with an ideal and a realistic
+detector.}{ex:measure}
+
+In \cref{ex:measure} an ideal measurement of $x$ on one half of a two-mode squeezed vacuum leaves
+the other half in a pure squeezed state of variance $1/(2\cosh2r)$, displaced by
+$-\tanh(2r)\,q$. With the realistic detector the conditional state is mixed: part of the
+correlation is lost in the detector's vacuum.
+
+\section{Local oscillator in an arbitrary mode}
+\label{sec:lo}
+
+A homodyne detector measures the mode that matches its local oscillator. With a pulse shaper the
+local oscillator can be given any spectral shape $f$ (a unit vector of amplitudes over the basis
+modes), and the measured mode is $b = \sum_j\overline{f_j}\,a_j$. This is how the platform
+addresses supermodes, frequency bands or the nodes of a cluster state without changing the light.
+
+\begin{algorithm}[ht]
+\caption{Homodyne with a shaped local oscillator (\code{measure.homodyne_lo})}
+\begin{algorithmic}[1]
+\Require state on $M$ modes, unit vector $f\in\mathbb C^M$, phase $\varphi$
+\State complete $f$ to a unitary $U = [\,f \mid u_2 \dots u_M\,]$ by a QR factorisation of $[\,f \mid I\,]$
+\State change basis: state $\gets$ \code{change_basis}(state, $U$) \Comment{mode 0 is now $b$ (\cref{sec:basis})}
+\State homodyne mode 0 at phase $\varphi$ with the detector model
+\Ensure outcome, density, conditional state of the other $M-1$ modes, and their mode functions $U_{:,2:}$
+\end{algorithmic}
+\end{algorithm}
+
+The remaining modes are returned in the basis that completes $f$, together with that basis, so the
+caller can go back to the original modes.
+
+\begin{pitfall}[Mode mismatch is not modelled here]
+\code{homodyne_lo} requires $\lVert f\rVert = 1$: the local oscillator is a mode of the basis
+used. An imperfect overlap between the shaped pulse and the intended mode is a hardware model
+(planned with the pulse shaper), not a non-normalised $f$. Until then it can be approximated by
+an efficiency.
+\end{pitfall}
+
+\section{Sampling}
+
+\code{measure.sample_homodyne(state, modes, phis, shots, rng)} draws \code{shots} joint samples of
+simultaneous homodynes from $\mathcal N(\bm\mu,\Sigma)$ by a Cholesky factor, without
+conditioning; it is the function to generate synthetic quadrature data for a covariance
+estimate. \code{measure.homodyne_density(state, q, mode, phi)} is the marginal density on a grid
+of values.
+
+Every sampler takes an explicit generator. The same seed reproduces the same outcomes on any
+machine up to round-off of the Cholesky factor.

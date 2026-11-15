@@ -1,0 +1,242 @@
+\chapter{Conception of the SDK}
+\label{ch:conception}
+
+\section{The problem the library answers}
+
+A frequency-comb or pulse-by-pulse CV experiment has four features that shape the software.
+
+\begin{enumerate}
+\item \textbf{Many modes from one source.} A synchronously pumped optical parametric oscillator
+(SPOPO) or a single-pass nonlinear waveguide emits tens of squeezed modes at once. The state is
+Gaussian, so it is exactly described by a mean vector and a covariance matrix whose size grows
+linearly with the number of modes.
+\item \textbf{Modes are shapes.} A mode is a spectral or temporal amplitude, not an index. The
+squeezed modes (``supermodes'') are fixed by the pump spectrum and the crystal; the measured
+modes are fixed by the pulse shape of the local oscillator. Entanglement between measured modes
+is a change of basis.
+\item \textbf{Imperfections are many and small.} Escape efficiency, propagation loss, mode
+mismatch, detector efficiency, electronic noise, phase jitter, excess antisqueezing. An
+experimentalist needs to know which one costs what.
+\item \textbf{Non-Gaussian resources are added locally.} Photon subtraction and photon counting
+act on a few modes and take the state out of the Gaussian family.
+\end{enumerate}
+
+From these follow the requirements of the design record (\code{docs/design/architecture.md}):
+every number must be checkable against an independent computation; every imperfection must be
+attributable; modes are spectral objects; hardware is data; non-Gaussian and open-system
+dynamics must be reachable through other representations.
+
+\section{Layers}
+
+The package is organised in four layers and two packages that stand aside
+(\cref{fig:layers}). A module may import from its own layer or from a lower one, never from a
+higher one. The rule is data (\code{qassian/_layers.py}) and is enforced by a test that parses the
+imports of every module, so the diagram cannot drift from the code.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=3mm and 3mm]
+  \def\w{2.65cm}
+  % layer 4
+  \node[done,minimum width=\w] (backends) {\code{backends}\\[-1pt]\footnotesize Gaussian (2 engines), Fock};
+  \node[todo,minimum width=\w,right=of backends] (experiments) {\code{experiments}\\[-1pt]\footnotesize setup $\to$ program};
+  \node[todo,minimum width=\w,right=of experiments] (protocols) {\code{protocols}\\[-1pt]\footnotesize routing, reservoir, \dots};
+  \node[todo,minimum width=\w,right=of protocols] (compile) {\code{compile}\\[-1pt]\footnotesize pattern $\to$ program};
+  % layer 3
+  \node[done,minimum width=\w,below=7mm of backends] (hardware) {\code{hardware}\\[-1pt]\footnotesize JSA, SPOPO, waveguide};
+  \node[todo,minimum width=\w,right=of hardware] (characterise) {\code{characterise}\\[-1pt]\footnotesize estimation, witnesses};
+  % layer 2
+  \node[done,minimum width=\w,below=7mm of hardware] (gaussian) {\code{gaussian}\\[-1pt]\footnotesize states, channels, ledger};
+  \node[todo,minimum width=\w,right=of gaussian] (fock) {\code{fock}, \code{lcg}, \code{mps}\\[-1pt]\footnotesize non-Gaussian states};
+  \node[todo,minimum width=\w,right=of fock] (lindblad) {\code{lindblad}\\[-1pt]\footnotesize open systems};
+  \node[todo,minimum width=\w,right=of lindblad] (mbqc) {\code{mbqc}, \code{qubit}\\[-1pt]\footnotesize graphs, patterns, flow};
+  % layer 1
+  \node[done,minimum width=\w,below=7mm of gaussian] (core) {\code{core}\\[-1pt]\footnotesize conventions, linalg, units};
+  \node[done,minimum width=\w,right=of core] (ir) {\code{ir}\\[-1pt]\footnotesize \code{Op}, \code{Program}};
+  % aside
+  \node[side,minimum width=\w,right=of ir] (errors) {\code{errors}\\[-1pt]\footnotesize imported by all};
+  \node[side,minimum width=\w,right=of errors] (reference) {\code{reference}\\[-1pt]\footnotesize oracles, tests only};
+  % labels
+  \node[lab,left=2mm of backends] {layer 4};
+  \node[lab,left=2mm of hardware] {layer 3};
+  \node[lab,left=2mm of gaussian] {layer 2};
+  \node[lab,left=2mm of core] {layer 1};
+  \draw[flow] ($(backends.south)+(0,0)$) -- (hardware.north);
+  \draw[flow] (hardware.south) -- (gaussian.north);
+  \draw[flow] (gaussian.south) -- (core.north);
+\end{tikzpicture}
+\caption{The layers of \qa. Filled boxes exist; dashed boxes are registered names or planned
+subpackages with no code yet. Arrows point from importer to imported. \code{errors} is importable
+everywhere; \code{reference} imports nothing from \qa{} and is imported only by tests.}
+\label{fig:layers}
+\end{figure}
+
+\begin{description}[style=nextline,leftmargin=1.2cm]
+\item[Layer 1, \code{core} and \code{ir}] \code{core.conventions} states the phase-space
+conventions as functions (the symplectic matrix of every gate). \code{core.linalg} is the only
+module allowed to call LAPACK; it adds the symplectic decompositions with a reproducible gauge.
+\code{core.hafnian} holds the matrix functions of photon counting, \code{core.units} the
+conversions of laboratory units. \code{ir} defines programs as data, with no physics.
+\item[Layer 2, \code{gaussian}] States, gates, channels, the noise ledger, homodyne and
+heterodyne measurements, photon statistics of Gaussian states.
+\item[Layer 3, \code{hardware}] Component models that produce states and ledgers: the joint
+spectral amplitude and its supermodes, the SPOPO, the waveguide, excess noise.
+\item[Layer 4, \code{backends}] Executors of programs: the Gaussian backend on \qa's engine or
+on \textsf{qttlind}'s, the dense Fock backend, and the dispatcher.
+\end{description}
+
+Three further rules are tests as well: \textsf{qttlind} is imported only in
+\code{qassian.backends}; \code{numpy.linalg} and \code{scipy.linalg} are called only in
+\code{core/linalg.py} and in the oracles; no module uses NumPy's global random state.
+
+\begin{pitfall}[A known deviation]
+\code{FockState}, a state representation, is defined in \code{backends/fock.py} (layer 4) although
+representations belong to layer 2. It moves down when the \code{fock} subpackage is created. The
+deviation is recorded in the design record.
+\end{pitfall}
+
+\section{The path of a computation}
+
+\Cref{fig:flow} shows how the pieces connect today and where the planned layers attach. There
+are two entry points. The \emph{direct} one manipulates \code{GaussianState} objects with
+functions; it is what the hardware models use. The \emph{program} one describes a circuit as an
+immutable \code{Program} and hands it to a backend; it is what allows the same computation to
+run on three independent engines.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[todo] (device) at (2.9,1.5) {device / target\\[-1pt]\footnotesize data file};
+  \node[todo] (graph) at (0,0) {MBQC graph\\[-1pt]\footnotesize open graph, flow};
+  \node[todo] (pattern) at (3.1,0) {pattern\\[-1pt]\footnotesize N, E, M, X, Z};
+  \node[todo] (compiler) at (6.1,0) {compiler\\[-1pt]\footnotesize passes, target};
+  \node[done] (program) at (9.6,0) {\code{ir.Program}\\[-1pt]\footnotesize ops, modes, JSON};
+  \node[done] (hardware) at (0,-2) {hardware models\\[-1pt]\footnotesize pump, crystal, cavity};
+  \node[done] (gb) at (4.6,-2) {Gaussian backend\\[-1pt]\footnotesize \qa{} engine};
+  \node[done] (qb) at (8.1,-2) {Gaussian backend\\[-1pt]\footnotesize \textsf{qttlind} engine};
+  \node[done] (fb) at (11.3,-2) {Fock backend\\[-1pt]\footnotesize dense, cutoff};
+  \node[done] (ledger) at (0,-4) {\code{SourceOutput}\\[-1pt]\footnotesize state + \code{NoiseLedger}};
+  \node[done] (result) at (8.1,-4) {\code{Result}\\[-1pt]\footnotesize state, outcomes, ledger};
+  \draw[flow,dashed,draw=qmuted] (graph) -- (pattern);
+  \draw[flow,dashed,draw=qmuted] (pattern) -- (compiler);
+  \draw[flow,dashed,draw=qmuted] (compiler) -- (program);
+  \draw[flow,dashed,draw=qmuted] (device.east) -| (compiler.north);
+  \draw[flow,dashed,draw=qmuted] (device.west) -- (-1.75,1.5) |- (hardware.west);
+  \draw[flow] (program.south) -- (gb.north);
+  \draw[flow] (program.south) -- (qb.north);
+  \draw[flow] (program.south) -- (fb.north);
+  \draw[flow] (gb.south) -- (result.north);
+  \draw[flow] (qb) -- (result);
+  \draw[flow] (fb.south) -- (result.north);
+  \draw[flow] (hardware) -- (ledger);
+\end{tikzpicture}
+\caption{From a description to a result. Solid: implemented. Dashed: planned
+(\cref{ch:roadmap}). Today a program is written by hand with \code{ir.op}, and the hardware
+models are called directly.}
+\label{fig:flow}
+\end{figure}
+
+\section{How results are made checkable}
+
+The library never asks to be believed. Each quantity is computed at least twice, by routes that
+share no code (\cref{fig:verify}); \cref{ch:verification} gives the details.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=5mm and 10mm]
+  \node[done,minimum width=3.4cm] (q) {\qa\\[-1pt]\footnotesize phase space, closed forms};
+  \node[side,minimum width=3.4cm,above left=10mm and 4mm of q] (oracle) {Fock oracle\\[-1pt]\footnotesize \code{reference.fock_dense}};
+  \node[side,minimum width=3.4cm,above right=10mm and 4mm of q] (srcoracle) {source oracles\\[-1pt]\footnotesize Langevin, Lyapunov};
+  \node[box,minimum width=2.6cm,below left=10mm and 18mm of q] (qtt) {\textsf{qttlind}\\[-1pt]\footnotesize same conventions};
+  \node[box,minimum width=2.6cm,below=10mm of q] (tw) {The Walrus\\[-1pt]\footnotesize $\hbar = 2$};
+  \node[box,minimum width=2.6cm,below right=10mm and 18mm of q] (mm) {MrMustard 0.7.3\\[-1pt]\footnotesize own environment};
+  \draw[flow,<->] (q) -- node[lab,left=1mm]{unit tests} (oracle);
+  \draw[flow,<->] (q) -- node[lab,right=1mm]{unit tests} (srcoracle);
+  \draw[flow,<->] (q) -- (qtt);
+  \draw[flow,<->] (q) -- node[lab,right]{contract tests} (tw);
+  \draw[flow,<->] (q) -- (mm);
+\end{tikzpicture}
+\caption{Independent computations of the same quantities. The oracles (green) are part of the
+repository but import nothing from \qa; the reference libraries (white) are independent
+implementations. A disagreement between \qa{} and a library is settled by an oracle or a closed
+form.}
+\label{fig:verify}
+\end{figure}
+
+\section{Design decisions in one page}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+D1 & \qa{} does not re-implement \textsf{qttlind}'s tensor networks; problems beyond its own
+     backends are delegated to \textsf{qttlind} through an adapter. \\
+D2 & The Gaussian engine is written independently of \textsf{qttlind}'s and compared with it by
+     contract tests; a switch runs a program on either. \\
+D3 & Pure Python on NumPy and SciPy; plain arrays and thin immutable classes; one door to
+     LAPACK; conventions as code, tested twice; errors that fail early and say what was expected. \\
+D4 & One set of CV conventions, identical to \textsf{qttlind}'s (\cref{ch:phase}). \\
+D5 & One repository, two packages, one lock file (a \textsf{uv} workspace). \\
+D6 & Proprietary by default; the package metadata prevents an accidental upload. \\
+D7 & Noise is booked, not only applied: every channel carries the component and the kind of
+     imperfection it models (\cref{ch:channels}). \\
+D8 & Development in sessions, each one branch, reviewed and merged when every gate is green. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Conventions of the code itself}
+
+\paragraph{Immutability.} \code{GaussianState}, \code{GaussianChannel}, \code{NoiseLedger},
+\code{Op} and \code{Program} never change after construction; their arrays are read-only. Every
+operation returns a new object, so a state can be reused in two branches of a calculation without
+copies or surprises.
+
+\paragraph{Validation at the boundary.} Public functions check their arguments and raise an
+exception from \code{qassian.errors} whose message states what was expected and what was received
+(\cref{app:errors}). Internal code that preserves physicality by construction skips the checks
+(\code{validate=False}).
+
+\paragraph{Randomness.} Every function that samples takes a \code{numpy.random.Generator}. There
+is no global seed. A program that samples a measurement outcome refuses to run without one.
+
+\paragraph{Feature flags.} \code{qassian.FEATURES} lists what is implemented,
+\code{qassian.KNOWN_FEATURES} what is planned. \code{qassian.require("gaussian")} raises if a
+feature is missing, so downstream code tests capabilities, not imports.
+
+\section{Installing and running}
+
+The repository is a \textsf{uv} workspace; the lock file pins every dependency.
+
+\begin{lstlisting}[language=bash]
+uv sync                                  # creates .venv with qassian, qttlind, The Walrus
+uv run python -c "import qassian; print(qassian.FEATURES)"
+cd packages/qassian
+uv run pytest                            # the test suite
+uv run python tools/build_book.py        # rebuilds this book
+\end{lstlisting}
+
+MrMustard 0.7.3 needs Python 3.11 and is installed in its own environment by
+\code{tools/setup_reference_envs.sh}; the tests talk to it through a small bridge process. It is
+needed only to run the comparison tests.
+
+\section{Map of the repository}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\code{packages/qassian/src/qassian/} & the library (\cref{fig:layers}) \\
+\code{packages/qassian/tests/} & unit tests, one file per module; \code{test_guards.py} for the
+  architecture rules \\
+\code{packages/qassian/tests/contract/} & comparisons with \textsf{qttlind}, The Walrus, MrMustard \\
+\code{packages/qassian/tests/reference/} & the MrMustard bridge \\
+\code{packages/qassian/docs/} & Sphinx documentation; \code{design/} holds the architecture,
+  roadmap and equivalence report; \code{book/} holds this book \\
+\code{packages/qassian/CONVENTIONS.md} & the normative statement of every convention \\
+\code{packages/qassian/tools/} & example runner, notebook runner, book builder, reference-environment set-up \\
+\code{packages/qttlind/} & the companion solver (own documentation) \\
+\code{PROGRESS.md} & status of every session \\
+\bottomrule
+\end{tabularx}
+\end{center}

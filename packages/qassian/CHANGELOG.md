@@ -21,6 +21,11 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Guide book** — `docs/book/qassian-guide.tex` and its PDF: the conception of the SDK, the
+  mathematics, the algorithms (pseudocode), the simulation framework, the source models and the
+  experimental conditions, for S00–S11. `tools/build_book.py` computes every number quoted in the
+  text (asserted against a closed form), draws the data figures, runs the examples of
+  `docs/book/listings` and compiles the PDF; `--check` is a gate.
 - **S11** — sources (feature `sources`; subpackage `qassian.hardware`, layer 3). `qassian.core.units`:
   SI scale factors and laboratory conversions (wavelength ↔ ω, Δλ ↔ Δω, Hz ↔ rad/s, dB/cm ↔ κ,
   intensity FWHM ↔ amplitude σ). `qassian.hardware.jsa`: `FrequencyGrid` (`centered`, `auto`),

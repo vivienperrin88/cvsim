@@ -27,6 +27,7 @@ runs/
 **/docs/api/generated/
 **/docs/tutorials/notebooks/
 jupyter_execute/
+**/docs/book/build/
 .reference-envs/
 
 # Local assistant files: kept on each machine, never committed
