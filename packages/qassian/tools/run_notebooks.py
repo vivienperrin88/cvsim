@@ -38,7 +38,14 @@ def run(path: Path, timeout: int, write: bool) -> tuple[bool, float, str]:
     nb = nbformat.read(path, as_version=4)
     probe = nbformat.v4.new_code_cell(CHECK_CELL)
     nb.cells.append(probe)
-    client = NotebookClient(nb, timeout=timeout, kernel_name="python3", resources={"metadata": {"path": str(NB_DIR)}})
+    # record_timing=False: no execution timestamps in the saved file, so a rerun leaves it unchanged
+    client = NotebookClient(
+        nb,
+        timeout=timeout,
+        kernel_name="python3",
+        resources={"metadata": {"path": str(NB_DIR)}},
+        record_timing=False,
+    )
     t0 = time.perf_counter()
     try:
         client.execute()

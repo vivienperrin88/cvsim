@@ -1,5 +1,28 @@
-# Tutorials and reproductions
+# Tutorials
 
-Notebooks reproducing published multimode CV experiments arrive with the hardware layer
-(milestone M3). Each one runs in **quick mode** by default and at full size with
-`QASSIAN_PAPER_SIZE=1`, and ends with an acceptance table that `tools/run_notebooks.py` checks.
+Each tutorial is a notebook that tells one story from start to finish, runs in a few seconds to a
+minute, sets its seed in the first cell and prints the versions it ran with. Each ends with a
+`checks` table comparing every value it relies on with an independent reference (a closed form, a
+second engine, brute force, or a statistical bound at five standard errors);
+`tools/run_notebooks.py` fails if any check fails. The notebooks are committed with their outputs.
+
+```{toctree}
+:maxdepth: 1
+
+notebooks/01_lossy_squeezer_and_noise_ledger
+notebooks/02_homodyne_and_heterodyne_with_a_real_detector
+notebooks/03_one_program_three_backends
+notebooks/04_heralded_single_photons
+notebooks/05_from_a_pump_spectrum_to_squeezed_supermodes
+```
+
+| Tutorial | Features | Guide page |
+| --- | --- | --- |
+| A lossy squeezer and its noise ledger | states, loss, `NoiseLedger`, what-if decibels | [states](../guide/states.md), [channels](../guide/channels.md) |
+| Homodyne and heterodyne with a realistic detector | conditioning, detector model, sampling, shaped local oscillator | [measurements](../guide/measurements.md) |
+| One program on three backends | `ir.Program`, Gaussian engines, Fock backend, cutoff | [programs](../guide/programs.md) |
+| Heralded single photons | photon statistics, `herald`, detector efficiency and dark counts | [photon counting](../guide/photon_counting.md) |
+| From a pump spectrum to squeezed supermodes | JSA, supermodes, SPOPO, waveguide, calibration | [sources](../guide/sources.md) |
+
+Reproductions of published experiments arrive with the hardware layer; they will run in quick mode
+by default and at full size with `QASSIAN_PAPER_SIZE=1`.

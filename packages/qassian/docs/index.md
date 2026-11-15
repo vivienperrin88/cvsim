@@ -25,6 +25,7 @@ the algorithms and the physical models in one document.
 
 quickstart
 installation
+guide/index
 tutorials/index
 design/architecture
 design/roadmap

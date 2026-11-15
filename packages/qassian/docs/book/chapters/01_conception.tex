@@ -36,7 +36,7 @@ imports of every module, so the diagram cannot drift from the code.
 \begin{figure}[ht]
 \centering
 \begin{tikzpicture}[node distance=3mm and 3mm]
-  \def\w{2.65cm}
+  \def\w{2.5cm}
   % layer 4
   \node[done,minimum width=\w] (backends) {\code{backends}\\[-1pt]\footnotesize Gaussian (2 engines), Fock};
   \node[todo,minimum width=\w,right=of backends] (experiments) {\code{experiments}\\[-1pt]\footnotesize setup $\to$ program};
