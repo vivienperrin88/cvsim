@@ -21,6 +21,14 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **User guide and tutorials for S02–S11.** Eight guide pages in `docs/guide` (conventions, states,
+  gates, channels and the ledger, measurements, programs and backends, photon counting, sources),
+  each with the physics, the representation, examples that assert their values (run by
+  `tools/check_doc_examples.py`) and the pitfalls with the comparison to The Walrus and MrMustard.
+  Five tutorial notebooks in `notebooks/`, committed with outputs, each ending with a `checks`
+  table verified by `tools/run_notebooks.py`: a lossy squeezer and its ledger; homodyne and
+  heterodyne with a realistic detector; one program on three backends; heralded single photons;
+  from a pump spectrum to squeezed supermodes.
 - **Guide book** — `docs/book/qassian-guide.tex` and its PDF: the conception of the SDK, the
   mathematics, the algorithms (pseudocode), the simulation framework, the source models and the
   experimental conditions, for S00–S11. `tools/build_book.py` computes every number quoted in the
