@@ -12,7 +12,7 @@ decision D17).
 | M2 | S08–S10 | IR, Gaussian and Fock backends, photon counting | **done** |
 | M3 | S11 | sources: supermodes, SPOPO, waveguide, excess antisqueezing | **done** |
 | A | A0–A2 | audit and rename, user guide and tutorials, guide book, test strategy and catalogue | **done** |
-| A | A3 | design records D9–D17, roadmap v2, new subpackages and features registered | in review |
+| A | A3 | design records D9–D17, roadmap v2, new subpackages and features registered | **done** |
 | B | S12 | IR v2 with feed-forward | next |
 | B | S13–S18 | execution model, graphs, patterns, CV flow, circuits, drawing and sweeps | |
 | Q | Q1–Q7 | qubit engine: simulators, patterns, flows, Pauli preprocessing, circuits, noise, GKP bridge | |

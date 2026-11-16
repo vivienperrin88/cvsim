@@ -32,7 +32,7 @@ it. **⏸** marks a check-in for inputs the owner must give before the code is w
 | A0 | audit of S00–S11 against the project rules; rename `cvsim` → `qassian` | done |
 | A1 | user guide pages and five tutorials for S02–S11; guide book, first edition | done |
 | A2 | test strategy page, generated test catalogue, feature-to-test traceability, a docstring on every test | done |
-| A3 | design records D9–D17, this roadmap, new subpackages and features registered | this step |
+| A3 | design records D9–D17, this roadmap, new subpackages and features registered | done |
 
 ## Phase B — a thin end-to-end slice: ideal Gaussian MBQC
 
