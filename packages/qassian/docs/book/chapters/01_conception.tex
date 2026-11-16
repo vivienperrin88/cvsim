@@ -39,15 +39,15 @@ imports of every module, so the diagram cannot drift from the code.
   \def\w{2.5cm}
   % layer 4
   \node[done,minimum width=\w] (backends) {\code{backends}\\[-1pt]\footnotesize Gaussian (2 engines), Fock};
-  \node[todo,minimum width=\w,right=of backends] (experiments) {\code{experiments}\\[-1pt]\footnotesize setup $\to$ program};
+  \node[todo,minimum width=\w,right=of backends] (experiments) {\code{experiments}\\[-1pt]\footnotesize target $\to$ program};
   \node[todo,minimum width=\w,right=of experiments] (protocols) {\code{protocols}\\[-1pt]\footnotesize routing, reservoir, \dots};
-  \node[todo,minimum width=\w,right=of protocols] (compile) {\code{compile}\\[-1pt]\footnotesize pattern $\to$ program};
+  \node[todo,minimum width=\w,right=of protocols] (compiler) {\code{compiler}\\[-1pt]\footnotesize pattern $\to$ program};
   % layer 3
   \node[done,minimum width=\w,below=7mm of backends] (hardware) {\code{hardware}\\[-1pt]\footnotesize JSA, SPOPO, waveguide};
   \node[todo,minimum width=\w,right=of hardware] (characterise) {\code{characterise}\\[-1pt]\footnotesize estimation, witnesses};
   % layer 2
   \node[done,minimum width=\w,below=7mm of hardware] (gaussian) {\code{gaussian}\\[-1pt]\footnotesize states, channels, ledger};
-  \node[todo,minimum width=\w,right=of gaussian] (fock) {\code{fock}, \code{lcg}, \code{mps}\\[-1pt]\footnotesize non-Gaussian states};
+  \node[todo,minimum width=\w,right=of gaussian] (fock) {\code{fock}, \code{lcg}, \code{polygauss}\\[-1pt]\footnotesize non-Gaussian states};
   \node[todo,minimum width=\w,right=of fock] (lindblad) {\code{lindblad}\\[-1pt]\footnotesize open systems};
   \node[todo,minimum width=\w,right=of lindblad] (mbqc) {\code{mbqc}, \code{qubit}\\[-1pt]\footnotesize graphs, patterns, flow};
   % layer 1
@@ -184,6 +184,9 @@ D8 & Development in sessions, each one branch, reviewed and merged when every ga
 \bottomrule
 \end{tabularx}
 \end{center}
+
+Decisions D9--D17 concern the layers still to be built and are summarised with the plan in
+\cref{ch:roadmap}.
 
 \section{Conventions of the code itself}
 
