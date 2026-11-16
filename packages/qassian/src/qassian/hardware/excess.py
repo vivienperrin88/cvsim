@@ -16,7 +16,7 @@ models are offered, both booked in the noise ledger with kind ``"excess"`` (CONV
   (``⟨e^{±2r}⟩ = e^{±2r_k + 2σ_k²}``) and warns with
   :class:`~qassian.errors.ApproximationWarning`, as for phase diffusion.
 
-Phase-lock noise (S13) and local-oscillator mismatch (S12) are separate models.
+Phase-lock noise (S21) and local-oscillator mismatch (S19) are separate models.
 
 :func:`calibrate` inverts a measurement: from squeezing and antisqueezing in dB it returns the
 squeezing parameter and the efficiency under pure loss, or, given the efficiency, the squeezing

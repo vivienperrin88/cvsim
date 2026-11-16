@@ -105,7 +105,7 @@ are conditioned by the Schur complement `V_B' = V_B − K Σ Kᵀ`, `d_B' = d_B 
   homodyne, `½ + (1 − η + v_el)/η` per quadrature for heterodyne (each arm sees half the signal).
 * **Local oscillator in any mode**: the measured mode is `b = Σ_j conj(f_j) a_j` (unit `f`); the
   remaining modes are returned in a basis completing `f`, whose mode functions come with the
-  result. Mode mismatch (a non-normalised overlap) is a hardware model (S12), not accepted here.
+  result. Mode mismatch (a non-normalised overlap) is a hardware model (S19), not accepted here.
 
 ## Backends **[tested]**
 

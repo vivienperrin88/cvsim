@@ -21,6 +21,15 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Design records D9–D17 and roadmap v2.** `docs/design/architecture.md` records the plan that
+  turns the simulator into an SDK: the pattern language and the compiler as separate layers, classical
+  control as data in the IR, device targets, a backend registry, new reference libraries (Piquasso,
+  qlustrix, graphix), NumPy and SciPy as the only run-time dependencies, an assessment before any
+  tensor-network code, a native qubit engine, and the new session numbering. `docs/design/roadmap.md`
+  is rewritten as v2. The subpackages `polygauss`, `qubit`, `mbqc` and `compiler` are registered in
+  the layer map, and `KNOWN_FEATURES` lists the features of roadmap v2 (`networks` becomes
+  `graphs`; `feedforward`, `execution`, `circuits`, the qubit features, `targets`, `compiler`,
+  `time_multiplexing` and `polygauss` are new).
 - **Test documentation.** `docs/testing/strategy.md` (kinds of test, references, origin of each
   tolerance, reproducibility, how to add a test) and `docs/testing/catalog.md`, generated from the
   suite by `tools/build_test_catalog.py`: every test with what it verifies, its reference, its

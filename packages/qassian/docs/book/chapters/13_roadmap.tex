@@ -51,26 +51,55 @@ whole a Gaussian channel $(X, Y)$; computing it gives the noise of a measurement
 its attribution.
 \end{enumerate}
 
-\section{Order of work}
+\section{Design decisions}
+
+The plan is recorded as design decisions D9--D17 in \code{docs/design/architecture.md}; each new
+subpackage is already registered in the layer map, so that the import rule applies to it from its
+first module (\cref{fig:layers}).
 
 \begin{center}\small
 \begin{tabularx}{\textwidth}{@{}lX@{}}
 \toprule
-Phase & Content \\
+Decision & Content \\
 \midrule
-A, consolidate & user guide and tutorials for the existing features; test catalogue; design
-  records for the new layers \\
-B, a thin end-to-end slice & IR with feed-forward; execution model; graphs; patterns; flow;
-  circuits to patterns; drawing \\
-Qubit engine & state-vector and density-matrix simulators, patterns, flows, Pauli-measurement
-  preprocessing, circuits \\
-C, digital twin & mode bases and pulse shaper; phase matching from material data; detectors;
-  device files; compilation to the platform; reproductions of published experiments \\
-D, networks & entanglement routing in complex networks of modes \\
-E, non-Gaussian & Fock layer, linear combinations of Gaussians, photon subtraction, cubic phase,
-  grid states; assessment of tensor networks \\
-F, applications & reservoir computing, variational circuits \\
-G, release & backend selection by cost, benchmarks, frozen interface \\
+D9 & the pattern language (\code{mbqc}, layer 2) is separate from the compiler
+  (\code{compiler}, layer 4) \\
+D10 & classical control is data in the IR: references to earlier outcomes and affine
+  expressions of them, still serialisable \\
+D11 & a \emph{target} (device and calibration, a TOML file) drives compilation \\
+D12 & backends register with declared capabilities; execution gains shots and an outcome policy \\
+D13 & new reference libraries: Piquasso, qlustrix (run only as a separate process, because of
+  its GPL licence) and graphix \\
+D14 & run-time dependencies stay NumPy and SciPy; graph converters and drawing are optional \\
+D15 & no tensor-network code before an assessment with numbers (session TN0) \\
+D16 & a qubit engine in the same package, sharing the graph and flow code with CV \\
+D17 & roadmap v2 renumbers the sessions after S11 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Order of work}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+Phase & Sessions & Content \\
+\midrule
+A, consolidate & A0--A3 & audit and rename; user guide and tutorials; test strategy and
+  catalogue; design records (done) \\
+B, a thin end-to-end slice & S12--S18 & IR with feed-forward; execution model; graphs; patterns;
+  CV flow; circuits to patterns; drawing \\
+Qubit engine & Q1--Q7 & state-vector and density-matrix simulators, patterns, flows,
+  Pauli-measurement preprocessing, circuits, noise, GKP encoding \\
+C, digital twin & S19--S25 & mode bases and pulse shaper; phase matching from material data;
+  detectors; targets; compilation to the platform; reproductions; time multiplexing \\
+D, networks & S26 & entanglement routing in complex networks of modes \\
+E, non-Gaussian & S27--S32, TN0 & Fock layer, linear combinations of Gaussians,
+  Gaussian times polynomial, photon subtraction, tensor-network assessment, non-Gaussian
+  patterns \\
+F, applications & S33 onwards & reservoir computing, variational circuits, boson sampling,
+  Lindblad dynamics, characterisation \\
+G, release & & backend selection by cost, benchmarks, frozen interface \\
 \bottomrule
 \end{tabularx}
 \end{center}

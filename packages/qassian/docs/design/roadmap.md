@@ -1,97 +1,111 @@
-# Roadmap: sessions S00–S38
+# Roadmap v2
 
-Approved plan. Each session is one branch with its tests, a changelog entry and an update of
-`PROGRESS.md`; it is merged when every gate is green and reviewed by the project owner before the
-next one starts. **⏸** marks a planned mid-session check-in. Contract tests compare qassian with
-qttlind (marker `qttlind`); the reference oracle is `qassian.reference`. **From S07 on, every session
-also compares its Gaussian and CV features with The Walrus and MrMustard, the reference baselines
-(markers `thewalrus`, `mrmustard`), and updates `docs/design/equivalence.md`.**
+This is the plan of 2026-11-14, approved by the project owner, which turns the simulator into a
+software development kit for continuous-variable measurement-based quantum computing: a
+programming layer (graphs, patterns, flows), a compiler to a described device, and a digital twin
+of the multimode comb platform. It replaces the session list S12–S38 of the first roadmap
+(decision D17); each row gives, in brackets, the old number of the work it takes over.
 
-## M0 — Foundations
+Each session is one branch with its tests, a changelog entry and an update of `PROGRESS.md`. It
+opens with a review of the whole repository, verifies every formula it takes from a paper in two
+independent ways, compares its features with the reference libraries (The Walrus, MrMustard,
+qttlind, and from their sessions Piquasso, qlustrix and graphix: D13), completes the user guide,
+a tutorial and the guide book, and is merged when every gate is green and the owner has reviewed
+it. **⏸** marks a check-in for inputs the owner must give before the code is written.
 
-| S | Deliverables | Verification | Check-in |
-| --- | --- | --- | --- |
-| S00 | monorepo (qttlind with history), qassian scaffold, CI, docs, decision records D1–D8 | all gates; clean-wheel test without qttlind | end |
-| S01 | `errors` (`QassianError`, `InputError`, `ShapeError`, `PhysicalityError`, `CalibrationError`, `ConvergenceError`; warnings), `FEATURES` / `require`, layer map | hierarchy tests; **guard tests**: layer rule (AST), LAPACK seam, qttlind confined to `backends`, `qassian` importable without qttlind, module docstrings and `__all__`, numpydoc *Parameters* sections; each guard tested on synthetic violations | end |
-| S02 | `core.conventions` (Ω, index maps xxpp↔xpxp, ħ=1↔2, SNU, dB↔r, gate symplectics from generators); `reference.fock_dense` oracle; contract-test harness | [tested] rules twice; Hypothesis round trips; first contract tests (R, S, BS, S2 symplectics vs qttlind) | ⏸ sign-convention table |
+## Done: M0–M3 (S00–S11)
 
-## M1 — Gaussian core
-
-| S | Deliverables | Verification | Check-in |
-| --- | --- | --- | --- |
-| S03 | `core.linalg`: Williamson, Takagi (degenerate-safe), Bloch–Messiah, symplectic eigenvalues, `slogdet`, PSD `sqrtm`, polar, nearest physical covariance, `timed()` | reconstruction to 1e-12; random symplectics `expm(ΩH)`; degenerate spectra; ill-conditioning | ⏸ gauge choice for degenerate subspaces |
-| S04 | `GaussianState`: constructors, reduce, purity, entropy, photon moments, ν_k, mixed fidelity (Banchi 2015), overlap, log-negativity, Wigner, moments | oracle; contract vs `qttlind.gaussian.states/measure` on Hypothesis states | end |
-| S05 | symplectic library (R, S, D, BS, S2, CZ, CX, P, F, `interferometer`, `from_hamiltonian`); Clements; Bloch–Messiah preparation; supermode basis change | symplecticity; Clements reconstruction; `expm` oracle; contract vs `qttlind.gaussian.ops` | end |
-| S06 | `GaussianChannel(X, Y)` (CP check, composition); loss, amplifier, additive noise, random displacement, ancilla mixing, moment-matched phase diffusion; `NoiseLedger` | ledger total = exact Y; CP violations caught; Kraus oracle; contract | ⏸ ledger attribution convention |
-| S07 | multimode homodyne (any angle, any LO mode), heterodyne, general-dyne, conditioning, sampling, efficiency, electronic noise; **full Gaussian contract suite** | Schur complements vs oracle; equivalence report qassian ↔ qttlind | end of M1 |
-
-## M2 — IR and backends
-
-| S | Deliverables | Verification | Check-in |
-| --- | --- | --- | --- |
-| S08 | `Mode` registry, `Op` kinds, immutable `Program`, `Parameter` binding, JSON | round trips; validation errors | end |
-| S09 | `Backend` protocol, `Result`; `GaussianBackend(engine="qassian"\|"qttlind")`; dense `FockBackend`; dispatcher | same Program on three engines; seeds; refusals | end |
-| S10 | permanent (Glynn), hafnian, loop hafnian, torontonian (independent); PNR/click; detector models; heralded Fock states | brute-force Fock; contract vs `qttlind.gaussian.hafnian` | end |
-
-## M3 — Hardware
-
-| S | Deliverables | Verification | Check-in |
-| --- | --- | --- | --- |
-| S11 | sources: JSA (pump × phase matching) → Schmidt supermodes; SPOPO (cavity, threshold, escape efficiency, squeezing spectrum); single-pass waveguide with distributed loss; excess antisqueezing | analytic limits (Gaussian-JSA Schmidt number, OPO formula, CW limit) | ⏸ source models and parameter ranges |
-| S12 | `ModeBasis` (HG, pixel/band, supermode, time-bin), overlaps, unitary completion, pulse shaper (resolution, pixelation, errors) → LO mode and mismatch | orthonormality, unitarity, visibility closed form | end |
-| S13 | homodyne detector model (QE, visibility, clearance, CMRR, bandwidth crosstalk, ADC), lock-noise spectrum → σ_φ | closed forms; crosstalk map | end |
-| S14 | `Setup` dataclasses, TOML I/O, `compile(setup, protocol)` with provenance, budget reports | round trips; example setups; budget sums | end |
-| S15 | R1 (Roslund 2014), R3 (Kouadou 2023) | values within the papers' uncertainties | ⏸ reference values |
-
-## M4 — Networks, MBQC, routing
-
-| S | Deliverables | Verification | Check-in |
-| --- | --- | --- | --- |
-| S16 | graph models, clusters from supermodes, nullifiers, van Loock–Furusawa witnesses | ideal limit; U-vs-CZ equivalence | end |
-| S17 | teleportation gates, SL(2) compiler, multimode gates, feed-forward latency and EOM errors | ideal limit; noise per step | end |
-| S18 | entanglement routing (measurement-basis optimisation) | small analytic networks | end |
-| S19 | R2, R6, R10 | values vs papers | ⏸ reference values |
-
-## M5 — Non-Gaussian
-
-| S | Deliverables | Verification | Check-in |
-| --- | --- | --- | --- |
-| S20 | Fock states/DMs with cutoff policy; Gaussian→Fock recursion; LCoG (log-weights); exact phase noise | oracle; contract vs `qttlind.gaussian.fock` | end |
-| S21 | native MPS (canonical forms, gates, qttlind truncation rule) | vs dense | end |
-| S22 | mode-selective subtraction/addition hardware → heralded state and rate | ideal limit; Ra 2020 | ⏸ selectivity model |
-| S23 | cat breeding, GKP (LCoG), stellar rank, negativity, witnesses | analytic cases | end |
-| S24 | R5, R11 | | ⏸ reference values |
-
-## M6 — GBS, reservoir computing, QML
-
-| S | Deliverables | Verification | Check-in |
-| --- | --- | --- | --- |
-| S25 | noisy GBS probabilities, chain-rule sampler, validation statistics | brute force; contract | end |
-| S26 | Gaussian reservoir (encodings, memory, finite shots), ridge, capacities, comb reservoir | capacity bounds; seeds | end |
-| S27 | cluster/teleportation QML layers, moment gradients | finite differences | end |
-| S28 | R7, R8 | | ⏸ reference values |
-
-## M7 — Lindblad and the qttlind comb
-
-| S | Deliverables | Verification | Check-in |
-| --- | --- | --- | --- |
-| S29 | `LindbladSpec`, Gaussian Lyapunov, OPO input-output, dense solver | OPO spectrum | end |
-| S30 | MPS quantum trajectories | statistical convergence | end |
-| S31 | qttlind adapter (Program → circuits with Clements workaround; LindbladSpec → `LindbladSolver`) | 4 engines agree | ⏸ adapter API |
-| S32 | R12 | | end |
-
-## M8 — Characterisation
-
-| S | Deliverables | Verification | Check-in |
-| --- | --- | --- | --- |
-| S33 | covariance from homodyne records, shot-noise calibration, bootstrap, projection, supermode retrieval | unbiased; coverage | end |
-| S34 | Gaussian MLE, witnesses with error bars, Fock MaxLik, negativity witness | synthetic recovery | end |
-| S35 | R4, R9 | | ⏸ reference values |
-
-## M9 — Release
-
-| S | Deliverables |
+| S | Content |
 | --- | --- |
-| S36 | user guide and tutorials |
-| S37 | benchmarks (1000 temporal modes, banded covariances), profiling |
-| S38 | API freeze, v1.0.0, wheel tests, tag |
+| S00 | monorepo (qttlind with history), scaffold, CI, docs, decision records D1–D8 |
+| S01 | errors, feature flags, layer map; guard tests (layer rule, LAPACK seam, qttlind confinement, docstrings) |
+| S02 | `core.conventions`, the Fock oracle `reference.fock_dense`, contract-test harness |
+| S03, S03b | `core.linalg` (Williamson, Takagi, Bloch–Messiah with a fixed gauge, physical projection); comparison with The Walrus |
+| S04–S07 | `GaussianState`, symplectic library and Clements, channels `(X, Y)` and the noise ledger, multimode homodyne, heterodyne and general-dyne; contract suites |
+| S08–S10 | IR (`Op`, `Program`, JSON); Gaussian backend on two engines and dense Fock backend; hafnians, photon counting, heralding |
+| S11 | sources: joint spectral amplitude and Schmidt supermodes, SPOPO, single-pass waveguide, excess antisqueezing |
+
+## Phase A — consolidate (no new physics)
+
+| Step | Content | Status |
+| --- | --- | --- |
+| A0 | audit of S00–S11 against the project rules; rename `cvsim` → `qassian` | done |
+| A1 | user guide pages and five tutorials for S02–S11; guide book, first edition | done |
+| A2 | test strategy page, generated test catalogue, feature-to-test traceability, a docstring on every test | done |
+| A3 | design records D9–D17, this roadmap, new subpackages and features registered | this step |
+
+## Phase B — a thin end-to-end slice: ideal Gaussian MBQC
+
+| S | Deliverables | Verification | Check-in |
+| --- | --- | --- | --- |
+| S12 | IR v2 (D10): outcome references and affine expressions; programs check that references point backwards; schema `qassian.ir/2` with a reader for `/1`; evaluation in the Gaussian and Fock backends | teleportation: output independent of the outcome, against the Fock oracle and MrMustard; JSON round trips of both schemas | end |
+| S13 | execution model (D12): shots, outcome arrays, outcome policy (sample, post-select, fixed branch); backend registry and capabilities; one backend protocol signature; `HomodyneLO` operation for a shaped local oscillator | sampled statistics within 5σ; refusals name the missing capability; `HomodyneLO` equals `measure.homodyne_lo` | end |
+| S14 [S16] | `mbqc` graphs with real and complex weights and generators; finite-squeezing graph states, nullifiers and their variances; van Loock–Furusawa witnesses; graph state as squeezers and an interferometer with its free orthogonal matrix; graph rules on the complex adjacency matrix | ideal limit; nullifier variance `e^{−2r}/2`; squeezers-and-interferometer equals squeezers-and-CZ; oracle on small graphs | end |
+| S15 | patterns: commands N, E, M(α, β, γ), X, Z and their validation; open graphs; standard form, printing, JSON; lowering to a program on the canonical target (γ = 0); wire, chained teleportation and CZ gadget; fidelity to the ideal output | ideal limit `r → ∞` with the `e^{−2r}` noise law; Fock oracle; convention map to qlustrix (squeezing, weights, signs) written in CONVENTIONS.md and tested; qlustrix environment and bridge | ⏸ convention map to qlustrix |
+| S16 | CV flow (Booth and Markham 2023): correction matrix, rank test, least-squares and L1 corrections; flow search by layers and check of a given order; flow to pattern; rewriting rules and signal shifting; space minimisation | contract against qlustrix (flows, patterns, fidelities) and graphix (causal flow on unweighted graphs); brute force on small graphs | end |
+| S17 [S17] | `Circuit` with the Gaussian gate set; gadget library; transpilation to patterns; exact Gaussian map `(X, Y)` of a pattern with the ledger's attribution step by step; removal of non-adaptive homodyne nodes | circuit and transpiled pattern agree as `r → ∞`; ledger sums exactly; Fock oracle | end |
+| S18 | drawing of graphs, flows and patterns (optional extra); seeded measurement samplers; parameter sweeps; two tutorials (a first CV-MBQC program; gate noise against squeezing) | drawings checked by structure, not pixels; sweeps reproducible | end |
+
+## Phase Q — the qubit engine (D16)
+
+| S | Deliverables | Verification | Check-in |
+| --- | --- | --- | --- |
+| Q1 | `qubit`: states, one- and two-qubit gates, measurement in the XY, YZ and XZ planes; the 24 single-qubit Cliffords and their tables; state-vector backend; density-matrix backend with Kraus channels | closed forms; dense oracle; contract against graphix | end |
+| Q2 | qubit patterns: commands N, E, M (plane, angle, s and t domains), X, Z, C; validation, standard form, signal shifting; execution on both backends with the outcome policies | determinism over all branches on small patterns; graphix | end |
+| Q3 | GF(2) linear algebra; causal flow, generalised flow, Pauli flow; corrections to pattern and back, shared with the CV flow code | brute force; graphix | end |
+| Q4 | stabiliser simulator with local complementation; removal of Pauli measurements; space minimisation | state-vector comparison; graphix | end |
+| Q5 | `Circuit` for qubits (H, S, X, Y, Z, CNOT, SWAP, rotations, RZZ, CCX), parameters, transpilation to patterns, OpenQASM 3 export | state-vector equality; graphix | end |
+| Q6 | pattern noise models (depolarising, dephasing, amplitude damping, measurement confusion); drawing shared with CV; guide page and tutorial | Kraus oracle; graphix where it has the model | end |
+| Q7 [S23] | GKP encoding of qubit patterns into CV patterns | logical action in the ideal limit | end |
+
+## Phase C — the digital twin of the comb platform
+
+| S | Deliverables | Verification | Check-in |
+| --- | --- | --- | --- |
+| S19 [S12] | `ModeBasis` (Hermite–Gauss, frequency pixel, supermode, time bin), overlaps, unitary completion; pulse shaper (resolution, pixelation, errors) giving the local-oscillator mode and its mismatch | orthonormality, unitarity, visibility closed form | end |
+| S20 | phase matching from material data (KTP Sellmeier, poling period, waveguide confinement); segmented pump phase in frequency pixels | agreement with the present dispersion-expansion model in its range of validity; phase matching centred at the design wavelength | ⏸ waveguide length, poling period, confinement model, pump bandwidth |
+| S21 [S13] | homodyne detector model (quantum efficiency, visibility, clearance, common-mode rejection, bandwidth cross-talk, ADC); phase-lock noise spectrum to phase variance; multi-pixel homodyne | closed forms; cross-talk map | end |
+| S22 [S14] | `Target` (D11): device and calibration dataclasses, TOML; capabilities; canonical and laboratory presets; budget reports | round trips; budgets sum exactly | ⏸ parameters of the laboratory set-ups |
+| S23 | compilation to the platform: graph to squeezers and interferometer by Bloch–Messiah; optimisation of the free orthogonal matrix against the measured squeezing spectrum; local-oscillator masks and job export; insertion of device noise; equivalence-check pass | compiled program equals the pattern on an ideal device; noise budget sums exactly | end |
+| S24 [S15] | reproductions: Roslund et al. 2014, Kouadou et al. 2023, the waveguide clusters of Roman-Rodriguez et al. 2024; consistency of the published digital-twin parameters with these references | values within the papers' uncertainties; inconsistencies reported, not reconciled | ⏸ reference values; local copy of the Fainsin thesis |
+| S25 [S17] | time multiplexing: pulse-by-pulse modes and delays; streaming Gaussian execution that measures early; feed-forward latency and modulator errors | equals the non-streaming engine; memory bounded by the delay | end |
+
+## Phase D — networks and routing
+
+| S | Deliverables | Verification | Check-in |
+| --- | --- | --- | --- |
+| S26 [S18, S19] | local passive unitaries per provider; routing objective and no-go criteria from symplectic spectra; a small CMA-ES checked against the `cma` package (development only); complex-network generators; reproduction of the routing tables of Fainsin et al. (arXiv 2503.20547); routing by choice of measurement basis | small analytic networks; the paper's tables | ⏸ reference values |
+
+## Phase E — non-Gaussian representations
+
+| S | Deliverables | Verification | Check-in |
+| --- | --- | --- | --- |
+| S27 [S20] | `fock` in layer 2: `FockState` moved down from the backend, cutoff policy, Gaussian-to-Fock recursion | oracle; contract against qttlind and The Walrus | end |
+| S28 [S20] | `lcg`: linear combinations of Gaussians, Gaussian operations, homodyne, loss, GKP and cat states, backend | oracle; contract against the bosonic backend of Strawberry Fields (development only) | end |
+| S29 | `polygauss`: Gaussian times polynomial; photon subtraction and addition on Gaussian states; Wigner function, moments, stellar rank; backend | Fock oracle; `photon.herald` | end |
+| S30 [S22] | mode-selective subtraction hardware: heralded state and rate | ideal limit; Ra et al. 2020 | ⏸ selectivity model |
+| TN0 | tensor-network assessment (D15): bond dimensions from symplectic spectra, SVD of small non-Gaussian states, workloads no other backend can run, widths of qubit patterns; go or no-go per use | numbers in a decision record | ⏸ go or no-go |
+| S31 [S21] | `mps`, only if TN0 decides for it: canonical forms, gates, truncation with its error reported, backend | against dense states | end |
+| S32 [S23] | non-Gaussian MBQC: cubic-phase gadget; non-Gaussian N and photon-counting M commands; GKP layer with binning; logical noise propagation; graphix import and export | analytic cases; graphix | end |
+
+## Phase F — applications
+
+| S | Deliverables | Verification | Check-in |
+| --- | --- | --- | --- |
+| S33 [S26] | reservoir computing: pump-phase encoding to covariance observables, feedback and multiplexing, finite-sample noise, ridge regression, capacities, the tasks of Paparelle et al. 2026 | capacity bounds; reproduction of the paper's trends | ⏸ reference values |
+| S34 [S27] | quantum machine learning with cluster and teleportation layers, gradients | finite differences | end |
+| S35+ | noisy Gaussian boson sampling [S25]; Lindblad dynamics and the qttlind adapter [S29–S32]; characterisation [S33–S35] — content as in the first roadmap | as planned there | as planned there |
+
+## Phase G — release
+
+Backend selection by cost estimate; benchmarks (a thousand temporal modes); optional backends
+from the literature (superpositions of Gaussian states, quasi-probability Monte Carlo) if needed;
+interface freeze; installation page with the extras; version 1.0.0.
+
+## Inputs still needed from the owner
+
+- The waveguide length, poling period, confinement model, pump bandwidth, measurement window and
+  fitted squeezing parameters of the laboratory source (S20, S22).
+- A local copy of the Fainsin thesis (S24).
+- Reference values for each reproduction (S24, S26, S33).
+- Confirmation of the arrangement for qlustrix, distributed under GPL-3.0 (D13).
