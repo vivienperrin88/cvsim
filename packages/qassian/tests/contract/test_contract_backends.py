@@ -121,6 +121,8 @@ def programs(draw, measure: bool = True):
 @FAST
 @given(p=programs())
 def test_qttlind_engine_matches_qassian_engine(p):
+    """The same random Gaussian program on both engines of the Gaussian backend: same moments (1e-11, scaled by the
+    largest covariance entry) and same outcome densities."""
     a, b = GaussianBackend("qassian").run(p), GaussianBackend("qttlind").run(p)
     assert a.modes == b.modes
     scale = max(1.0, float(np.abs(a.state.cov).max()))
@@ -187,6 +189,8 @@ def to_mrmustard(p: Program) -> tuple[list, list]:
 @FAST
 @given(p=programs(measure=False))
 def test_gaussian_backend_matches_mrmustard_circuits(p):
+    """Random Gaussian programs without measurement: the output moments equal those of the same circuit run by
+    MrMustard, converted from ħ = 2."""
     init, gates = to_mrmustard(p)
     r = mrmustard()("run_circuit", initial=init, ops=gates)
     mean, cov = from_ref(r["means"], r["cov"])
@@ -248,6 +252,8 @@ def test_fock_backend_matches_mrmustard_fock_simulation_with_phase_noise():
 
 @pytest.mark.thewalrus
 def test_fock_backend_matches_the_walrus_density_matrix():
+    """The Fock backend's density matrix equals The Walrus's Fock conversion of the exact Gaussian output, to the
+    truncation error at this cutoff."""
     tq = pytest.importorskip("thewalrus.quantum")
     p = small_program()
     gauss = GaussianBackend().run(p).state
@@ -259,6 +265,8 @@ def test_fock_backend_matches_the_walrus_density_matrix():
 @pytest.mark.thewalrus
 @pytest.mark.mrmustard
 def test_the_walrus_and_mrmustard_agree_on_the_fock_conversion():
+    """The two references agree with each other on the Fock density matrix of the same Gaussian state (1e-13), so either
+    can serve as the baseline."""
     tq = pytest.importorskip("thewalrus.quantum")
     p = small_program()
     init, gates = to_mrmustard(p)
@@ -270,6 +278,8 @@ def test_the_walrus_and_mrmustard_agree_on_the_fock_conversion():
 
 
 def test_programs_strategy_covers_every_gaussian_operation():
+    """Every operation the random-program strategy can draw is supported by the Gaussian backend, so the property tests
+    above exercise the whole Gaussian set."""
     names = {
         "D",
         "R",

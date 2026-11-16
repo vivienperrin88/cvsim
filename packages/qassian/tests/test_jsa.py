@@ -52,6 +52,8 @@ def hermite_function(n: int, x: np.ndarray) -> np.ndarray:
 # ------------------------------------------------------------------------------- units
 class TestUnits:
     def test_round_trips(self):
+        """Each unit conversion followed by its inverse returns the input: wavelength and angular frequency, bandwidths,
+        hertz, dB/cm and attenuation, FWHM and amplitude width."""
         lam = 795 * u.NM
         assert u.wavelength(u.angular_frequency(lam)) == pytest.approx(lam, rel=1e-15)
         dw = u.angular_bandwidth(2 * u.NM, lam)
@@ -62,6 +64,8 @@ class TestUnits:
 
     def test_values(self):
         # 0.2 dB/cm over 10 cm is 2 dB: transmissivity 10^{-0.2}
+        """Known values: 0.2 dB/cm over 10 cm transmits 10^{−0.2}; the intensity is one half at FWHM/2; Δω/ω = Δλ/λ to
+        first order."""
         assert math.exp(-u.attenuation_from_db_per_cm(0.2) * 10 * u.CM) == pytest.approx(10**-0.2, rel=1e-14)
         # intensity exp(−x²/σ²) is ½ at x = FWHM/2
         sigma = u.amplitude_sigma_from_fwhm(2.0)
@@ -86,6 +90,7 @@ class TestUnits:
         ],
     )
     def test_invalid(self, fn, args):
+        """Zero, negative, infinite and NaN arguments of the unit conversions raise InputError."""
         with pytest.raises(InputError):
             fn(*args)
 
@@ -93,6 +98,7 @@ class TestUnits:
 # ------------------------------------------------------------------------------- grid, pump, phase matching
 class TestGrid:
     def test_centered_is_symmetric(self):
+        """A centered grid is symmetric about zero detuning, with the stated step and size."""
         g = jsa.FrequencyGrid.centered(10, 4.5)
         assert np.allclose(g.detunings + g.detunings[::-1], 0, atol=1e-15)
         assert g.step == pytest.approx(1.0)
@@ -101,15 +107,19 @@ class TestGrid:
 
     @pytest.mark.parametrize("bad", [[0.0], [0.0, 1.0, 3.0], [1.0, 0.0], [0.0, np.nan]])
     def test_invalid_detunings(self, bad):
+        """A single point, uneven spacing, decreasing values and NaN raise InputError."""
         with pytest.raises(InputError):
             jsa.FrequencyGrid(bad)
 
     @pytest.mark.parametrize(("n", "h"), [(1, 1.0), (2.5, 1.0), (4, 0.0), (4, math.inf)])
     def test_invalid_centered(self, n, h):
+        """Fewer than two points, a non-integer count, and a zero or infinite half-width raise InputError."""
         with pytest.raises(InputError):
             jsa.FrequencyGrid.centered(n, h)
 
     def test_auto_resolves_and_contains(self):
+        """The automatic grid has at least two points per narrowest width and extends to four times the sum of the pump
+        and phase-matching widths."""
         pump = jsa.Pump.gaussian(1.0)
         pm = jsa.PhaseMatching.sinc(gvm=0.5, gvd_signal=0.2)
         g = jsa.FrequencyGrid.auto(pump, pm)
@@ -118,6 +128,8 @@ class TestGrid:
         assert g.detunings[-1] == pytest.approx(4.0 * (w_plus + pm.half_width_difference))
 
     def test_auto_warns_when_coarse(self):
+        """A forced number of points too small to resolve the amplitude raises ApproximationWarning
+        that says so."""
         with pytest.warns(ApproximationWarning, match="does not resolve"):
             jsa.FrequencyGrid.auto(jsa.Pump.gaussian(1.0), jsa.PhaseMatching.sinc(0.5, 0.2), n=16)
 
@@ -126,16 +138,21 @@ class TestGrid:
         [{"points_per_width": 0}, {"points_per_width": 1.5}, {"max_points": 1}, {"max_points": 2.5}, {"extent": "x"}],
     )
     def test_auto_validates_its_parameters(self, kwargs):
+        """Invalid points_per_width, max_points and extent raise InputError."""
         with pytest.raises(InputError):
             jsa.FrequencyGrid.auto(jsa.Pump.gaussian(1.0), jsa.PhaseMatching.sinc(0.5, 0.2), **kwargs)
 
     def test_auto_resolves_the_anti_diagonal(self):
         # phase matching narrower along Ω_s − Ω_i than the pump along the diagonal
+        """When the phase matching is narrower across the anti-diagonal than the pump along the diagonal, the step
+        follows the phase-matching width."""
         pm = jsa.PhaseMatching.sinc(0.0, 50.0, 25.0)  # b = 0: unbounded diagonal
         g = jsa.FrequencyGrid.auto(jsa.Pump.gaussian(40.0), pm)  # w₊ = 10, w₋ = 0.35
         assert g.step <= pm.half_width_difference / 2 * (1 + 1e-12)
 
     def test_auto_needs_signal_gvd(self):
+        """Without signal dispersion the anti-diagonal is unbounded and the automatic grid refuses, naming gvd_signal; a
+        zero extent is refused."""
         with pytest.raises(InputError, match="gvd_signal"):
             jsa.FrequencyGrid.auto(jsa.Pump.gaussian(1.0), jsa.PhaseMatching.sinc(gvm=0.5, gvd_signal=0.0))
         with pytest.raises(InputError, match="extent"):
@@ -144,12 +161,16 @@ class TestGrid:
 
 class TestPumpAndPhaseMatching:
     def test_gaussian_pump_fwhm_and_chirp(self):
+        """A Gaussian pump of FWHM 2 has intensity one half at detuning 1, phase chirp × Ω²/2 there,
+        and half-width 1."""
         p = jsa.Pump.gaussian(2.0, chirp=0.3)
         assert abs(p.amplitude(np.array([1.0]))[0]) ** 2 == pytest.approx(0.5, rel=1e-14)
         assert np.angle(p.amplitude(np.array([1.0]))[0]) == pytest.approx(0.15, rel=1e-14)
         assert p.half_width == 1.0
 
     def test_sampled_pump_interpolates_and_vanishes_outside(self):
+        """A sampled pump is interpolated linearly, is zero outside its samples, and its half-width is the half maximum
+        of the interpolated intensity."""
         p = jsa.Pump.sampled([-1.0, 0.0, 1.0], [0.0, 1.0 + 1.0j, 0.0])
         out = p.amplitude(np.array([-2.0, -0.5, 0.0, 0.5, 2.0]))
         assert np.allclose(out, [0, 0.5 + 0.5j, 1 + 1j, 0.5 + 0.5j, 0], atol=1e-15)
@@ -172,6 +193,8 @@ class TestPumpAndPhaseMatching:
 
     def test_sampled_pump_edges_and_several_peaks(self):
         # the peak touching the end of the samples: the sample range bounds it
+        """A peak at the end of the samples is bounded by them; with two peaks the span covers both and the resolution
+        width follows the narrower one."""
         p = jsa.Pump.sampled([0.0, 1.0], [1.0, 0.0])
         assert p.half_width == pytest.approx(0.5 * (1 - 1 / math.sqrt(2)), rel=1e-14)
         # two peaks above half maximum: the span covers both, the step resolves the narrower one
@@ -201,6 +224,8 @@ class TestPumpAndPhaseMatching:
         assert p.half_width > 0.75  # the HWHM alone would not resolve the phase
 
     def test_chirp_shortens_the_resolution_width(self):
+        """A chirp leaves the half-width and the grid span unchanged and shortens the resolution width to that of the
+        phase oscillation, analytic and sampled alike."""
         assert jsa.Pump.gaussian(2.0).resolution_width == 1.0
         p = jsa.Pump.gaussian(2.0, chirp=10.0)  # φ' = cΩ = 10 at the HWHM Ω = 1
         assert p.half_width == 1.0 and p.resolution_width == pytest.approx(0.1, rel=1e-14)
@@ -224,6 +249,7 @@ class TestPumpAndPhaseMatching:
         ],
     )
     def test_pump_widths_validated(self, hw, rw, c):
+        """Zero, negative, NaN and non-numeric widths and an infinite centre raise InputError."""
         with pytest.raises(InputError):
             jsa.Pump(lambda x: x + 0j, hw, "", rw, c)
 
@@ -231,10 +257,13 @@ class TestPumpAndPhaseMatching:
         ("w", "a"), [([0.0], [1.0]), ([0.0, 1.0], [1.0]), ([1.0, 0.0], [1.0, 1.0]), ([0.0, 1.0], [0.0, 0.0])]
     )
     def test_sampled_pump_invalid(self, w, a):
+        """One sample, mismatched lengths, decreasing frequencies and a zero amplitude raise InputError."""
         with pytest.raises(InputError):
             jsa.Pump.sampled(w, a)
 
     def test_sinc_phase_matching(self):
+        """The sinc phase matching equals sinc(ΔkL/2) e^{iΔkL/2} with ΔkL written out from the dispersion terms,
+        vanishes at its first zero, and has the stated widths."""
         pm = jsa.PhaseMatching.sinc(gvm=0.4, gvd_signal=0.3, gvd_pump=0.1)
         ws, wi = np.array([0.7]), np.array([-0.2])
         dkl = 0.4 * 0.5 + 0.5 * 0.1 * 0.25 - 0.5 * 0.3 * (0.49 + 0.04)
@@ -261,11 +290,14 @@ class TestPumpAndPhaseMatching:
         assert np.abs(pm.function(w, w)).min() > 1e-6
 
     def test_gaussian_level_at_the_half_widths(self):
+        """The Gaussian phase matching has amplitude exp(−γπ²) at its half-width."""
         pm = jsa.PhaseMatching.gaussian(0.0, 0.3)
         w0 = np.array([pm.half_width_difference])
         assert abs(pm.function(w0, -w0)[0]) == pytest.approx(math.exp(-jsa.SINC_GAUSSIAN_GAMMA * math.pi**2))
 
     def test_gaussian_phase_matching_matches_sinc_fwhm(self):
+        """The Gaussian approximation with γ = 0.193 has the same amplitude FWHM as the sinc (one half at ΔkL/2 =
+        1.89549)."""
         g = jsa.PhaseMatching.gaussian(gvm=1.0, gvd_signal=0.0)
         s = jsa.PhaseMatching.sinc(gvm=1.0, gvd_signal=0.0)
         # sinc(x) = ½ at x ≈ 1.89549; the Gaussian approximation γ = 0.193 has the same amplitude FWHM
@@ -277,10 +309,13 @@ class TestPumpAndPhaseMatching:
         assert g.shape == "gaussian"
 
     def test_invalid_dispersion(self):
+        """A NaN dispersion coefficient raises InputError."""
         with pytest.raises(InputError):
             jsa.PhaseMatching.sinc(gvm=math.nan, gvd_signal=1.0)
 
     def test_jsa_is_pump_times_phase_matching(self):
+        """The joint spectral amplitude is α(Ω_s + Ω_i) Φ(Ω_s, Ω_i) entry by entry, and is symmetric
+        for type-0."""
         pump = jsa.Pump.gaussian(1.0)
         pm = jsa.PhaseMatching.sinc(0.5, 0.2)
         g = jsa.FrequencyGrid.centered(7, 2.0)
@@ -294,6 +329,8 @@ class TestPumpAndPhaseMatching:
 class TestGaussianJSA:
     @pytest.mark.parametrize(("A", "B"), [(1.0, 0.25), (0.3, 1.0), (1.0, 1.0)])
     def test_schmidt_coefficients_and_number(self, A, B):
+        """For a double-Gaussian amplitude the Schmidt coefficients are √(1 − μ²) μⁿ with μ = (A − B)/(A + B), the
+        Schmidt number is (A² + B²)/(2AB), and the weights sum to one."""
         grid, f = gaussian_jsa(A, B)
         sm = jsa.schmidt_decomposition(f, grid, tol=1e-14)
         mu = (A - B) / (A + B)
@@ -303,6 +340,8 @@ class TestGaussianJSA:
         assert np.sum(sm.coefficients**2) == pytest.approx(1.0, rel=1e-14)
 
     def test_supermodes_are_hermite_gauss(self):
+        """The first four supermodes of a double-Gaussian amplitude are the Hermite–Gauss functions of width √(AB/2), up
+        to a sign."""
         A, B = 1.0, 0.3
         grid, f = gaussian_jsa(A, B, n=201)
         sm = jsa.schmidt_decomposition(f, grid, max_modes=6)
@@ -322,6 +361,8 @@ class TestGaussianJSA:
         assert np.allclose(s0[:10], s1[:10], atol=1e-13)
 
     def test_modes_orthonormal_and_reconstruct(self):
+        """The mode matrix is unitary, U diag(s) Uᵀ rebuilds the discretised amplitude, and each mode function has unit
+        norm on the grid."""
         grid, f = gaussian_jsa(1.0, 0.2)
         sm = jsa.schmidt_decomposition(f, grid)
         U, s = sm.unitary, sm.coefficients
@@ -330,6 +371,8 @@ class TestGaussianJSA:
         assert np.allclose(np.sum(np.abs(sm.functions) ** 2, axis=0) * grid.step, 1.0, atol=1e-12)
 
     def test_truncation(self):
+        """With tolerance 1e-6 the number of modes kept and the dropped weight μ^{2k} follow the geometric law;
+        max_modes and tol = 0 are obeyed."""
         grid, f = gaussian_jsa(1.0, 0.25)
         sm = jsa.schmidt_decomposition(f, grid, tol=1e-6)
         mu = 0.6
@@ -341,6 +384,8 @@ class TestGaussianJSA:
         assert jsa.schmidt_decomposition(f, grid, tol=0, max_modes=500).kept == grid.size
 
     def test_squeezing_and_coupling(self):
+        """The squeezing parameters are proportional to the Schmidt coefficients with the first equal to the given
+        value, the coupling matrix is symmetric, and negative or NaN values raise InputError."""
         grid, f = gaussian_jsa(1.0, 0.25)
         sm = jsa.schmidt_decomposition(f, grid, max_modes=5)
         r = sm.squeezing(1.2)
@@ -358,6 +403,7 @@ class TestGaussianJSA:
 
 class TestSchmidtValidation:
     def test_type_ii_is_refused(self):
+        """An amplitude that is not symmetric (type-II) raises InputError that names the case."""
         grid = jsa.FrequencyGrid.centered(8, 2.0)
         w = grid.detunings
         ws, wi = np.meshgrid(w, w, indexing="ij")
@@ -366,6 +412,8 @@ class TestSchmidtValidation:
             jsa.schmidt_decomposition(f, grid)
 
     def test_other_errors(self):
+        """A size mismatch, a zero or non-finite amplitude and invalid tol, max_modes and edge_tol raise InputError
+        naming the argument."""
         grid = jsa.FrequencyGrid.centered(4, 1.0)
         with pytest.raises(InputError, match="match the grid"):
             jsa.schmidt_decomposition(np.eye(3), grid)
@@ -383,6 +431,8 @@ class TestSchmidtValidation:
             jsa.schmidt_decomposition(np.eye(4), grid, edge_tol=math.nan)
 
     def test_jsa_reaching_the_boundary_warns(self):
+        """An amplitude that has not decayed at the edge of the grid raises ApproximationWarning naming
+        the boundary."""
         grid, f = gaussian_jsa(1.0, 0.25, half=1.0)
         with pytest.warns(ApproximationWarning, match="boundary"):
             jsa.schmidt_decomposition(f, grid)
@@ -409,6 +459,7 @@ class TestCWLimit:
         assert sm.schmidt_number == pytest.approx(np.sum(phi**2) ** 2 / np.sum(phi**4), rel=1e-12)
 
     def test_schmidt_number_grows_as_the_pump_narrows(self):
+        """Towards the continuous-wave limit, a narrower pump gives a larger Schmidt number."""
         pm = jsa.PhaseMatching.gaussian(gvm=0.0, gvd_signal=1.0)
         grid = jsa.FrequencyGrid.centered(161, 8.0)
         ks = [
@@ -470,6 +521,8 @@ def test_supermodes_of_a_physical_spopo_crystal():
 
 
 def test_supermodes_helper_uses_auto_grid():
+    """supermodes() builds the automatic grid itself, with the step set by the pump width, and keeps the requested
+    number of modes."""
     pump = jsa.Pump.gaussian(1.0)
     pm = jsa.PhaseMatching.gaussian(gvm=0.0, gvd_signal=2.0)
     sm = jsa.supermodes(pump, pm, max_modes=4)

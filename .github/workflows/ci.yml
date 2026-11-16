@@ -96,6 +96,8 @@ jobs:
         run: uv sync --locked --group docs
       - run: uv run sphinx-build -W --keep-going -b html docs docs/_build/html
       - run: uv run python tools/check_doc_examples.py
+      - if: matrix.package == 'qassian'
+        run: uv run python tools/build_test_catalog.py --check
       - uses: actions/upload-artifact@v4
         with:
           name: html-docs-${{ matrix.package }}

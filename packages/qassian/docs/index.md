@@ -30,6 +30,8 @@ tutorials/index
 design/architecture
 design/roadmap
 design/equivalence
+testing/strategy
+testing/catalog
 conventions
 api/index
 changelog

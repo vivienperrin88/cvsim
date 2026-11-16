@@ -65,6 +65,8 @@ seeds = st.integers(0, 2**32 - 1)
 # ------------------------------------------------------------------------------- kernels
 class TestKernels:
     def test_eigh(self, rng):
+        """Hermitian eigendecomposition: ascending eigenvalues, the factors rebuild the matrix, and eigvalsh returns the
+        same values."""
         A = rng.normal(size=(5, 5)) + 1j * rng.normal(size=(5, 5))
         A = A + A.conj().T
         w, U = la.eigh(A)
@@ -73,6 +75,8 @@ class TestKernels:
         assert np.allclose(la.eigvalsh(A), w)
 
     def test_eigvals_general(self, rng):
+        """Eigenvalues of a general real matrix: complex type, product equal to the determinant, same values as NumPy's;
+        a non-square input raises ShapeError."""
         A = rng.normal(size=(5, 5))
         lam = la.eigvals(A)
         assert lam.dtype == complex and np.isclose(np.prod(lam), np.linalg.det(A))
@@ -90,10 +94,14 @@ class TestKernels:
         ],
     )
     def test_eigh_validates(self, A, err):
+        """A non-Hermitian matrix and NaN raise InputError; non-square and one-dimensional inputs raise
+        ShapeError."""
         with pytest.raises(err):
             la.eigh(A)
 
     def test_svd(self, rng):
+        """Singular value decomposition: the factors rebuild the matrix, values descending; full_matrices returns square
+        factors."""
         A = rng.normal(size=(4, 6))
         U, s, Vh = la.svd(A)
         assert np.allclose((U * s) @ Vh, A) and np.all(np.diff(s) <= 0)
@@ -101,6 +109,8 @@ class TestKernels:
         assert U.shape == (4, 4) and Vh.shape == (6, 6)
 
     def test_svd_falls_back_to_gesvd(self, rng, monkeypatch):
+        """When LAPACK's gesdd fails to converge (simulated), svd retries with gesvd and still returns a correct
+        factorisation."""
         calls = []
         real = scipy.linalg.svd
 
@@ -116,6 +126,8 @@ class TestKernels:
         assert calls == ["gesdd", "gesvd"] and np.allclose((U * s) @ Vh, A)
 
     def test_svd_reports_double_failure(self, monkeypatch):
+        """When both LAPACK drivers fail, svd raises ConvergenceError naming them."""
+
         def broken(*args, **kwargs):
             raise np.linalg.LinAlgError("no")
 
@@ -125,10 +137,12 @@ class TestKernels:
 
     @pytest.mark.parametrize(("A", "err"), [(np.ones(3), ShapeError), (np.array([[np.inf]]), InputError)])
     def test_svd_validates(self, A, err):
+        """A one-dimensional input raises ShapeError, an infinite entry InputError."""
         with pytest.raises(err):
             la.svd(A)
 
     def test_solve_and_inv(self, rng):
+        """solve and inv satisfy A x = b and A⁻¹ A = I; a singular matrix raises InputError that says so."""
         A = rng.normal(size=(4, 4)) + 4 * np.eye(4)
         b = rng.normal(size=4)
         assert np.allclose(A @ la.solve(A, b), b)
@@ -139,6 +153,8 @@ class TestKernels:
             la.inv(np.zeros((2, 2)))
 
     def test_cholesky_and_logdet(self, rng):
+        """The Cholesky factor rebuilds the matrix, logdet_pd equals NumPy's slogdet, and a matrix that is not positive
+        definite raises InputError."""
         B = rng.normal(size=(5, 5))
         A = B @ B.T + np.eye(5)
         L = la.cholesky(A)
@@ -148,10 +164,13 @@ class TestKernels:
             la.cholesky(-np.eye(2))
 
     def test_logdet_does_not_overflow(self):
+        """The log-determinant of a 400 × 400 matrix whose determinant overflows a float equals 400 ln 10³."""
         A = np.diag(np.full(400, 1e3))
         assert la.logdet_pd(A) == pytest.approx(400 * math.log(1e3))
 
     def test_sqrtm_psd(self, rng):
+        """The square root of a rank-deficient positive semidefinite matrix squares back to it and is symmetric; a
+        negative eigenvalue raises InputError."""
         B = rng.normal(size=(4, 2))
         A = B @ B.T  # rank 2: zero eigenvalues up to round-off
         R = la.sqrtm_psd(A)
@@ -160,11 +179,14 @@ class TestKernels:
             la.sqrtm_psd(np.diag([1.0, -0.1]))
 
     def test_expm(self):
+        """The exponential of the generator of a plane rotation is the rotation matrix."""
         th = 0.4
         G = np.array([[0.0, -th], [th, 0.0]])
         assert np.allclose(la.expm(G), [[math.cos(th), -math.sin(th)], [math.sin(th), math.cos(th)]])
 
     def test_qr(self, rng):
+        """QR of a tall matrix: Q R rebuilds it and Q has orthonormal columns; a one-dimensional input raises
+        ShapeError."""
         A = rng.normal(size=(5, 3))
         Q, R = la.qr(A)
         assert np.allclose(Q @ R, A) and np.allclose(Q.T @ Q, np.eye(3))
@@ -173,6 +195,8 @@ class TestKernels:
 
     @pytest.mark.parametrize("side", ["left", "right"])
     def test_polar(self, rng, side):
+        """Polar decomposition on either side: unitary factor, positive semidefinite factor, and their product in the
+        stated order rebuilds the matrix."""
         A = rng.normal(size=(4, 4)) + 1j * rng.normal(size=(4, 4))
         U, P = la.polar(A, side)
         assert np.allclose(U @ U.conj().T, np.eye(4))
@@ -180,10 +204,13 @@ class TestKernels:
         assert np.allclose(P @ U if side == "left" else U @ P, A)
 
     def test_polar_side_is_validated(self):
+        """A side other than left or right raises InputError."""
         with pytest.raises(InputError, match="side"):
             la.polar(np.eye(2), "up")
 
     def test_timed_counts_kernels_and_nests(self, rng):
+        """The timed() context counts LAPACK calls by kernel, and nested contexts each count the calls
+        made inside them."""
         A = rng.normal(size=(3, 3)) + 3 * np.eye(3)
         with la.timed() as outer:
             la.inv(A)
@@ -194,6 +221,8 @@ class TestKernels:
         assert outer.calls == 3 and outer.by_kernel["inv"] == 1 and outer.seconds >= inner.seconds >= 0
 
     def test_degenerate_groups(self):
+        """Sorted values are grouped when they differ by less than rtol × max(1, values): the written-out examples, a
+        custom rtol and the empty list."""
         assert [g.tolist() for g in la.degenerate_groups([3.0, 3.0, 1.0, 1e-9, 0.0])] == [[0, 1], [2], [3, 4]]
         assert [g.tolist() for g in la.degenerate_groups([1.0, 1.0001], rtol=1e-3)] == [[0, 1]]
         assert la.degenerate_groups([]) == []
@@ -209,6 +238,8 @@ class TestWilliamson:
     @SETTINGS
     @given(seed=seeds, M=st.integers(1, 5), degenerate=st.booleans())
     def test_identities(self, seed, M, degenerate):
+        """Williamson on covariances built from known ν and a random symplectic matrix, with and without degenerate pure
+        modes: ν recovered, V = S D Sᵀ, S symplectic, groups cover all modes."""
         rng = np.random.default_rng(seed)
         nu = np.sort(rng.uniform(0.5, 3.0, M))
         if degenerate:
@@ -230,6 +261,8 @@ class TestWilliamson:
         assert [g.tolist() for g in w.groups] == [[0, 1, 2]]
 
     def test_distinct_thermal_modes_are_sorted(self):
+        """For a diagonal covariance of three thermal modes, ν is ascending and S is the permutation of the modes with
+        positive signs."""
         V = np.diag([2.0, 0.6, 1.0, 2.0, 0.6, 1.0])
         w = la.williamson(V)
         assert np.allclose(w.nu, [0.6, 1.0, 2.0])
@@ -237,6 +270,8 @@ class TestWilliamson:
         assert np.allclose(w.S, P) and np.allclose(P @ P.T, np.eye(6))
 
     def test_gauge_does_not_depend_on_lapack_basis(self, rng):
+        """A perturbation of 1e-13, which changes the basis LAPACK returns inside a degenerate group, changes S by less
+        than 1e-9."""
         V, _ = _random_covariance(rng, 4, np.array([0.5, 0.5, 0.5, 1.2]))
         tiny = 1e-13 * (lambda B: B + B.T)(rng.normal(size=(8, 8)))
         a, b = la.williamson(V), la.williamson(V + tiny)
@@ -258,6 +293,7 @@ class TestWilliamson:
         assert np.allclose(b.S, P @ a.S, atol=1e-9)
 
     def test_reference_tracks_a_previous_result(self, rng):
+        """With reference set to a previous S on a fully degenerate covariance, the same S is returned."""
         V, _ = _random_covariance(rng, 3, np.array([0.8, 0.8, 0.8]))
         first = la.williamson(V)
         again = la.williamson(V, reference=first.S)
@@ -268,16 +304,20 @@ class TestWilliamson:
         [np.diag([0.5, -0.1, 0.5, 1.0]), np.zeros((2, 2)), np.ones((3, 3)), np.array([[1, 0.5j], [-0.5j, 1]])],
     )
     def test_rejects(self, V):
+        """A covariance that is not positive definite, not of even size or not real symmetric raises InputError, from
+        williamson and from symplectic_eigenvalues."""
         with pytest.raises(InputError):
             la.williamson(V)
         with pytest.raises(InputError):
             la.symplectic_eigenvalues(V)
 
     def test_complex_input_with_zero_imaginary_part_is_accepted(self):
+        """A complex-typed array with zero imaginary part is treated as real."""
         w = la.williamson(np.eye(2, dtype=complex))
         assert np.allclose(w.nu, 1.0)
 
     def test_reference_shape_is_checked(self):
+        """A reference of the wrong size raises ShapeError naming the argument."""
         with pytest.raises(ShapeError, match="reference"):
             la.williamson(np.eye(4), reference=np.eye(3))
 
@@ -287,6 +327,8 @@ class TestTakagi:
     @SETTINGS
     @given(seed=seeds, n=st.integers(1, 6), pattern=st.sampled_from(["generic", "degenerate", "rank_deficient"]))
     def test_identities(self, seed, n, pattern):
+        """Takagi on generic, degenerate and rank-deficient complex symmetric matrices: A = U diag(s) Uᵀ, U unitary, s
+        descending and non-negative."""
         rng = np.random.default_rng(seed)
         if pattern == "generic":
             B = rng.normal(size=(n, n)) + 1j * rng.normal(size=(n, n))
@@ -304,16 +346,20 @@ class TestTakagi:
         assert np.all(np.diff(t.s) <= 1e-12) and np.all(t.s >= 0)
 
     def test_identity_reference_on_a_diagonal_matrix(self):
+        """For a real diagonal matrix with a degenerate pair, the gauge fixing returns U = I."""
         t = la.takagi(np.diag([3.0, 3.0, 1.0]))
         assert np.allclose(t.U, np.eye(3), atol=1e-12)
 
     def test_gauge_is_stable(self, rng):
+        """A symmetric perturbation of 1e-13 on a matrix with a triple value and a zero changes U by
+        less than 1e-9."""
         U0 = random_unitary(rng, 5)
         A = U0 @ np.diag([2, 2, 2, 1, 0]) @ U0.T
         noise = 1e-13 * (lambda B: B + B.T)(rng.normal(size=(5, 5)))
         assert np.allclose(la.takagi(A).U, la.takagi(A + noise).U, atol=1e-9)
 
     def test_rejects_non_symmetric(self):
+        """A matrix that is not symmetric raises InputError that says so."""
         with pytest.raises(InputError, match="symmetric"):
             la.takagi(np.array([[1, 2], [3, 4]]))
 
@@ -323,6 +369,8 @@ class TestBlochMessiah:
     @SETTINGS
     @given(seed=seeds, M=st.integers(1, 5), r_max=st.floats(0.0, 3.0))
     def test_identities_generic(self, seed, M, r_max):
+        """Bloch–Messiah on random symplectic matrices up to r = 3: S = O₁ D O₂, both orthogonal factors symplectic, r
+        descending and non-negative."""
         rng = np.random.default_rng(seed)
         S = random_symplectic(rng, M, r_max)
         bm = la.bloch_messiah(S)
@@ -345,6 +393,8 @@ class TestBlochMessiah:
     @SETTINGS
     @given(seed=seeds, pattern=st.sampled_from([[0.7, 0.7, 0.7, 0.0], [1.0, 1.0, 0.0, 0.0], [0.0] * 3, [2.0, 2.0]]))
     def test_identities_degenerate(self, seed, pattern):
+        """Bloch–Messiah with repeated and zero squeezings: the prescribed r recovered, reconstruction exact, and group
+        sizes equal to the multiplicities."""
         rng = np.random.default_rng(seed)
         S = degenerate_symplectic(rng, pattern)
         bm = la.bloch_messiah(S)
@@ -364,6 +414,7 @@ class TestBlochMessiah:
         assert np.allclose(bm.O2, S, atol=1e-12)
 
     def test_squeezing_one_mode(self):
+        """A squeezer on mode 2 of three: r = (0.8, 0, 0) and the first supermode is mode 2."""
         S = cv.embed(cv.squeezing(0.8), [2], 3)
         bm = la.bloch_messiah(S)
         assert np.allclose(bm.r, [0.8, 0, 0])
@@ -390,6 +441,8 @@ class TestBlochMessiah:
             assert np.allclose(bm.O1, base.O1, atol=1e-9)
 
     def test_sweep_through_near_degeneracy_with_reference(self, rng):
+        """A sweep that splits a triple squeezing by ε: with the previous O₁ as reference and rtol = 1e-4, the
+        supermodes stay continuous and the reconstruction error is of order ε."""
         Ua, Ub = random_unitary(rng, 4), random_unitary(rng, 4)
 
         def S_of(rs):
@@ -407,6 +460,7 @@ class TestBlochMessiah:
 
     @pytest.mark.parametrize(("S", "err"), [(2 * np.eye(2), InputError), (np.eye(3), ShapeError)])
     def test_rejects(self, S, err):
+        """A matrix that is not symplectic raises InputError, one of odd size ShapeError."""
         with pytest.raises(err):
             la.bloch_messiah(S)
 
@@ -423,6 +477,7 @@ def test_lagrangian_basis_skips_dependent_candidates():
 # ------------------------------------------------------------------------------- physical projection
 class TestNearestPhysical:
     def test_physical_input_is_unchanged(self, rng):
+        """A physical covariance is returned unchanged, bit for bit, apart from symmetrisation."""
         V, _ = _random_covariance(rng, 3, np.array([0.5, 0.9, 2.0]))
         assert np.array_equal(la.nearest_physical_covariance(V), (V + V.T) / 2)
 
@@ -436,6 +491,7 @@ class TestNearestPhysical:
         assert np.array_equal(la.nearest_physical_covariance(V), (V + V.T) / 2)
 
     def test_tolerance_does_not_hide_real_violations(self, rng):
+        """A symplectic eigenvalue 1e-6 below 1/2 is corrected, not ignored as round-off."""
         V, _ = _random_covariance(rng, 2, np.array([0.5 - 1e-6, 1.0]))
         Vp = la.nearest_physical_covariance(V)
         assert not np.array_equal(Vp, (V + V.T) / 2)
@@ -444,6 +500,8 @@ class TestNearestPhysical:
     @SETTINGS
     @given(seed=seeds, M=st.integers(1, 4))
     def test_lifts_and_only_adds_noise(self, seed, M):
+        """On unphysical covariances the result has every ν ≥ 1/2 and differs from the input by a positive semidefinite
+        matrix; a physical input is unchanged."""
         rng = np.random.default_rng(seed)
         nu = rng.uniform(0.2, 1.5, M)  # some below 1/2: unphysical
         V, _ = _random_covariance(rng, M, nu, r_max=1.0)
@@ -461,6 +519,7 @@ class TestNearestPhysical:
             la.nearest_physical_covariance(0.5 * np.eye(2), atol=atol)
 
     def test_not_even_positive_definite(self):
+        """A covariance with a negative eigenvalue is repaired to a physical one."""
         V = np.diag([1.0, -0.2, 1.0, 0.3])
         Vp = la.nearest_physical_covariance(V)
         assert la.symplectic_eigenvalues(Vp).min() >= 0.5 - 1e-12

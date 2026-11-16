@@ -51,6 +51,8 @@ def as_qttlind(qs, s: GaussianState):
 
 # ------------------------------------------------------------------------------- constructors
 def test_constructors(qs):
+    """Vacuum, coherent, thermal and squeezed constructors (single and multimode) give the same moments
+    as qttlind's."""
     pairs = [
         (GaussianState.vacuum(3), qs.GaussianState.vacuum(3)),
         (GaussianState.coherent([0.3 - 0.1j, 1.2j]), qs.GaussianState.coherent([0.3 - 0.1j, 1.2j])),
@@ -71,6 +73,8 @@ def test_constructors(qs):
 @FAST
 @given(a=states(), b=states())
 def test_product_and_reduce(qs, a, b):
+    """Tensor product of two random states, then reduction to a subset of modes in non-increasing order: same moments as
+    qttlind."""
     ours = a.tensor(b)
     theirs = qs.GaussianState.product(as_qttlind(qs, a), as_qttlind(qs, b))
     assert_same(ours.cov, theirs.cov, EXACT, "product cov")
@@ -83,6 +87,8 @@ def test_product_and_reduce(qs, a, b):
 @FAST
 @given(s=states())
 def test_purity_photons_entropy(qs, s):
+    """Purity, mean photon number per mode, von Neumann entropy and the purity flag of a random state
+    equal qttlind's."""
     q = as_qttlind(qs, s)
     assert math.isclose(s.purity(), q.purity(), rel_tol=ROUNDOFF)
     assert_same(s.mean_photons(), q.mean_photons(), ROUNDOFF * max(1.0, float(s.mean_photons().max())), "photons")
@@ -93,6 +99,7 @@ def test_purity_photons_entropy(qs, s):
 @FAST
 @given(s=states(), data=st.data())
 def test_overlap_and_vacuum_probability(qs, qm, s, data):
+    """Tr(ρσ) of two random states, and the vacuum probability of all modes and of one mode, equal qttlind's."""
     t = data.draw(states(M=s.num_modes))
     q, r = as_qttlind(qs, s), as_qttlind(qs, t)
     assert math.isclose(s.overlap(t), qm.overlap(q, r), rel_tol=1e-11, abs_tol=1e-300)
@@ -103,6 +110,7 @@ def test_overlap_and_vacuum_probability(qs, qm, s, data):
 @FAST
 @given(s=states(pure=True), data=st.data())
 def test_fidelity_with_a_pure_state(qs, qm, s, data):
+    """Fidelity between a random pure state and a random mixed one equals qttlind's, in both argument orders."""
     t = data.draw(states(M=s.num_modes))
     expected = qm.fidelity(as_qttlind(qs, s), as_qttlind(qs, t))
     assert math.isclose(s.fidelity(t), expected, rel_tol=1e-11, abs_tol=1e-300)
@@ -112,6 +120,7 @@ def test_fidelity_with_a_pure_state(qs, qm, s, data):
 @FAST
 @given(s=states(M=2))
 def test_log_negativity(qs, qm, s):
+    """Logarithmic negativity of a random two-mode state across the 1|1 cut equals qttlind's."""
     q = as_qttlind(qs, s)
     assert math.isclose(s.log_negativity([0]), qm.log_negativity(q, [0]), rel_tol=1e-10, abs_tol=1e-12)
 
@@ -119,6 +128,7 @@ def test_log_negativity(qs, qm, s):
 @FAST
 @given(s=states())
 def test_wigner(qs, qm, s):
+    """The single-mode Wigner function of the last mode on a rectangular grid equals qttlind's."""
     x, p = np.linspace(-2, 2, 7), np.linspace(-1.5, 2.5, 5)
     mode = s.num_modes - 1
     expected = qm.wigner(as_qttlind(qs, s), x, p, mode=mode)

@@ -58,6 +58,8 @@ def states(draw, M=None):
 class TestAgainstOracle:
     @pytest.mark.parametrize(("phi", "q"), [(0.0, 0.3), (0.7, -0.9), (math.pi / 2, 1.4)])
     def test_homodyne_density_and_conditional_state(self, lossy_tms, phi, q):
+        """Homodyne of one half of a lossy two-mode squeezed state at three (φ, q): density and conditional state equal
+        the oracle's projection on the quadrature eigenstate."""
         rho, s = lossy_tms
         p, cond = oracle_condition(rho, phi, q)
         res = measure.homodyne(s, 0, phi, outcome=q)
@@ -66,6 +68,7 @@ class TestAgainstOracle:
         assert res.state is not None and res.state.isclose(GaussianState(*fd.moments(cond, 1, N2)), 1e-9)
 
     def test_heterodyne_density_is_the_husimi_function(self, lossy_tms):
+        """The ideal heterodyne density equals ⟨α|ρ|α⟩/π computed from the oracle's reduced density matrix."""
         rho, s = lossy_tms
         red = np.einsum("aiaj->ij", rho.reshape(N2, N2, N2, N2))  # mode 1
         for alpha in [0.0, 0.3 - 0.2j, -0.5 + 0.4j]:
@@ -79,6 +82,8 @@ class TestDetectorModel:
     @SETTINGS
     @given(s=states(M=3), eta=st.floats(0.1, 1.0), vel=st.floats(0.0, 0.3), phi=st.floats(-3, 3), q=st.floats(-2, 2))
     def test_homodyne_efficiency_is_loss_plus_noise(self, s, eta, vel, phi, q):
+        """A detector of efficiency η and electronic noise v equals loss η, additive noise v/2, then ideal homodyne at
+        √η q; the density carries the Jacobian √η."""
         a = measure.homodyne(s, 1, phi, efficiency=eta, electronic=vel, outcome=q)
         t = C.additive_noise(vel / 2).apply(C.loss(eta).apply(s, [1]), [1])
         b = measure.homodyne(t, 1, phi, outcome=q * math.sqrt(eta))
@@ -88,6 +93,8 @@ class TestDetectorModel:
     @SETTINGS
     @given(s=states(M=2), eta=st.floats(0.2, 1.0), vel=st.floats(0.0, 0.3), re=st.floats(-1, 1), im=st.floats(-1, 1))
     def test_heterodyne_is_the_eight_port_detector(self, s, eta, vel, re, im):
+        """Heterodyne with an imperfect detector equals a balanced beam splitter with vacuum and two imperfect homodynes
+        of x and p; the densities differ by the Jacobian η."""
         alpha = complex(re, im)
         h = measure.heterodyne(s, 0, efficiency=eta, electronic=vel, outcome=alpha)
         x = s.tensor(GaussianState.vacuum(1))  # vacuum port = mode 2
@@ -102,6 +109,8 @@ class TestDetectorModel:
         assert math.isclose(h.density, e.density * eta, rel_tol=1e-10)
 
     def test_noise_values(self):
+        """The added noise is 0 for ideal homodyne, 1/2 for ideal heterodyne, (1 − η + v)/(2η) and 1/2 + (1 − η + v)/η
+        with an imperfect detector."""
         assert measure.homodyne_noise() == 0.0
         assert measure.homodyne_noise(heterodyne=True) == 0.5
         assert math.isclose(measure.homodyne_noise(0.8, 0.02), 0.22 / 1.6)
@@ -113,6 +122,8 @@ class TestBehaviour:
     @SETTINGS
     @given(s=states(M=3))
     def test_general_dyne_reduces_to_homodyne_and_heterodyne(self, s):
+        """general_dyne with one row (cos φ, sin φ) is homodyne; with L = I and noise I/2 it is heterodyne, whose
+        density per d²α is twice the density per d²y."""
         phi, q = 0.4, 0.25
         a = measure.homodyne(s, 2, phi, outcome=q)
         b = measure.general_dyne(s, [2], [[math.cos(phi), math.sin(phi)]], outcome=[q])
@@ -122,6 +133,8 @@ class TestBehaviour:
         assert h.state.isclose(g.state, 1e-12) and math.isclose(h.density, 2 * g.density, rel_tol=1e-12)
 
     def test_conditional_covariance_does_not_depend_on_the_outcome(self):
+        """Two outcomes give the same conditional covariance and different means, and conditioning a pure state leaves a
+        pure state."""
         s = GaussianState.two_mode_squeezed(0.8)
         a = measure.homodyne(s, 0, 0.0, outcome=-1.0).state
         b = measure.homodyne(s, 0, 0.0, outcome=2.0).state
@@ -130,6 +143,7 @@ class TestBehaviour:
         assert a.is_pure(1e-10)
 
     def test_last_mode_leaves_no_state(self):
+        """Measuring the only mode returns no state, and the predicted mean of x is √2 Re α."""
         res = measure.homodyne(GaussianState.coherent(0.5), 0, 0.0, outcome=0.7)
         assert res.state is None and math.isclose(res.mean[0], math.sqrt(2) * 0.5)
 
@@ -169,6 +183,8 @@ class TestBehaviour:
 
 class TestLocalOscillator:
     def test_lo_on_an_input_mode_is_plain_homodyne(self, rng):
+        """A local oscillator equal to one basis mode gives the density of plain homodyne, and the same conditional
+        state expressed in the returned basis."""
         s = GaussianState.from_symplectic(sy.random_symplectic(rng, 3), nu=[0.5, 0.9, 1.3], mean=rng.normal(size=6))
         lo = np.zeros(3, dtype=complex)
         lo[0] = 1.0
@@ -179,6 +195,8 @@ class TestLocalOscillator:
         assert a.state.isclose(sy.change_basis(b.state, W), 1e-12)
 
     def test_lo_in_a_superposition_mode(self):
+        """With the local oscillator in (1, 1)/√2 of two equal coherent states, the measured mode has amplitude √2 α and
+        the orthogonal mode is empty."""
         alpha = 0.3 + 0.1j
         s = GaussianState.coherent([alpha, alpha])
         res = measure.homodyne_lo(s, np.array([1, 1]) / math.sqrt(2), 0.0, outcome=0.0)
@@ -186,6 +204,8 @@ class TestLocalOscillator:
         assert np.allclose(res.state.complex_moments()[0], 0, atol=1e-14)  # the orthogonal mode is empty
 
     def test_lo_validation(self):
+        """A local oscillator that is not normalised raises InputError naming the unit norm; one of the wrong length
+        ShapeError."""
         s = GaussianState.vacuum(2)
         with pytest.raises(InputError, match="unit norm"):
             measure.homodyne_lo(s, [1.0, 1.0], outcome=0.0)
@@ -210,5 +230,7 @@ class TestValidation:
         ],
     )
     def test_invalid(self, call, rng):
+        """Neither or both of outcome and rng, zero efficiency, negative electronic noise, bad L or noise shapes, zero
+        shots and a mode out of range raise InputError."""
         with pytest.raises(InputError):
             call(GaussianState.vacuum(2), rng)

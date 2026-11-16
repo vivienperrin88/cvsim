@@ -40,14 +40,17 @@ DOC = '"""Docstring."""\n'
 # ------------------------------------------------------------------------------- import resolution
 class TestImports:
     def test_relative_imports_resolve_from_a_module(self):
+        """Relative imports written in a module are resolved to absolute dotted names."""
         m = mod("qassian.gaussian.ops", "from ..core import linalg\nfrom .states import X\nfrom . import y\n")
         assert [t for _, t in imports(m)] == ["qassian.core.linalg", "qassian.gaussian.states.X", "qassian.gaussian.y"]
 
     def test_relative_imports_resolve_from_a_package(self):
+        """Relative imports written in a package's __init__ are resolved from the package itself."""
         m = mod("qassian.gaussian", "from .ops import squeeze\nfrom ..errors import InputError\n", is_package=True)
         assert [t for _, t in imports(m)] == ["qassian.gaussian.ops.squeeze", "qassian.errors.InputError"]
 
     def test_absolute_imports(self):
+        """Absolute imports are reported as written, third-party ones included."""
         m = mod("qassian.core.x", "import numpy as np\nfrom qassian.gaussian import ops\n")
         assert [t for _, t in imports(m)] == ["numpy", "qassian.gaussian.ops"]
 
@@ -71,6 +74,9 @@ class TestLayerRule:
         ],
     )
     def test_flags(self, importer, source):
+        """The layer check reports each kind of violation: an import from a higher layer, of the oracles, of the package
+        root or a private module, of an unregistered subpackage, by the oracles or errors, and of a forbidden
+        sibling."""
         assert layer_violations(mod(importer, source))
 
     @pytest.mark.parametrize(
@@ -87,9 +93,13 @@ class TestLayerRule:
         ],
     )
     def test_accepts(self, importer, source):
+        """The layer check accepts imports from lower layers, the same layer, errors, an allowed sibling, and third-
+        party libraries in the oracles."""
         assert layer_violations(mod(importer, source)) == []
 
     def test_layer_map_is_consistent(self):
+        """The layer map uses layers 1 to 4, keeps the aside packages out of it, forbids siblings only inside one layer,
+        and lists the packages allowed to import qttlind."""
         assert set(LAYERS.values()) == {1, 2, 3, 4}
         assert not set(LAYERS) & ASIDE
         for a, b in SAME_LAYER_FORBIDDEN:
@@ -99,11 +109,13 @@ class TestLayerRule:
 
 class TestQttlindConfinement:
     def test_flags_outside_backends(self):
+        """An import of qttlind outside qassian.backends is reported, in a subpackage and in the package root."""
         assert qttlind_violations(mod("qassian.gaussian.ops", "import qttlind\n"))
         assert qttlind_violations(mod("qassian.core.x", "from qttlind.gaussian import ops\n"))
         assert qttlind_violations(mod("qassian", "import qttlind\n"))
 
     def test_accepts_in_backends(self):
+        """An import of qttlind inside qassian.backends is accepted."""
         assert qttlind_violations(mod("qassian.backends.qttlind_gaussian", "import qttlind.gaussian\n")) == []
 
     def test_qassian_imports_without_qttlind(self):
@@ -141,13 +153,17 @@ class TestLapackSeam:
         ],
     )
     def test_flags(self, source):
+        """Every way to reach numpy.linalg, scipy.linalg or scipy.sparse.linalg outside the seam is reported: attribute
+        access, from-imports and aliases."""
         assert lapack_violations(mod("qassian.gaussian.ops", source))
 
     @pytest.mark.parametrize("name", ["qassian.core.linalg", "qassian.reference.fock_dense"])
     def test_allowed_homes(self, name):
+        """qassian.core.linalg and the oracles may call LAPACK directly."""
         assert lapack_violations(mod(name, "import numpy as np\nimport scipy.linalg\nnp.linalg.eigh(a)\n")) == []
 
     def test_accepts_plain_numpy(self):
+        """NumPy calls that are not linear algebra, and calls through qassian.core.linalg, are accepted."""
         src = "import numpy as np\nfrom ..core import linalg\nnp.einsum('ij->i', a)\nlinalg.svd(a)\n"
         assert lapack_violations(mod("qassian.gaussian.ops", src)) == []
 
@@ -165,9 +181,12 @@ class TestRng:
         ],
     )
     def test_flags_legacy_global_state(self, source):
+        """Every way to use NumPy's global random state is reported: np.random functions, aliases of numpy.random and
+        from-imports."""
         assert rng_violations(mod("qassian.gaussian.measure", source))
 
     def test_accepts_generators(self):
+        """default_rng, Generator annotations and methods of a generator are accepted."""
         src = (
             "import numpy as np\nfrom numpy.random import Generator\n"
             "rng = np.random.default_rng(1)\nx = rng.normal(size=3)\ndef f(rng: np.random.Generator): ...\n"
@@ -178,23 +197,30 @@ class TestRng:
 # ------------------------------------------------------------------------------- documentation
 class TestDocs:
     def test_flags_missing_module_docstring(self):
+        """A module without a docstring is reported."""
         assert doc_violations(mod("qassian.core.x", "__all__ = []\n"))
 
     def test_flags_missing_all(self):
+        """A public module without __all__ is reported."""
         assert doc_violations(mod("qassian.core.x", DOC))
 
     def test_flags_all_listing_unknown_names(self):
+        """A name in __all__ that the module neither defines nor imports is reported."""
         assert doc_violations(mod("qassian.core.x", DOC + "__all__ = ['ghost']\n"))
 
     def test_flags_function_without_parameters_section(self):
+        """A public function with arguments whose docstring has no Parameters section is reported."""
         src = DOC + "__all__ = ['f']\ndef f(x):\n    '''Do something.'''\n"
         assert doc_violations(mod("qassian.core.x", src))
 
     def test_flags_undocumented_public_class_and_function(self):
+        """A public class and a public function without docstrings are reported."""
         assert doc_violations(mod("qassian.core.x", DOC + "__all__ = ['C']\nclass C:\n    pass\n"))
         assert doc_violations(mod("qassian.core.x", DOC + "__all__ = ['g']\ndef g():\n    pass\n"))
 
     def test_accepts_complete_documentation(self):
+        """A module with a docstring, a correct __all__, documented functions and a documented class passes, re-exported
+        names included."""
         src = DOC + textwrap.dedent(
             '''
             from numpy import pi
@@ -218,6 +244,7 @@ class TestDocs:
         assert doc_violations(mod("qassian.core.x", src)) == []
 
     def test_private_modules_need_only_a_docstring(self):
+        """A private module needs a module docstring and nothing else."""
         assert doc_violations(mod("qassian.core._helpers", DOC + "def f(x):\n    pass\n")) == []
 
 
@@ -226,11 +253,15 @@ MODULES = list(iter_modules(SRC))
 
 
 def test_the_scan_sees_the_package():
+    """The scan of the source tree finds the package root, errors and the layer map: the run below is
+    not vacuous."""
     names = {m.name for m in MODULES}
     assert {"qassian", "qassian.errors", "qassian._layers"} <= names
 
 
 @pytest.mark.parametrize("check", ALL_CHECKS, ids=lambda c: c.__name__)
 def test_qassian_passes(check):
+    """The package itself has no violation of the layer rule, the qttlind confinement, the LAPACK seam, the random-
+    number policy or the documentation rule."""
     problems = [p for m in MODULES for p in check(m)]
     assert problems == [], "\n".join(problems)

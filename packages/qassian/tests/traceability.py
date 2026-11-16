@@ -1,0 +1,53 @@
+"""Which test modules verify which feature of ``qassian.FEATURES``.
+
+Read by ``tools/build_test_catalog.py`` (the traceability table of ``docs/testing/catalog.md``) and
+checked by ``tests/test_tooling.py``: an implemented feature without tests, or a test module that
+belongs to no feature, fails the suite. Paths are relative to ``tests/``; a module that compares
+several features with one library is listed under each of them.
+"""
+
+from __future__ import annotations
+
+FEATURE_TESTS: dict[str, tuple[str, ...]] = {
+    "conventions": ("test_conventions.py", "contract/test_contract_conventions.py"),
+    "linalg": ("test_linalg.py", "contract/test_contract_thewalrus.py"),
+    "gaussian": (
+        "test_gaussian_states.py",
+        "test_symplectic.py",
+        "contract/test_contract_states.py",
+        "contract/test_contract_ops.py",
+        "contract/test_contract_thewalrus_gaussian.py",
+        "contract/test_contract_mrmustard.py",
+    ),
+    "channels": (
+        "test_channels.py",
+        "contract/test_contract_channels.py",
+        "contract/test_contract_thewalrus_gaussian.py",
+        "contract/test_contract_mrmustard.py",
+    ),
+    "gaussian_measure": (
+        "test_measure.py",
+        "contract/test_contract_measure.py",
+        "contract/test_contract_mrmustard.py",
+    ),
+    "ir": ("test_ir.py",),
+    "backends": ("test_backends.py", "contract/test_contract_backends.py"),
+    "photon_counting": ("test_photon.py", "contract/test_contract_photon.py"),
+    "sources": ("test_jsa.py", "test_sources.py", "contract/test_contract_sources.py"),
+}
+
+#: Test modules about the package itself, not about a feature.
+INFRASTRUCTURE: tuple[str, ...] = ("test_guards.py", "test_package.py", "test_tooling.py")
+
+#: The user-guide page of each feature, relative to ``docs/guide/``.
+FEATURE_GUIDE: dict[str, str] = {
+    "conventions": "conventions.md",
+    "linalg": "gates.md",
+    "gaussian": "states.md",
+    "channels": "channels.md",
+    "gaussian_measure": "measurements.md",
+    "ir": "programs.md",
+    "backends": "programs.md",
+    "photon_counting": "photon_counting.md",
+    "sources": "sources.md",
+}

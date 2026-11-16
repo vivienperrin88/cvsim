@@ -42,11 +42,15 @@ def state_of(rho, M, N):
 class TestAgainstOracle:
     @pytest.mark.parametrize("eta", [0.0, 0.3, 0.92, 1.0])
     def test_loss_matches_kraus(self, eta):
+        """The loss channel on a displaced squeezed state gives the moments of the oracle's Kraus map, including η = 0
+        and η = 1."""
         rho = single_mode_rho()
         out = fd.apply_kraus(rho, fd.loss_kraus(eta, N1), 1, N1)
         assert C.loss(eta).apply(state_of(rho, 1, N1)).isclose(state_of(out, 1, N1), 1e-10)
 
     def test_amplifier_matches_traced_two_mode_squeezer(self):
+        """The amplifier of gain G equals a two-mode squeezer with a vacuum idler traced out in the oracle, with cosh² r
+        = G."""
         M, N, G = 2, 30, 1.3
         sig = fd.displacement(0.2, 1, N) @ fd.squeezing(0.2, 0.3, 1, N) @ fd.vacuum(1, N)
         psi = fd.two_mode_squeezing(math.acosh(math.sqrt(G)), 0.0, M, N) @ np.kron(sig, fd.vacuum(1, N))
@@ -55,6 +59,8 @@ class TestAgainstOracle:
 
     @pytest.mark.parametrize("sigma", [0.1, 0.5, 1.5])
     def test_phase_diffusion_has_the_exact_moments(self, sigma):
+        """The moment-matched phase diffusion has exactly the first and second moments of the oracle's dephased density
+        matrix, and warns that it is an approximation."""
         rho = single_mode_rho()
         n = np.arange(N1)
         dephased = rho * np.exp(-(sigma**2) * (n[:, None] - n[None, :]) ** 2 / 2)
@@ -74,6 +80,7 @@ class TestAgainstOracle:
         assert out.isclose(state_of(r4.reshape(N * N, N * N), M, N), 1e-10)
 
     def test_no_diffusion_is_the_identity_without_warning(self):
+        """With σ = 0 the state is unchanged and no warning is raised."""
         s = GaussianState.squeezed(0.4, 0.3)
         with warnings.catch_warnings():
             warnings.simplefilter("error")
@@ -83,6 +90,8 @@ class TestAgainstOracle:
 # ------------------------------------------------------------------------------- identities
 class TestIdentities:
     def test_ancilla_constructions(self):
+        """A beam splitter with a thermal ancilla is the thermal loss channel, a two-mode squeezer with vacuum the
+        amplifier, and a displaced ancilla gives the expected shift."""
         th, r, nbar = 0.5, 0.4, 0.7
         bs = C.from_ancilla(sy.beamsplitter(th), GaussianState.thermal(nbar))
         loss = C.loss(math.cos(th) ** 2, nbar)
@@ -93,6 +102,7 @@ class TestIdentities:
         assert np.allclose(shifted.c, sy.beamsplitter(th)[np.ix_([0, 2], [1, 3])] @ GaussianState.coherent(0.5).mean)
 
     def test_compositions(self):
+        """Losses multiply, loss 1/G then gain G is additive noise G − 1, and composition is associative."""
         assert np.allclose(C.loss(0.8).then(C.loss(0.5)).Y, C.loss(0.4).Y)
         G = 1.7  # loss 1/G then gain G: pure additive noise G − 1
         both = C.loss(1 / G).then(C.amplifier(G))
@@ -102,6 +112,8 @@ class TestIdentities:
         assert np.allclose(left.X, right.X) and np.allclose(left.Y, right.Y)
 
     def test_transfer_matrix(self, rng):
+        """A diagonal transfer matrix gives noise (1 − η)/2 per mode, a unitary one a unitary channel, and one with gain
+        raises PhysicalityError."""
         etas = np.array([0.3, 0.9])
         T = np.diag(np.sqrt(etas))
         ch = C.from_transfer(T)
@@ -114,6 +126,8 @@ class TestIdentities:
     @SETTINGS
     @given(seed=st.integers(0, 2**32 - 1))
     def test_apply_embed_and_tensor(self, seed):
+        """A tensor product of channels equals applying them one after the other; untouched modes are unchanged; photons
+        after thermal loss are η n + (1 − η) n̄."""
         rng = np.random.default_rng(seed)
         s = GaussianState.from_symplectic(sy.random_symplectic(rng, 3), nu=[0.5, 0.8, 1.1], mean=rng.normal(size=6))
         eta, nbar = rng.uniform(0, 1), rng.uniform(0, 1)
@@ -127,6 +141,7 @@ class TestIdentities:
         assert math.isclose(out.mean_photons()[1], expected, rel_tol=1e-10, abs_tol=1e-12)
 
     def test_unitary_channel_matches_ops(self, rng):
+        """The channel built from a symplectic matrix acts like the gate."""
         s = GaussianState.from_symplectic(sy.random_symplectic(rng, 2), nu=0.7)
         S = sy.random_symplectic(rng, 2)
         assert C.from_symplectic(S).apply(s).isclose(ops.apply_symplectic(s, S), 1e-12)
@@ -143,10 +158,13 @@ class TestValidation:
         ],
     )
     def test_not_completely_positive(self, X, Y):
+        """Gain without noise, a perfect projection and an amplifier with too little noise raise PhysicalityError naming
+        complete positivity."""
         with pytest.raises(PhysicalityError, match="completely positive"):
             C(X, Y)
 
     def test_minimal_amplifier_noise_is_accepted(self):
+        """An amplifier with exactly the minimum noise (G − 1)/2 is accepted: the bound is not strict."""
         C(np.sqrt(1.5) * np.eye(2), 0.25 * np.eye(2))
 
     @pytest.mark.parametrize(
@@ -169,10 +187,13 @@ class TestValidation:
         ],
     )
     def test_invalid(self, call):
+        """Fourteen invalid constructions and calls (shapes, ranges, non-symmetric noise, mismatched modes) raise
+        InputError or ShapeError."""
         with pytest.raises((InputError, ShapeError)):
             call()
 
     def test_read_only(self):
+        """The matrices of a channel cannot be modified in place; the printed form shows modes and unitarity."""
         ch = C.loss(0.5)
         with pytest.raises(ValueError):
             ch.Y[0, 0] = 1.0
@@ -218,6 +239,8 @@ class TestLedger:
     @SETTINGS
     @given(chain=chains())
     def test_exact_decomposition_and_agreement_with_direct_application(self, chain):
+        """On random chains: the ledger's state equals direct application, signal plus contributions equals the output
+        covariance, every contribution is positive semidefinite, and budget fractions sum to one."""
         led, direct = chain
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", ApproximationWarning)
@@ -231,6 +254,8 @@ class TestLedger:
             assert math.isclose(sum(r.fraction for r in rows), 1.0, rel_tol=1e-12)
 
     def test_chain_of_losses_closed_form(self):
+        """Three losses in a row: contribution k is (1 − η_k)/2 times the later transmissivities, and the signal is the
+        product of η times the input covariance."""
         etas = [0.9, 0.95, 0.92]
         led = NoiseLedger.start(GaussianState.squeezed(1.0))
         for k, eta in enumerate(etas):
@@ -242,6 +267,8 @@ class TestLedger:
         assert np.allclose(led.signal, math.prod(etas) * GaussianState.squeezed(1.0).cov)
 
     def test_budget_units_grouping_and_what_if(self):
+        """A 10 dB squeezer with three losses and electronic noise: variances in shot-noise units and ħ = 1 units,
+        grouping by kind, and the decibels recovered by removing one component (not additive)."""
         r = 10 / cv.DB_PER_NEPER
         led = (
             NoiseLedger.start(GaussianState.squeezed(r))
@@ -268,6 +295,8 @@ class TestLedger:
         assert recovered["electronics"] == pytest.approx(10 * math.log10(led.state.cov[0, 0] / manual.state.cov[0, 0]))
 
     def test_phase_entries_are_flagged_and_warn(self):
+        """A phase-diffusion entry is marked approximate, of kind phase, warns when read, and adds noise on p for a real
+        coherent amplitude."""
         led = NoiseLedger.start(GaussianState.coherent(1.0)).phase_diffusion(0.2, 0, "LO lock")
         with pytest.warns(ApproximationWarning):
             contribs = led.contributions
@@ -275,6 +304,7 @@ class TestLedger:
         assert contribs[0].cov[1, 1] > 0  # the coherent amplitude is smeared in p
 
     def test_gates_move_noise_between_modes(self):
+        """Noise added on one mode is split equally between two modes by a balanced beam splitter."""
         led = (
             NoiseLedger.start(GaussianState.vacuum(2))
             .channel(C.additive_noise(0.1), 0, "noise", "thermal")
@@ -295,11 +325,14 @@ class TestLedger:
         ],
     )
     def test_invalid(self, call):
+        """An unknown component, an unknown grouping key, wrong modes, a non-channel, a negative σ and a bad gate raise
+        InputError."""
         led = NoiseLedger.start(GaussianState.vacuum(2)).channel(C.loss(0.5), 0, "L", "loss")
         with pytest.raises(InputError):
             call(led)
 
     def test_start_needs_a_state(self):
+        """Starting a ledger from something that is not a GaussianState raises InputError."""
         with pytest.raises(InputError):
             NoiseLedger.start(np.eye(2))
 
