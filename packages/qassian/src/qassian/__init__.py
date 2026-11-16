@@ -28,7 +28,8 @@ try:
 except PackageNotFoundError:  # pragma: no cover - source checkout without installation
     __version__ = "0+unknown"
 
-#: Every capability the roadmap plans (the comment names the session that delivers it).
+#: Every capability the roadmap plans (the comment names the session of roadmap v2 that delivers
+#: it).
 KNOWN_FEATURES: frozenset[str] = frozenset(
     {
         "conventions",  # S02
@@ -40,21 +41,32 @@ KNOWN_FEATURES: frozenset[str] = frozenset(
         "backends",  # S09
         "photon_counting",  # S10
         "sources",  # S11 (JSA supermodes, SPOPO, waveguide, excess noise)
-        "hardware",  # S11-S14
-        "networks",  # S16
-        "mbqc",  # S17
-        "routing",  # S18
-        "fock",  # S20
-        "lcg",  # S20
-        "mps",  # S21
-        "subtraction",  # S22
-        "nongaussian",  # S23
-        "gbs",  # S25
-        "reservoir",  # S26
-        "qml",  # S27
-        "lindblad",  # S29-S30
-        "qttlind_backend",  # S31 (also needs the optional qttlind package)
-        "characterise",  # S33-S34
+        "feedforward",  # S12 (IR v2: outcome references and expressions)
+        "execution",  # S13 (shots, outcome policies, backend registry)
+        "graphs",  # S14
+        "mbqc",  # S15-S16 (patterns, open graphs, CV flow)
+        "circuits",  # S17 (circuits, transpilation, Gaussian map of a pattern)
+        "qubit",  # Q1
+        "qubit_mbqc",  # Q2-Q4, Q6 (patterns, flows, Pauli preprocessing, noise)
+        "qubit_circuits",  # Q5
+        "gkp_encoding",  # Q7
+        "hardware",  # S19-S21 (mode bases, pulse shaper, phase matching, detectors)
+        "targets",  # S22
+        "compiler",  # S23
+        "time_multiplexing",  # S25
+        "routing",  # S26
+        "fock",  # S27
+        "lcg",  # S28
+        "polygauss",  # S29
+        "subtraction",  # S30
+        "mps",  # S31, only if session TN0 decides for it
+        "nongaussian",  # S32
+        "reservoir",  # S33
+        "qml",  # S34
+        "gbs",  # S35+
+        "lindblad",  # S35+
+        "qttlind_backend",  # S35+ (also needs the optional qttlind package)
+        "characterise",  # S35+
     }
 )
 
