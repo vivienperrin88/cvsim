@@ -37,7 +37,7 @@ class Mode:
     name
         Label (unique in a program), e.g. ``"signal"`` or ``"supermode 0"``.
     description
-        Free text; the spectral/temporal shape arrives with mode bases (S12).
+        Free text; the spectral/temporal shape arrives with mode bases (S19).
     """
 
     name: str

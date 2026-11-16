@@ -2,27 +2,22 @@
 
 Each session is one branch, merged when every gate is green and reviewed by the owner before the
 next one starts. The detailed content of every session (deliverables, verification, planned
-check-ins) is in [`packages/qassian/docs/design/roadmap.md`](packages/qassian/docs/design/roadmap.md).
+check-ins) is in [`packages/qassian/docs/design/roadmap.md`](packages/qassian/docs/design/roadmap.md) (v2,
+decision D17).
 
-| M | session | content | status |
+| phase | session | content | status |
 | --- | --- | --- | --- |
-| M0 | S00 | monorepo (qttlind with history), qassian scaffold, CI, docs, decision records | **done** |
-| M0 | S01 | errors, feature flags, layer-rule and LAPACK-seam guard tests | **done** |
-| M0 | S02 | conventions + independent oracle, [tested] rules, contract-test harness vs qttlind | **done** |
-| M1 | S03 | `core.linalg`: Williamson, Takagi, Bloch–Messiah, stable logdet, physical projection | **done** |
-| M1 | S03b | decompositions compared with The Walrus / Strawberry Fields / MrMustard; contract tests vs The Walrus | **done** |
-| M1 | S04 | `GaussianState` | **done** |
-| M1 | S05 | symplectic library (incl. Clements) | **done** |
-| M1 | S06 | channels `(X, Y)` + `NoiseLedger` | **done** |
-| M1 | S07 | multimode homodyne / heterodyne; full Gaussian contract suite vs `qttlind.gaussian`; reference baselines (The Walrus, MrMustard) | **done** |
-| M2 | S08 | IR: `Program`, `Op` | **done** |
-| M2 | S09 | backend protocol; qassian and qttlind Gaussian backends (switch); dense Fock backend | **done** |
-| M2 | S10 | PNR / click detectors; hafnians; heralding | **done** |
-| M3 | S11 | sources: JSA → Schmidt supermodes, SPOPO, single-pass waveguide with distributed loss, excess antisqueezing | **done** |
-| M3 | S12–S15 | mode bases and pulse shaper, detectors and phase noise, TOML setups, R1/R3 | next |
-| M4 | S16–S19 | networks, MBQC and feed-forward, routing, R2/R6/R10 | |
-| M5 | S20–S24 | Fock/LCG, MPS, subtraction hardware, cats/GKP, R5/R11 | |
-| M6 | S25–S28 | noisy GBS, reservoir computing, QML, R7/R8 | |
-| M7 | S29–S32 | `LindbladSpec`, Lyapunov, MPS trajectories, qttlind comb adapter, R12 | |
-| M8 | S33–S35 | characterisation, R4/R9 | |
-| M9 | S36–S38 | docs and notebooks, benchmarks, v1.0.0 | |
+| M0 | S00–S02 | monorepo, scaffold, errors, layer guards, conventions, Fock oracle | **done** |
+| M1 | S03–S07 | `core.linalg`, `GaussianState`, symplectic library, channels and ledger, measurements | **done** |
+| M2 | S08–S10 | IR, Gaussian and Fock backends, photon counting | **done** |
+| M3 | S11 | sources: supermodes, SPOPO, waveguide, excess antisqueezing | **done** |
+| A | A0–A2 | audit and rename, user guide and tutorials, guide book, test strategy and catalogue | **done** |
+| A | A3 | design records D9–D17, roadmap v2, new subpackages and features registered | in review |
+| B | S12 | IR v2 with feed-forward | next |
+| B | S13–S18 | execution model, graphs, patterns, CV flow, circuits, drawing and sweeps | |
+| Q | Q1–Q7 | qubit engine: simulators, patterns, flows, Pauli preprocessing, circuits, noise, GKP bridge | |
+| C | S19–S25 | mode bases and shaper, phase matching, detectors, targets, compilation to the platform, reproductions, time multiplexing | |
+| D | S26 | routing in complex networks | |
+| E | S27–S32, TN0 | Fock layer, LCG, Gaussian × polynomial, subtraction hardware, tensor-network assessment, non-Gaussian MBQC | |
+| F | S33+ | reservoir computing, QML, GBS, Lindblad and qttlind adapter, characterisation | |
+| G | — | backend selection, benchmarks, v1.0.0 | |

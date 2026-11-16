@@ -37,21 +37,34 @@ qassian's purpose.
 ## 3. Layers
 
 ```
-layer 4  protocols    networks · mbqc · routing · gbs · nongaussian · reservoir · qml
-         experiments  Setup → Program, noise-ledger reports, synthetic data
-         backends     protocol + gaussian · fock · lcg · mps · qttlind (optional)
-layer 3  hardware     sources · mode bases · detectors · subtraction · feed-forward · phase · setup
+layer 4  compiler     passes: pattern → pattern → program, for a target (D9, D11)
+         protocols    routing · gbs · reservoir · qml · gkp
+         experiments  target → program, noise-ledger reports, synthetic data, sweeps
+         backends     registry with capabilities (D12) + gaussian · fock · lcg · polygauss
+                      · qubit state vector and density matrix · qttlind (optional)
+layer 3  hardware     sources · mode bases · pulse shaper · detectors · feed-forward · targets
          characterise estimation, physical projection, MLE, supermode retrieval, witnesses
 layer 2  gaussian     states, symplectic library, channels (X, Y), multimode measurements
-         fock · lcg · mps      non-Gaussian representations
+         mbqc         graphs, open graphs, patterns, flows and rewriting, CV and qubit (D9, D16)
+         qubit        state vector, density matrix, Clifford group, stabiliser simulator (D16)
+         fock · lcg · polygauss    non-Gaussian representations
+         mps          only if session TN0 decides for it (D15)
          lindblad     backend-agnostic LindbladSpec, Gaussian Lyapunov, dense reference
-layer 1  core         conventions, units, linalg (the LAPACK seam), validation, RNG policy, ir
+layer 1  core         conventions, units, linalg (the LAPACK seam), validation, RNG policy
+         ir           operations and programs; v2 adds classical control (D10)
 aside    reference    dense oracles: import NumPy/SciPy only, never qassian
          errors       exception and warning types, imported by everyone
 ```
 
+Implemented today: `core`, `ir` (v1), `gaussian`, `hardware` (sources only) and `backends`
+(Gaussian and dense Fock). Every other name is registered in `qassian/_layers.py`, so that the
+layer rule applies to it from its first module, and appears in `qassian.KNOWN_FEATURES` with the
+session that delivers it.
+
 **Dependency rule.** A module imports from its own layer or lower ones, never higher; `reference`
 imports nothing from qassian. From S01 the rule is enforced by a test that parses every import.
+Inside layer 2 the representations (`gaussian`, `qubit`) never import the pattern language
+(`mbqc`): patterns use representations, not the reverse.
 
 ## 4. Design decisions
 
@@ -133,10 +146,145 @@ Gaussian channels, to first order otherwise, and labelled as such.
 and changelog entry, merged with `--no-ff` only when every gate is green, and reviewed by the
 project owner before the next session starts.
 
+### D9. MBQC is a language; compilation is a separate layer
+
+*Context.* The IR describes a circuit of operations on modes. A measurement-based program is a
+graph and a measurement pattern whose meaning (determinism, the order of measurements, the
+corrections, rewriting into a standard form) does not depend on any device. The review of
+2026-11-14 found no place in the layers for such objects or for a compiler; both would otherwise
+have fallen into `protocols`.
+*Decision.* `qassian.mbqc` (layer 2) holds graphs, open graphs, patterns, flows and their
+rewriting rules, for CV modes and, through `qassian.qubit`, for qubits (D16). It imports `core`,
+`ir` and the representations of layer 2 only. `qassian.compiler` (layer 4) holds the passes: each
+is a plain function from a pattern to a pattern, or from a pattern to an `ir.Program` for a
+target (D11). The subpackage is named `compiler` rather than `compile` so that importing it never
+shadows Python's built-in; the name of the user-facing function is decided in its session.
+*Consequences.* A pattern can be built, checked and simulated without any hardware model;
+hardware enters through compilation only. The last pass of every pipeline checks that the
+compiled program equals the pattern on an ideal target.
+
+### D10. Classical control is data in the IR
+
+*Context.* A parameter of the IR cannot depend on an earlier measurement outcome, so feed-forward,
+the heart of measurement-based computing, cannot be written as a program. A Python callable in a
+parameter would make programs impossible to serialise, compare or check.
+*Decision.* IR v2 adds references to earlier outcomes and expressions built from them: affine
+combinations of outcomes with real coefficients and an offset, and a closed list of named
+non-linear functions (such as the binning of GKP decoding), each added by the session that needs
+it. A program checks at construction that every reference points to a measurement that comes
+earlier. The JSON schema becomes `qassian.ir/2`; programs written as `qassian.ir/1` are still
+read.
+*Consequences.* Every backend evaluates the same expressions. A Gaussian program whose
+feed-forward is affine stays Gaussian as a whole (an outcome-dependent displacement), which is
+what lets the Gaussian map of a pattern be computed exactly, with its noise attributed step by
+step.
+
+### D11. A target drives compilation; devices are data
+
+*Context.* The same pattern must run on an ideal machine, on the comb platform and on future set-ups
+with other mode bases, other measurements and other delays. Requirement R4 says hardware is data.
+*Decision.* A `Target` is a device description (modes and their bases, the operations and
+measurements available, the feed-forward latency) and a calibration (losses, noise, squeezing
+spectra), stored as TOML. The ideal *canonical* target (squeezed nodes, controlled-Z gates of any
+weight, homodyne at any angle, instantaneous feed-forward) and the laboratory targets are files,
+not code. This replaces the `Setup` and `compile(setup, protocol)` planned in the first roadmap.
+*Consequences.* Compiler passes are tested on the canonical target first. A device constraint is
+a property of a target, never a branch inside a pass.
+
+### D12. Backends register with declared capabilities
+
+*Context.* The dispatcher knows three names and chooses between them by rules written in its
+code; a backend runs one shot. The LCG, Gaussian-times-polynomial, qubit and qttlind backends must
+plug in without changing it, and measurement-based programs need many shots and a choice of what
+to do with outcomes.
+*Decision.* A registry maps a name to a backend factory, the capabilities it declares (operation
+names, measurement kinds, feed-forward, maximum number of modes or cutoff) and an estimate of its
+cost. `run` chooses among the registered backends; asking a backend for something it does not
+declare raises an `InputError` naming the missing capability. Execution takes a number of shots
+and an outcome policy: sample, post-select on given values, or follow a fixed branch.
+*Consequences.* A new backend is a new module and one registration. The choice by cost estimate
+comes with the release phase; until then the rule is the current one (Gaussian when possible,
+otherwise dense Fock).
+
+### D13. More reference baselines: Piquasso, qlustrix and graphix
+
+*Context.* The Walrus, MrMustard and qttlind (D2) cover Gaussian states and Fock conversion. The
+new layers need references of their own: a second Gaussian and Fock simulator with general-dyne
+and photon-number detection (Piquasso), CV measurement-based patterns and CV flow (qlustrix), and
+qubit patterns, flows and circuits (graphix).
+*Decision.* Each gets a contract-test marker (`piquasso`, `qlustrix`, `graphix`), a convention
+map established and tested before any comparison, and the treatment of D2: a disagreement is
+settled by an oracle or a closed form, an upstream error becomes a strict `xfail` and a row of the
+equivalence report. They are test-time dependencies only. qlustrix is distributed under GPL-3.0
+and qassian is proprietary (D6): qlustrix is run only as a separate process in its own environment,
+reached through a bridge like MrMustard's, and none of its source is read into or copied to
+qassian, whose code follows the papers (Booth and Markham, Quantum 7, 1146, 2023, for CV flow) and
+qlustrix's public documentation. The licence of Piquasso and of graphix is checked when their
+marker is added; a copyleft licence gets the same arrangement.
+*Consequences.* The rule that no contract test is skipped in the development environment extends
+to the new markers. qlustrix needs Python 3.12 with MrMustard 1.0 or later, so it cannot share
+the MrMustard 0.7.3 environment and gets one of its own.
+
+### D14. Run-time dependencies stay NumPy and SciPy
+
+*Context.* Graph libraries (networkx), plotting (matplotlib), data frames (pandas) and the reference
+libraries would be convenient at run time and would make the package heavy and fragile.
+*Decision.* qassian depends on NumPy and SciPy only. Graphs are qassian's own small adjacency-matrix
+code. Converters to and from networkx and graphix, drawing and tabular export are optional extras,
+imported only when called, with an error that names the extra to install.
+*Consequences.* The test that the run-time dependencies are NumPy and SciPy stays valid. Code that
+needs an extra is confined to the function that needs it.
+
+### D15. Tensor networks: assess before building
+
+*Context.* D1 lists a native MPS among qassian's own backends. Gaussian resource states and Gaussian
+measurement-based computing are exact from covariances in O(M³) operations, where a tensor
+network adds nothing. Mode-selective photon subtraction, the platform's non-Gaussian tool, is exact
+in a Gaussian-times-polynomial representation (`polygauss`) whose cost grows with the number of
+subtracted photons, not with the number of modes. qttlind already provides tensor networks for
+Lindblad dynamics. A matrix product state could still help for long one-dimensional
+time-multiplexed clusters with many non-Gaussian elements, and for qubit patterns of bounded width.
+*Decision.* No native MPS code is written until session TN0 has produced a decision record with
+numbers: the bond dimension and truncation error of the target Gaussian states, computed exactly
+from the symplectic spectra of their bipartitions; the same for small non-Gaussian states by SVD of
+dense Fock states; the list of workloads that no other backend can run; and, for qubit patterns,
+their width after space minimisation compared with state-vector limits. TN0 ends with a go or
+no-go for each use (CV MPS, qubit tensor network). This qualifies D1 on the native MPS.
+*Consequences.* `mps` stays a registered name without code. TN0 is scheduled once its inputs exist
+(the `polygauss` backend and the qubit Pauli preprocessing).
+
+### D16. A native qubit MBQC engine next to the CV one
+
+*Context.* The owner wants qubit measurement-based programming with the reach of graphix, in the
+same package as the CV layer, and GKP-encoded qubits will connect the two.
+*Decision.* `qassian.qubit` (layer 2) holds a state-vector and a density-matrix simulator, the
+single-qubit Clifford group and a stabiliser (graph-state) simulator with local complementation.
+Qubit patterns, open graphs and flows live in `qassian.mbqc` and share the graph, open-graph and
+flow code with CV patterns: the flow search is written once over a field, GF(2) for qubits and
+the reals for CV. graphix is the contract reference (D13). The engine is built after the CV slice,
+which fixes the shared design first. Tensor-network simulation of patterns waits for D15.
+*Consequences.* One pattern language, one set of rewriting rules and one drawing code for both
+kinds of program. A change of the shared graph or flow code is tested against both qlustrix and
+graphix.
+
+### D17. Roadmap v2 replaces the session list of D8
+
+*Context.* The plan of 2026-11-14 turns the simulator into a software development kit: a
+programming layer, a compiler and a digital twin of the comb platform. The session list S12–S38 of
+the first roadmap does not contain them.
+*Decision.* `docs/design/roadmap.md` (v2) renumbers the sessions after S11 into phases: A
+consolidate; B a thin end-to-end CV slice (S12–S18); Q the qubit engine (Q1–Q7); C the digital
+twin of the platform (S19–S25); D routing (S26); E non-Gaussian representations and the
+tensor-network assessment (S27–S32, TN0); F applications (S33 onwards); G release. Each row gives
+the old number of the work it takes over. The rest of D8 stands: one branch per session, every
+gate green, review by the owner before the next session. Each session opens with a review of the
+whole repository.
+*Consequences.* Session numbers quoted in code and documentation refer to roadmap v2.
+
 ## 5. Known deviations from this page
 
 Recorded by the audit of S00–S11; each is removed by the session named.
 
 | Deviation | Where | Resolved by |
 | --- | --- | --- |
-| `FockState`, a state representation (layer 2 by section 3), is defined in layer 4 next to the backend that uses it. | `qassian/backends/fock.py` | the session that creates `qassian.fock` |
+| `FockState`, a state representation (layer 2 by section 3), is defined in layer 4 next to the backend that uses it. | `qassian/backends/fock.py` | S27, which creates `qassian.fock` |

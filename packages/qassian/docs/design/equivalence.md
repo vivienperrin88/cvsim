@@ -156,7 +156,7 @@ No upstream issue was found in S11.
 ## Only in the references (for now)
 
 MrMustard's Fock-space and Bargmann representations and The Walrus' approximate hafnians and
-GBS samplers come with the non-Gaussian and GBS sessions (S20–S28). The non-Gaussian comb and the Lindblad
+GBS samplers come with the non-Gaussian and GBS sessions (S27–S35). The non-Gaussian comb and the Lindblad
 engine stay in qttlind (decision D1).
 
 ## Running the comparisons
