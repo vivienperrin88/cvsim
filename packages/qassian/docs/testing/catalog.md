@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **488 test functions** in 25 modules,
-**821 cases** with their parametrisations (Hypothesis tests count
+The suite has **503 test functions** in 25 modules,
+**860 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -25,13 +25,13 @@ Columns of the tables:
 
 | Feature | Guide page | Test modules | Unit tests (cases) | Contract tests (cases) |
 | --- | --- | --- | --- | --- |
-| `conventions` | [conventions.md](../guide/conventions.md) | [`test_conventions.py`](#test-conventions), [`contract/test_contract_conventions.py`](#contract-test-contract-conventions) | 55 (90) | 17 (20) |
+| `conventions` | [conventions.md](../guide/conventions.md) | [`test_conventions.py`](#test-conventions), [`contract/test_contract_conventions.py`](#contract-test-contract-conventions) | 58 (95) | 17 (20) |
 | `linalg` | [gates.md](../guide/gates.md) | [`test_linalg.py`](#test-linalg), [`contract/test_contract_thewalrus.py`](#contract-test-contract-thewalrus) | 47 (64) | 6 (10) |
 | `gaussian` | [states.md](../guide/states.md) | [`test_gaussian_states.py`](#test-gaussian-states), [`test_symplectic.py`](#test-symplectic), [`contract/test_contract_states.py`](#contract-test-contract-states), [`contract/test_contract_ops.py`](#contract-test-contract-ops), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 69 (106) | 39 (58) |
 | `channels` | [channels.md](../guide/channels.md) | [`test_channels.py`](#test-channels), [`contract/test_contract_channels.py`](#contract-test-contract-channels), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 27 (52) | 32 (51) |
 | `gaussian_measure` | [measurements.md](../guide/measurements.md) | [`test_measure.py`](#test-measure), [`contract/test_contract_measure.py`](#contract-test-contract-measure), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 14 (25) | 23 (42) |
-| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 22 (43) | 0 (0) |
-| `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 14 (25) | 7 (7) |
+| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (76) | 0 (0) |
+| `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 15 (26) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 49 (116) | 0 (0) |
@@ -248,7 +248,7 @@ Reference baseline: The Walrus 0.22 for the Gaussian core (marker `thewalrus`, �
 
 qassian.backends: the same programs on three engines, Fock-only physics, results, refusals.
 
-14 test functions, 25 cases.
+15 test functions, 26 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -260,6 +260,7 @@ qassian.backends: the same programs on three engines, Fock-only physics, results
 | `test_fock_state_helpers` | FockState prints its size, reduces to subsets of modes in any order, and refuses repeated modes and a matrix of the wrong size. | — | — | 1 |
 | `test_cutoff_warning` | A state that does not fit below the cutoff raises CutoffWarning advising to raise it. | — | — | 1 |
 | `test_sampling_is_reproducible_and_distributed_correctly` | The same seed gives the same outcomes on every backend, flagged as sampled; 3000 homodyne samples of a squeezed state from the Fock backend have the exact mean and variance within 5σ; log_density is the log of the outcome density. | — | — | 1 |
+| `test_quadrature_shifts_on_every_engine` | X(s) and Z(t) shift the mean of a squeezed state by exactly (s, t) and leave its covariance unchanged, on the Gaussian engines and on the Fock backend, which builds them from the generators p and x instead of D(α). | — | `atol=1e-09` | 1 |
 | `test_ledger_and_modes` | A measurement-free program on qassian's engine returns a noise ledger with one entry per channel, in order, consistent with the state; no ledger after a measurement or on qttlind's engine. | — | `tol=1e-12` | 1 |
 | `test_measuring_everything_and_preparing_again` | After every mode is measured the result holds no state and two outcomes, flagged as post-selected, on all backends; a later preparation brings the mode back. | — | — | 1 |
 | `test_refusals` | Each backend refuses what it cannot run (non-Gaussian operations, unsupported sampling, a Fock number at the cutoff, free parameters, sampling without rng) with a message naming the operation. | — | — | 7 |
@@ -309,7 +310,7 @@ qassian.gaussian.channels and qassian.gaussian.ledger.
 
 The conventions, implemented twice and compared.
 
-55 test functions, 90 cases.
+58 test functions, 95 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -347,6 +348,9 @@ The conventions, implemented twice and compared.
 | `TestGates.test_fourier_is_rotation_by_plus_pi_over_two` | The Fourier gate is R(+π/2): x goes to −p and p to x in the Heisenberg picture, as in the oracle. | oracle | `atol=1e-15` | 1 |
 | `TestGates.test_displacement` | D(α) leaves the quadratures' linear part unchanged and shifts them by √2 (Re α, Im α), as measured on the oracle's displacement operator. | oracle, property | `atol=ORACLE_ATOL` | 1 |
 | `TestGates.test_displacement_of_several_modes` | The displacement vector of (1, 2i) is √2 (1, 0, 0, 2) in xxpp ordering. | — | — | 1 |
+| `TestGates.test_quadrature_shifts_match_the_oracle` | X(s) = exp(−i s p) and Z(t) = exp(i t x), built by the oracle from its quadrature operators, shift (x, p) by (s, t); D(alpha_from_shift(s, t)) has the same displacement vector. | oracle, property | `atol=1e-15`, `atol=ORACLE_ATOL` | 1 |
+| `TestGates.test_shift_and_alpha_are_inverse` | shift_from_alpha inverts alpha_from_shift: α = (dx + i dp)/√2, and a heterodyne outcome α = 1 has quadratures (√2, 0). | — | — | 1 |
+| `TestGates.test_shift_conversions_reject_non_finite` | Non-finite or non-numeric shifts and amplitudes raise InputError. | — | — | 3 |
 | `TestGates.test_heisenberg_map_rejects_non_gaussian_gates` | The oracle refuses to return a symplectic matrix for a Kerr gate and for a cubic phase gate: their action is not linear. | oracle | — | 1 |
 | `TestGates.test_a_too_small_cutoff_is_detected` | The oracle reports a cutoff too small for the squeezing instead of returning a wrong matrix. | oracle | — | 1 |
 | `TestGates.test_bogoliubov_rejects_bad_shapes` | Bogoliubov blocks of different sizes raise ShapeError. | — | — | 1 |
@@ -459,9 +463,9 @@ Architecture guards: each check is first shown to catch synthetic violations, th
 (test-ir)=
 ## `test_ir.py`
 
-qassian.ir: operations, programs, binding, JSON round trips, validation.
+qassian.ir: operations, programs, binding, JSON round trips, validation; expressions of outcomes.
 
-22 test functions, 43 cases.
+33 test functions, 76 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -477,6 +481,8 @@ qassian.ir: operations, programs, binding, JSON round trips, validation.
 | `TestProgram.test_bind` | Free parameters are listed, a name used twice is bound in both places, the original stays unbound, and an unknown name raises InputError. | — | — | 1 |
 | `TestProgram.test_json_round_trip` | A random program written to JSON, compact or indented, and read back is equal to the original, free parameters included; the schema name is written. | property | — | 1 |
 | `TestProgram.test_json_rejects` | An unknown schema, an unknown operation, text that is not JSON and an undecodable value raise InputError naming the problem. | — | — | 1 |
+| `TestProgram.test_json_rejects_malformed_structure` | A program that is not an object, or whose modes or operations are missing, of the wrong type or incomplete, raises InputError naming the place instead of a KeyError or TypeError. | — | — | 1 |
+| `TestProgram.test_schema_1_is_still_read` | A program written by hand in schema qassian.ir/1 (no labels, no expressions) is read, and written back as /2. | — | — | 1 |
 | `TestProgram.test_provenance_survives_json` | The component label of an operation, used by the noise ledger, is kept through JSON. | — | — | 1 |
 | `TestProgram.test_not_an_op` | A program built from something that is not an Op raises InputError. | — | — | 1 |
 | `TestProgram.test_repr` | The printed form shows the name, the number of modes and operations, and the free parameters. | — | — | 1 |
@@ -487,6 +493,15 @@ qassian.ir: operations, programs, binding, JSON round trips, validation.
 | `TestProgramValidationAndEquality.test_empty_register_is_refused` | A program needs at least one mode, given as a count or as names. | — | — | 1 |
 | `TestProgramValidationAndEquality.test_composition_needs_equal_registers` | `a >> b` joins programs on the same register; the message gives both sizes. | — | — | 1 |
 | `TestProgramValidationAndEquality.test_name_and_comparison` | The label is kept and takes part in equality; other types are not equal. | — | — | 1 |
+| `TestExpressions.test_arithmetic_against_hand_values` | Sums, products, powers, negation and division of references evaluate to the values computed by hand at a = 0.7, b = −1.3, h.x = 0.4. | — | `rel=1e-14` | 1 |
+| `TestExpressions.test_structure` | Like terms are collected and zero terms dropped; degree, affinity, references and the constant term are read from the terms; printing lists the terms in order. | — | — | 1 |
+| `TestExpressions.test_json_round_trip` | A random polynomial written to JSON and read back is equal to the original and has the same value. | property | — | 1 |
+| `TestExpressions.test_invalid` | Complex, boolean and non-finite numbers, negative or fractional powers, division by zero, bad labels and quadratures, missing values and undecodable JSON raise InputError naming the problem. | — | — | 11 |
+| `TestFeedforwardPrograms.test_references_and_properties` | References to earlier labelled outcomes are accepted; the program lists its labels, says it has feed-forward, and whether all of it is affine and acts through X and Z. | — | — | 1 |
+| `TestFeedforwardPrograms.test_constant_expressions_are_numbers` | An expression whose terms cancel is stored as its value, so the operation has no reference. | — | — | 1 |
+| `TestFeedforwardPrograms.test_resolution_is_validated` | Resolving an expression to a value that is not finite raises InputError naming the parameter, or saying that the expression overflows. | — | — | 1 |
+| `TestFeedforwardPrograms.test_invalid` | References to later or unknown outcomes, repeated labels, a heterodyne outcome without its quadrature or another one with a quadrature, expressions in parameters that cannot be controlled, and labels on operations that are not measurements raise InputError naming the problem. | — | — | 13 |
+| `TestFeedforwardPrograms.test_json_keeps_labels_and_expressions` | Labels and expressions are written as schema /2 and read back equal. | — | — | 1 |
 
 (test-jsa)=
 ## `test_jsa.py`

@@ -3,15 +3,34 @@
 * :class:`Op` — one operation from the registry :data:`SPECS` (preparations, gates, channels,
   measurements), with parameters, modes and noise-ledger provenance; :func:`op` builds one;
 * :class:`Parameter` — a free parameter, bound later;
+* :func:`ref`, :class:`Poly`, :class:`Ref` — outcomes of labelled measurements and polynomials of
+  them, the classical control (feed-forward) of decisions D10 and D18;
 * :class:`Program` — an immutable mode register and operation sequence, composed with ``>>``,
-  bound with :meth:`Program.bind`, serialised to versioned JSON.
+  bound with :meth:`Program.bind`, serialised to versioned JSON (schema ``qassian.ir/2``, which
+  also reads ``/1``).
 
 What the operations *do* is decided by the backends (``qassian.backends``, S09).
 """
 
 from __future__ import annotations
 
+from .expr import QUADRATURES, Poly, Ref, ref
 from .ops import KINDS, SPECS, Op, OpSpec, Parameter, op
-from .program import SCHEMA, Mode, Program
+from .program import READABLE_SCHEMAS, SCHEMA, Mode, Program
 
-__all__ = ["KINDS", "SCHEMA", "SPECS", "Mode", "Op", "OpSpec", "Parameter", "Program", "op"]
+__all__ = [
+    "KINDS",
+    "QUADRATURES",
+    "READABLE_SCHEMAS",
+    "SCHEMA",
+    "SPECS",
+    "Mode",
+    "Op",
+    "OpSpec",
+    "Parameter",
+    "Poly",
+    "Program",
+    "Ref",
+    "op",
+    "ref",
+]

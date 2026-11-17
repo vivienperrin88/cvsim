@@ -3,11 +3,15 @@
 A :class:`Program` never changes: ``program >> op`` (or ``>> other_program``) returns a new one,
 so the same program can be reused, bound to several parameter values, or run on several backends.
 Composition reads left to right in time, as in MrMustard (``a >> b``: ``a`` first), without
-MrMustard's in-place mode assignment. Validation at construction: modes in range, and no gate,
-channel or measurement on a mode that has been measured and not prepared again.
+MrMustard's in-place mode assignment. Validation at construction: modes in range; no gate, channel or
+measurement on a mode that has been measured and not prepared again; measurement labels unique; and
+every reference to an outcome (decisions D10, D18) pointing to an earlier measurement of the right
+kind (a heterodyne outcome is referred to by one of its quadratures, the others without one).
 
 :meth:`Program.to_json` / :meth:`Program.from_json` give a versioned, self-describing text form
-(complex numbers and arrays as ``{"re": …, "im": …}``, free parameters as ``{"param": name}``).
+(complex numbers and arrays as ``{"re": …, "im": …}``, free parameters as ``{"param": name}``,
+expressions of outcomes as ``{"poly": …}``). Schema ``qassian.ir/2`` is written; ``qassian.ir/1``
+(no labels, no expressions) is still read.
 """
 
 from __future__ import annotations
@@ -20,12 +24,16 @@ from typing import Any
 import numpy as np
 
 from ..errors import InputError
+from .expr import Poly
 from .ops import SPECS, Op, Parameter
 
-__all__ = ["SCHEMA", "Mode", "Program"]
+__all__ = ["READABLE_SCHEMAS", "SCHEMA", "Mode", "Program"]
 
 #: Version of the JSON form written by :meth:`Program.to_json`.
-SCHEMA = "qassian.ir/1"
+SCHEMA = "qassian.ir/2"
+
+#: Versions :meth:`Program.from_dict` reads (``/1`` is ``/2`` without labels and expressions).
+READABLE_SCHEMAS = ("qassian.ir/1", SCHEMA)
 
 
 @dataclass(frozen=True)
@@ -71,7 +79,7 @@ class Program:
         Optional label.
     """
 
-    __slots__ = ("_measured", "_modes", "_name", "_ops")
+    __slots__ = ("_labels", "_measured", "_modes", "_name", "_ops")
 
     def __init__(self, modes: int | Sequence[str | Mode], ops: Iterable[Op] = (), name: str = ""):
         self._modes = _modes(modes)
@@ -80,15 +88,34 @@ class Program:
         self._validate()
 
     def _validate(self) -> None:
-        """Check every operation in time order; record the modes measured at the end."""
+        """Check every operation in time order; record the modes measured at the end and the labels."""
         M = len(self._modes)
         consumed: list[int] = []  # measured and not prepared again, in the order they were measured
+        labels: dict[str, Op] = {}  # label -> the earlier measurement that carries it
         for k, o in enumerate(self._ops):
             if not isinstance(o, Op):
                 raise InputError(f"operation {k} is not an Op: {o!r}")
             bad = [m for m in o.modes if m >= M]
             if bad:
                 raise InputError(f"operation {k} ({o.name}) acts on mode(s) {bad}, the program has {M}")
+            for r in sorted(o.references):
+                source = labels.get(r.label)
+                if source is None:
+                    raise InputError(
+                        f"operation {k} ({o.name}) refers to outcome {r.label!r}, which no earlier measurement carries"
+                    )
+                needs_quadrature = source.name == "Heterodyne"
+                if needs_quadrature != bool(r.quadrature):
+                    hint = (
+                        "ref(label, 'x') or ref(label, 'p')" if needs_quadrature else "ref(label) without a quadrature"
+                    )
+                    raise InputError(
+                        f"operation {k} ({o.name}): outcome {r.label!r} of {source.name} must be referred to as {hint}"
+                    )
+            if o.label:
+                if o.label in labels:
+                    raise InputError(f"operation {k} ({o.name}): label {o.label!r} is already used")
+                labels[o.label] = o
             if o.kind == "prepare":
                 consumed = [m for m in consumed if m not in o.modes]
                 continue
@@ -98,6 +125,7 @@ class Program:
             if o.kind == "measure":
                 consumed.extend(o.modes)
         self._measured = tuple(consumed)
+        self._labels = tuple(labels)
 
     # ------------------------------------------------------------------------- access
     @property
@@ -152,6 +180,29 @@ class Program:
     def measured_modes(self) -> tuple[int, ...]:
         """Modes measured at the end of the program (not prepared again afterwards)."""
         return self._measured
+
+    @property
+    def labels(self) -> tuple[str, ...]:
+        """Labels of the measurements, in time order."""
+        return self._labels
+
+    @property
+    def has_feedforward(self) -> bool:
+        """Some parameter depends on an earlier outcome."""
+        return any(o.references for o in self._ops)
+
+    @property
+    def feedforward_is_affine(self) -> bool:
+        """Every outcome-dependent parameter is an affine expression and shifts a quadrature (``X``, ``Z``).
+
+        This is the feed-forward of Gaussian measurement-based computing, for which a whole program is a
+        Gaussian map (decision D18); it is true for a program without feed-forward.
+        """
+        return all(
+            o.name in ("X", "Z") and all(v.is_affine for v in o.params.values() if isinstance(v, Poly))
+            for o in self._ops
+            if o.references
+        )
 
     def __len__(self) -> int:
         return len(self._ops)
@@ -213,6 +264,7 @@ class Program:
                     "params": {k: _encode(v) for k, v in o.params.items()},
                     **({"component": o.component} if o.component else {}),
                     **({"noise_kind": o.noise_kind} if o.noise_kind else {}),
+                    **({"label": o.label} if o.label else {}),
                 }
                 for o in self._ops
             ],
@@ -230,23 +282,39 @@ class Program:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Program:
-        """Inverse of :meth:`to_dict`.
+        """Inverse of :meth:`to_dict`; reads the schemas of :data:`READABLE_SCHEMAS`.
 
         Parameters
         ----------
         data
             Dictionary in the form written by :meth:`to_dict`.
         """
-        if data.get("schema") != SCHEMA:
-            raise InputError(f"unsupported program schema {data.get('schema')!r}; expected {SCHEMA!r}")
-        modes = [Mode(m["name"], m.get("description", "")) for m in data["modes"]]
+        if not isinstance(data, Mapping):
+            raise InputError(f"a program is a JSON object, got {type(data).__name__}")
+        if data.get("schema") not in READABLE_SCHEMAS:
+            raise InputError(f"unsupported program schema {data.get('schema')!r}; readable: {list(READABLE_SCHEMAS)}")
+        modes = [
+            Mode(_field(m, "name", str, f"mode {j}"), m.get("description", ""))
+            for j, m in enumerate(_items(data, "modes"))
+        ]
         ops = []
-        for k, o in enumerate(data["ops"]):
-            if o.get("name") not in SPECS:
-                raise InputError(f"operation {k}: unknown name {o.get('name')!r}")
-            params = {p: _decode(v) for p, v in o.get("params", {}).items()}
-            ops.append(Op(o["name"], params, tuple(o["modes"]), o.get("component", ""), o.get("noise_kind", "")))
-        return cls(modes, ops, data.get("name", ""))
+        for k, o in enumerate(_items(data, "ops")):
+            where = f"operation {k}"
+            name = _field(o, "name", str, where)
+            if name not in SPECS:
+                raise InputError(f"{where}: unknown name {name!r}")
+            params = _field(o, "params", Mapping, where, default={})
+            ops.append(
+                Op(
+                    name,
+                    {p: _decode(v) for p, v in params.items()},
+                    tuple(_field(o, "modes", list, where)),
+                    _field(o, "component", str, where, default=""),
+                    _field(o, "noise_kind", str, where, default=""),
+                    _field(o, "label", str, where, default=""),
+                )
+            )
+        return cls(modes, ops, _field(data, "name", str, "program", default=""))
 
     @classmethod
     def from_json(cls, text: str) -> Program:
@@ -264,9 +332,34 @@ class Program:
         return cls.from_dict(data)
 
 
+def _items(data: Mapping[str, Any], key: str) -> list[Mapping[str, Any]]:
+    """The list ``data[key]`` of JSON objects, or an ``InputError`` saying what is wrong."""
+    items = data.get(key)
+    if not isinstance(items, list) or not all(isinstance(x, Mapping) for x in items):
+        raise InputError(f"program: {key!r} must be a list of objects, got {items!r}")
+    return items
+
+
+_MISSING = object()
+
+
+def _field(obj: Mapping[str, Any], key: str, kind: Any, where: str, default: Any = _MISSING) -> Any:
+    """``obj[key]`` checked to be of type ``kind`` (``default`` when absent, if given)."""
+    if key not in obj:
+        if default is _MISSING:
+            raise InputError(f"{where}: missing {key!r}")
+        return default
+    value = obj[key]
+    if not isinstance(value, kind):
+        raise InputError(f"{where}: {key!r} has the wrong type ({type(value).__name__})")
+    return value
+
+
 def _encode(v: Any) -> Any:
     if isinstance(v, Parameter):
         return {"param": v.name}
+    if isinstance(v, Poly):
+        return {"poly": v.to_json()}
     if isinstance(v, np.ndarray):
         if np.iscomplexobj(v):
             return {"re": v.real.tolist(), "im": v.imag.tolist()}
@@ -280,6 +373,8 @@ def _decode(v: Any) -> Any:
     if isinstance(v, dict):
         if set(v) == {"param"}:
             return Parameter(v["param"])
+        if set(v) == {"poly"}:
+            return Poly.from_json(v["poly"])
         if "re" in v:
             re = v["re"]
             if isinstance(re, list):
