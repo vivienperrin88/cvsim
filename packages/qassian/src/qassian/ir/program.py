@@ -71,7 +71,7 @@ class Program:
         Optional label.
     """
 
-    __slots__ = ("_modes", "_name", "_ops")
+    __slots__ = ("_measured", "_modes", "_name", "_ops")
 
     def __init__(self, modes: int | Sequence[str | Mode], ops: Iterable[Op] = (), name: str = ""):
         self._modes = _modes(modes)
@@ -80,8 +80,9 @@ class Program:
         self._validate()
 
     def _validate(self) -> None:
+        """Check every operation in time order; record the modes measured at the end."""
         M = len(self._modes)
-        consumed: set[int] = set()
+        consumed: list[int] = []  # measured and not prepared again, in the order they were measured
         for k, o in enumerate(self._ops):
             if not isinstance(o, Op):
                 raise InputError(f"operation {k} is not an Op: {o!r}")
@@ -89,15 +90,14 @@ class Program:
             if bad:
                 raise InputError(f"operation {k} ({o.name}) acts on mode(s) {bad}, the program has {M}")
             if o.kind == "prepare":
-                consumed.difference_update(o.modes)
+                consumed = [m for m in consumed if m not in o.modes]
                 continue
-            used = consumed.intersection(o.modes)
+            used = sorted(set(consumed).intersection(o.modes))
             if used:
-                raise InputError(
-                    f"operation {k} ({o.name}) acts on measured mode(s) {sorted(used)}; prepare them again first"
-                )
+                raise InputError(f"operation {k} ({o.name}) acts on measured mode(s) {used}; prepare them again first")
             if o.kind == "measure":
-                consumed.update(o.modes)
+                consumed.extend(o.modes)
+        self._measured = tuple(consumed)
 
     # ------------------------------------------------------------------------- access
     @property
@@ -151,13 +151,7 @@ class Program:
     @property
     def measured_modes(self) -> tuple[int, ...]:
         """Modes measured at the end of the program (not prepared again afterwards)."""
-        consumed: list[int] = []
-        for o in self._ops:
-            if o.kind == "prepare":
-                consumed = [m for m in consumed if m not in o.modes]
-            elif o.kind == "measure":
-                consumed.extend(o.modes)
-        return tuple(consumed)
+        return self._measured
 
     def __len__(self) -> int:
         return len(self._ops)
