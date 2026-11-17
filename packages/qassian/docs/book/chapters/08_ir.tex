@@ -8,10 +8,11 @@ intermediate representation (IR), in \code{qassian.ir} (layer 1).
 
 \section{Operations}
 
-An \code{Op} is a frozen record with five fields: a \code{name} from the registry, its
-\code{params}, the \code{modes} it acts on, and two strings of provenance for the noise ledger,
-\code{component} and \code{noise_kind}. The helper \code{ir.op(name, modes, component="",
-noise_kind="", **params)} builds one.
+An \code{Op} is a frozen record with six fields: a \code{name} from the registry, its
+\code{params}, the \code{modes} it acts on, two strings of provenance for the noise ledger,
+\code{component} and \code{noise_kind}, and, for a measurement, a \code{label} by which later
+operations refer to its outcome (\cref{sec:feedforward}). The helper \code{ir.op(name, modes,
+component="", noise_kind="", label="", **params)} builds one.
 
 The registry \code{ir.SPECS} fixes for every name its kind, its number of modes, its parameters
 with their checks and defaults, and whether it keeps Gaussian states Gaussian
@@ -30,7 +31,8 @@ prepare & \code{Vacuum} & --- \\
         & \code{Squeezed} & \code{r}, \code{phi} (0) \\
         & \code{Thermal} & \code{nbar} \\
         & \code{Fock}$^\ast$ & \code{n} \\
-gate & \code{D}, \code{R}, \code{S}, \code{P}, \code{F} & \code{alpha}; \code{theta}; \code{r}, \code{phi} (0); \code{s}; --- \\
+gate & \code{D}, \code{X}, \code{Z} & \code{alpha}; \code{s}: $x \to x + s$; \code{t}: $p \to p + t$ \\
+     & \code{R}, \code{S}, \code{P}, \code{F} & \code{theta}; \code{r}, \code{phi} (0); \code{s}; --- \\
      & \code{BS}, \code{S2}, \code{CZ}, \code{CX} & \code{theta}, \code{phi} (0); \code{r}, \code{phi} (0); \code{g}; \code{g} \\
      & \code{Interferometer}, \code{Symplectic} & \code{U}; \code{S} (the matrix fixes the number of modes) \\
      & \code{Kerr}$^\ast$ & \code{kappa}: $\exp(\ii\kappa n^2)$ \\
@@ -43,7 +45,9 @@ measure & \code{Homodyne} & \code{phi} (0), \code{efficiency} (1), \code{electro
 \bottomrule
 \end{tabularx}
 \caption{The operations of the IR. $^\ast$: not Gaussian. Parameters follow \cref{tab:gates} and
-\cref{ch:channels,ch:measure,ch:photon}. All measurements act on one mode.}
+\cref{ch:channels,ch:measure,ch:photon}. All measurements act on one mode. The real parameters of
+the gates and the angle of \code{Homodyne} may be expressions of earlier outcomes
+(\cref{sec:feedforward}).}
 \label{tab:specs}
 \end{table}
 
@@ -70,18 +74,174 @@ against the specification. Backends refuse unbound programs.
 \code{measured_modes}, \code{mode_index(name)}, iteration and \code{len}.
 \item[Serialisation]
 \code{to_json()} and \code{from_json()} give a versioned text form (schema
-\code{"qassian.ir/1"}). Complex numbers and arrays are written as
-\code{{"re": ..., "im": ...}}, free parameters as \code{{"param": name}}. A program read back is
-equal to the original.
+\code{"qassian.ir/2"}; programs written as \code{"qassian.ir/1"} are still read). Complex numbers
+and arrays are written as \code{{"re": ..., "im": ...}}, free parameters as
+\code{{"param": name}}, expressions as \code{{"poly": ...}}. A program read back is equal to the
+original; a malformed one raises \code{InputError} naming the faulty field.
 \end{description}
-
-\begin{pitfall}[What the IR cannot express yet]
-A parameter cannot depend on an earlier measurement outcome. Feed-forward, the heart of
-measurement-based protocols, therefore cannot be written as a program today; neither can a
-shaped local oscillator (the \code{Homodyne} operation is single-mode) or several shots. These
-are the first items of the roadmap (\cref{ch:roadmap}). The functions of \cref{ch:measure} are not
-limited in this way and can be chained by hand.
-\end{pitfall}
 
 \booklisting{06_program.py}{A parametrised program, serialised, bound and run on three
 engines.}{ex:program}
+
+\section{Classical control: feed-forward}
+\label{sec:feedforward}
+
+In measurement-based computing the measurement is the gate: conditioning on an outcome $m$
+displaces the remaining modes by an amount linear in $m$ (\cref{eq:schur}), and a later
+operation whose parameter depends on $m$ makes the result deterministic. Decisions D10 and D18
+make this \emph{feed-forward} part of the IR as data, so that a program with feed-forward is still
+compared, printed, stored as JSON and run on any engine.
+
+\paragraph{Outcomes and expressions.} A measurement gets a \code{label}; \code{ir.ref(label)} is
+its outcome. Arithmetic with real numbers and other references builds a \code{Poly}, a polynomial
+of earlier outcomes with real coefficients,
+\begin{equation}
+  E(\bm m) = \sum_{\bm k} c_{\bm k}\,m_1^{k_1}m_2^{k_2}\cdots, \qquad c_{\bm k}\in\mathbb R .
+  \label{eq:poly}
+\end{equation}
+The value an outcome contributes is a real number in the units of its measurement:
+\begin{itemize}
+\item homodyne: the measured quadrature $x_\varphi$ ($\hbar = 1$), already divided by $\sqrt\eta$ for
+a detector of efficiency $\eta$ (\cref{sec:detector});
+\item heterodyne: one of its two quadratures, \code{ref(h, "x")} $= \sqrt2\re\alpha$ and
+\code{ref(h, "p")} $= \sqrt2\im\alpha$, where $\alpha$ is the reported outcome;
+\item photon counting: the count; a threshold detector: the click, 0 or 1.
+\end{itemize}
+Polynomials rather than affine maps (D18) keep non-Gaussian patterns within reach: when a correction
+passes through a measurement that includes a cubic phase, the measurement parameters become
+quadratic in the earlier outcome.
+
+\paragraph{Where expressions may stand.} In the parameters an operation declares
+\code{controlled}: the real parameters of the gates (\code{X}, \code{Z}, \code{R}, \code{S},
+\code{P}, \code{BS}, \code{S2}, \code{CZ}, \code{CX}, \code{Kerr}) and the angle of \code{Homodyne}.
+Preparations, channels, detector parameters, \code{D}'s amplitude and matrices stay fixed.
+Corrections are written with the quadrature shifts
+\begin{equation}
+  X(s) = \ee^{-\ii s p}:\ x \to x + s, \qquad Z(t) = \ee^{\ii t x}:\ p \to p + t,
+  \qquad X(s)Z(t) = D\big((s + \ii t)/\sqrt2\big),
+  \label{eq:shifts}
+\end{equation}
+so that a gain written in a paper is the coefficient of the expression; $D(\alpha)$ would need a
+factor $\sqrt2$, which is why it cannot take an expression.
+
+\paragraph{Checks at construction.} Every reference points to a measurement that comes earlier in
+the program; labels are unique; a heterodyne outcome is referred to by one of its quadratures and
+every other outcome without one. A program reports its \code{labels}, whether it
+\code{has_feedforward}, and whether its feed-forward is affine and acts only through \code{X} and
+\code{Z} (\code{feedforward_is_affine}): then a Gaussian program is a Gaussian map as a whole, the
+property the exact noise of a pattern will need. It is a property, not a restriction.
+
+\begin{algorithm}[ht]
+\caption{Running a program with feed-forward (\code{backends.base.resolve}, used by every backend)}
+\label{alg:feedforward}
+\begin{algorithmic}[1]
+\Require bound program $o_1,\dots,o_n$; generator for sampled outcomes
+\State $v \gets \{\}$ \Comment{labelled outcomes so far}
+\For{$k = 1,\dots,n$}
+  \If{$o_k$ has expressions} \State $o_k \gets o_k$ with each expression evaluated at $v$
+  \Comment{value checked like a typed number} \EndIf
+  \State run $o_k$ on the state (engine-specific)
+  \If{$o_k$ is a labelled measurement} \State add its value(s) to $v$ \EndIf
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+The cost is one evaluation of \cref{eq:poly} per controlled operation, nothing otherwise. A value
+that the parameter does not accept (not finite) stops the run with an \code{InputError} naming the
+operation.
+
+\subsection{Teleportation of a coherent state}
+
+The reference of the tests. Modes: input 0, the pair 1 (Alice) and 2 (Bob). With
+$c = \cosh 2r$ and $s = \sinh 2r$, $S_2(r)$ prepares the covariance
+\begin{equation}
+  V_{xx} = \tfrac12\begin{pmatrix} c & -s\\ -s & c\end{pmatrix},\qquad
+  V_{pp} = \tfrac12\begin{pmatrix} c & s\\ s & c\end{pmatrix}
+\end{equation}
+on modes 1 and 2, so that $n_x = x_1 + x_2$ and $n_p = p_1 - p_2$ have variance
+$c - s = \ee^{-2r}$. The beam splitter $BS(\pi/4)$ on modes 0 and 1 gives
+$x_1' = (x_0 + x_1)/\sqrt2$ and $p_0' = (p_0 - p_1)/\sqrt2$, measured with outcomes $u$ and $v$.
+Then $x_1 = \sqrt2 u - x_0$ and $p_1 = p_0 - \sqrt2 v$, and Bob's mode is
+\begin{equation}
+  x_2 = x_0 - \sqrt2 u + n_x, \qquad p_2 = p_0 - \sqrt2 v - n_p .
+\end{equation}
+The corrections $X(g\sqrt2 u)$ and $Z(g\sqrt2 v)$ leave
+\begin{equation}
+  x_\mathrm{out} = x_0 + (g - 1)\sqrt2\,u + n_x, \qquad p_\mathrm{out} = p_0 + (g - 1)\sqrt2\,v - n_p .
+  \label{eq:teleport}
+\end{equation}
+
+\paragraph{Unit gain.} With $g = 1$, $x_\mathrm{out} = x_0 + n_x$ and $p_\mathrm{out} = p_0 - n_p$:
+averaged over the outcomes, the output is the input with noise $\ee^{-2r}$ added to each quadrature
+(Braunstein and Kimble, Phys.\ Rev.\ Lett.\ 80, 869, 1998; citation from memory). For a coherent
+input the fidelity is $F = 1/\sqrt{\det(V_\mathrm{in} + V_\mathrm{out})} = 1/(1 + \ee^{-2r})$: one
+half without squeezing, the classical limit, and $\valTeleFidOne$ at $r = 1$. The noise $n_x$ is
+correlated with $u$ at finite squeezing, so the state conditioned on given outcomes still depends
+on them; it tends to the input as $r \to \infty$, with an error that falls as $\ee^{-2r}$.
+
+\paragraph{Gain $\tanh r$.} For a coherent input ($V_0 = I/2$, mean $\bm\mu$) the conditioning rule
+\cref{eq:schur} gives, with $\operatorname{Cov}(x_2, x_1') = -s/(2\sqrt2)$ and
+$\operatorname{Var}(x_1') = (1 + c)/4$,
+\begin{equation}
+  \mathbb E[x_2 \mid u] = -\sqrt2\tanh r\,\big(u - \mu_x/\sqrt2\big), \qquad
+  \operatorname{Var}(x_2 \mid u) = \frac c2 - \frac{s^2}{2(1 + c)} = \frac12 ,
+\end{equation}
+using $s/(1 + c) = \tanh r$ and $c^2 - s^2 = 1$; the same holds for $p$. After $X(g\sqrt2 u)$ the
+mean is $(g - \tanh r)\sqrt2\,u + \tanh(r)\,\mu_x$. With $g = \tanh r$ it no longer depends on $u$:
+the output is exactly the coherent state $|\tanh(r)\,\alpha\rangle$ for every outcome. The library
+reproduces it on 20 sampled runs with a largest deviation of $\valTeleTanhDev$, and the Fock
+backend (cutoff 14, outcomes fixed) to $\valTeleFockErr$. Its fidelity with the input,
+$\ee^{-|\alpha|^2(1 - \tanh r)^2}$, depends on $\alpha$: \cref{fig:teleport} compares the two
+gains.
+
+\paragraph{Imperfect detectors.} A homodyne of efficiency $\eta$ reports its outcome divided by
+$\sqrt\eta$ with an added variance $(1 - \eta)/(2\eta)$ (\cref{eq:detnoise}). The corrections write
+it onto Bob's mode multiplied by $\sqrt2$, so unit-gain teleportation adds
+$\ee^{-2r} + (1 - \eta)/\eta$ per quadrature and has fidelity $1/(1 + \ee^{-2r} + (1 - \eta)/\eta)$.
+At $r = 1$ the detector noise equals the squeezing noise for $\eta = 1/(1 + \ee^{-2}) =
+\valTeleBreakEven$. (Checked against sampled runs in tutorial 6.)
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/teleport.pdf}
+\caption{Teleportation of $|\alpha\rangle$, $\alpha = 0.5 + 0.3\ii$. Blue: unit gain, mean fidelity
+over 300 sampled runs per point ($\pm5$ standard errors) and $1/(1 + \ee^{-2r})$. Orange: gain
+$\tanh r$, outcome-independent, the library at zero outcomes and
+$\ee^{-|\alpha|^2(1 - \tanh r)^2}$. Dotted: the classical limit.}
+\label{fig:teleport}
+\end{figure}
+
+\subsection{The one-edge CZ wire}
+
+The elementary step of a cluster state. The input on mode 0 is coupled by $CZ(w)$ to an ancilla
+squeezed in $p$ ($S(r, \pi)$, so $p_1 = \ee^{-r}p_1^{(0)}$): $p_0 \to p_0 + w x_1$ and
+$p_1 \to p_1 + w x_0$. Measuring $p_0 + w x_1$ with outcome $m$ fixes $x_1 = (m - p_0)/w$ in the
+ideal limit, and the ancilla holds
+\begin{equation}
+  x = \frac{m - p_0}{w}, \qquad p = w x_0 + p_1 .
+\end{equation}
+After $X(-m/w)$: $x = -p_0/w$, $p = w x_0 + p_1$. Since $F$ maps $(x, p) \to (-p, x)$ and $S(\ln w)$
+divides $x$ by $w$ and multiplies $p$ by $w$, this is $S(\ln w)\,F$ applied to the input, up to
+the residual $p_1$ of variance $\ee^{-2r}/2$. The library approaches it with a measured decay rate
+of $\valWireRate$ (expected 2) between $r = 3.5$ and $r = 4$, where the distance is $\valWireDist$.
+It agrees with the formula $X(m/w)\,S(1/w)\,F$ of qlustrix's public documentation once the
+conventions are mapped (there $S(\eta)$ stretches $q$ by $\eta$); the full convention map is S15's.
+
+\begin{pitfall}[Feed-forward]
+\begin{itemize}
+\item \code{X(s)} shifts $x$ by $s$, \code{D(alpha)} by $\sqrt2\re\alpha$: a gain copied into
+\code{D} is wrong by $\sqrt2$.
+\item A heterodyne outcome has two values: \code{ref(h)} alone is refused after it.
+\item Homodyne outcomes are already divided by $\sqrt\eta$; a gain does not include the efficiency.
+\item Unit-gain teleportation is independent of the outcomes only as $r \to \infty$.
+\end{itemize}
+\end{pitfall}
+
+\begin{planned}
+A homodyne with a shaped local oscillator as an IR operation, several shots per run and an outcome
+policy (S13); the Gaussian map of a whole pattern with its noise attributed step by step (S17),
+which will use \code{feedforward_is_affine}.
+\end{planned}
+
+\booklisting{09_feedforward.py}{Teleportation with feed-forward: the gain $\tanh r$ makes the
+output independent of the sampled outcomes.}{ex:feedforward}

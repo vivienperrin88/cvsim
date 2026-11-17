@@ -35,7 +35,7 @@ imports of every module, so the diagram cannot drift from the code.
 
 \begin{figure}[ht]
 \centering
-\begin{tikzpicture}[node distance=3mm and 3mm]
+\begin{tikzpicture}[node distance=3mm and 1.8mm]
   \def\w{2.5cm}
   % layer 4
   \node[done,minimum width=\w] (backends) {\code{backends}\\[-1pt]\footnotesize Gaussian (2 engines), Fock};
@@ -52,7 +52,7 @@ imports of every module, so the diagram cannot drift from the code.
   \node[todo,minimum width=\w,right=of lindblad] (mbqc) {\code{mbqc}, \code{qubit}\\[-1pt]\footnotesize graphs, patterns, flow};
   % layer 1
   \node[done,minimum width=\w,below=7mm of gaussian] (core) {\code{core}\\[-1pt]\footnotesize conventions, linalg, units};
-  \node[done,minimum width=\w,right=of core] (ir) {\code{ir}\\[-1pt]\footnotesize \code{Op}, \code{Program}};
+  \node[done,minimum width=\w,right=of core] (ir) {\code{ir}\\[-1pt]\footnotesize programs, feed-forward};
   % aside
   \node[side,minimum width=\w,right=of ir] (errors) {\code{errors}\\[-1pt]\footnotesize imported by all};
   \node[side,minimum width=\w,right=of errors] (reference) {\code{reference}\\[-1pt]\footnotesize oracles, tests only};

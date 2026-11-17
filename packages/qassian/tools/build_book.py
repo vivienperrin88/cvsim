@@ -33,6 +33,7 @@ from pathlib import Path
 
 import numpy as np
 
+from qassian import backends, ir
 from qassian.core import conventions as cv
 from qassian.core import units as u
 from qassian.gaussian import GaussianChannel, GaussianState, NoiseLedger, photon
@@ -66,6 +67,34 @@ def lossy_squeezer(r: float = 1.0, eta_escape: float = 0.9, eta_detector: float 
 
 
 # ------------------------------------------------------------------------------- values
+def teleportation(r: float, gain: float, alpha: complex, efficiency: float = 1.0, u=None, v=None) -> ir.Program:
+    """Coherent-state teleportation through S2(r) with the corrections X(g√2 u), Z(g√2 v) (chapter on the IR)."""
+    return (
+        ir.Program(["input", "alice", "bob"])
+        >> ir.op("Coherent", 0, alpha=alpha)
+        >> ir.op("S2", (1, 2), r=r)
+        >> ir.op("BS", (0, 1), theta=math.pi / 4)
+        >> ir.op("Homodyne", 1, phi=0.0, efficiency=efficiency, outcome=u, label="u")
+        >> ir.op("Homodyne", 0, phi=math.pi / 2, efficiency=efficiency, outcome=v, label="v")
+        >> ir.op("X", 2, s=gain * math.sqrt(2) * ir.ref("u"))
+        >> ir.op("Z", 2, t=gain * math.sqrt(2) * ir.ref("v"))
+    )
+
+
+def cz_wire(r: float, w: float, m: float) -> ir.Program:
+    """One-edge CZ wire on a squeezed, displaced input, corrected by X(−m/w) (chapter on the IR)."""
+    return (
+        ir.Program(["input", "ancilla"])
+        >> ir.op("Squeezed", 0, r=0.3, phi=0.8)
+        >> ir.op("X", 0, s=0.4)
+        >> ir.op("Z", 0, t=-0.2)
+        >> ir.op("Squeezed", 1, r=r, phi=math.pi)
+        >> ir.op("CZ", (0, 1), g=w)
+        >> ir.op("Homodyne", 0, phi=math.pi / 2, outcome=m, label="m")
+        >> ir.op("X", 1, s=-ir.ref("m") / w)
+    )
+
+
 def compute_values() -> dict[str, str]:
     """``{macro name: formatted value}``; every entry is asserted against a reference first."""
     out: dict[str, str] = {}
@@ -133,7 +162,50 @@ def compute_values() -> dict[str, str]:
     assert math.isclose(h.dm[1, 1].real, (1 - 0.4 * lam2) ** 2, rel_tol=1e-10)
     out["valHeraldP"] = f"{h.probability:.4f}"
     out["valHeraldF"] = f"{h.dm[1, 1].real:.4f}"
+
+    # feed-forward: teleportation with gain tanh r, r = 0.8, alpha = 0.5 + 0.3i, 20 sampled runs
+    r, alpha = 0.8, 0.5 + 0.3j
+    expected = GaussianState.coherent(math.tanh(r) * alpha)
+    rng = np.random.default_rng(612)
+    program = teleportation(r, math.tanh(r), alpha)
+    runs = [backends.run(program, rng=rng) for _ in range(20)]
+    dev = max(
+        max(float(np.abs(x.state.mean - expected.mean).max()), float(np.abs(x.state.cov - expected.cov).max()))
+        for x in runs
+    )
+    assert dev < 1e-12 and len({x.outcome("u").value for x in runs}) == 20
+    out["valTeleTanhDev"] = sci(max(dev, 1e-16))
+    fock = backends.run(teleportation(0.35, math.tanh(0.35), 0.3 + 0.1j, u=0.4, v=-0.3), "fock", cutoff=14).state
+    mean_f, cov_f = fock.moments()
+    small = GaussianState.coherent(math.tanh(0.35) * (0.3 + 0.1j))
+    fock_err = max(float(np.abs(mean_f - small.mean).max()), float(np.abs(cov_f - small.cov).max()))
+    assert fock_err < 1e-8
+    out["valTeleFockErr"] = sci(fock_err)
+    # unit gain at r = 1: fidelity 1/(1 + e^{-2}); the efficiency at which detector noise equals it
+    out["valTeleFidOne"] = f"{1 / (1 + math.exp(-2)):.3f}"
+    out["valTeleBreakEven"] = f"{1 / (1 + math.exp(-2)):.3f}"
+    assert math.isclose((1 - 1 / (1 + math.exp(-2))) / (1 / (1 + math.exp(-2))), math.exp(-2))
+    # CZ wire: decay rate of the distance to S(ln w) F between r = 3.5 and 4
+    w = 2.0
+    S = cv.squeezing(math.log(w)) @ cv.fourier()
+    inp = GaussianState.from_symplectic(cv.squeezing(0.3, 0.8), mean=[0.4, -0.2])
+    target = GaussianState(S @ inp.mean, S @ inp.cov @ S.T)
+
+    def distance(rr: float) -> float:
+        st = backends.run(cz_wire(rr, w, 0.9)).state
+        return max(float(np.abs(st.mean - target.mean).max()), float(np.abs(st.cov - target.cov).max()))
+
+    rate = math.log(distance(3.5) / distance(4.0)) / 0.5
+    assert abs(rate - 2.0) < 0.05
+    out["valWireRate"] = f"{rate:.3f}"
+    out["valWireDist"] = sci(distance(4.0), 1)
     return out
+
+
+def sci(x: float, digits: int = 0) -> str:
+    """``x`` as LaTeX math in scientific notation, e.g. ``6\\times10^{-16}`` (for use inside ``$...$``)."""
+    mantissa, exponent = f"{x:.{digits}e}".split("e")
+    return f"{mantissa}\\times10^{{{int(exponent)}}}"
 
 
 def values_tex(values: dict[str, str]) -> str:
@@ -378,6 +450,45 @@ def fig_cutoff() -> None:
     plt.close(fig)
 
 
+def fig_teleport() -> None:
+    """Teleportation of a coherent state: mean fidelity against resource squeezing, for unit gain
+    (closed form and sampled runs) and for gain tanh r (exact, outcome-independent)."""
+    import matplotlib.pyplot as plt
+
+    alpha = 0.5 + 0.3j
+    inp = GaussianState.coherent(alpha)
+    rng = np.random.default_rng(613)
+    fine = np.linspace(0, 2.0, 200)
+    rs = np.array([0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0])
+    runs = 300
+    means, errs = [], []
+    for r in rs:
+        program = teleportation(float(r), 1.0, alpha)
+        f = np.array([backends.run(program, rng=rng).state.fidelity(inp) for _ in range(runs)])
+        means.append(f.mean())
+        errs.append(f.std(ddof=1) / math.sqrt(runs))
+    z = np.abs(np.array(means) - 1 / (1 + np.exp(-2 * rs))) / np.array(errs)
+    assert z.max() < 5.0
+    tanh_exact = [
+        backends.run(teleportation(float(r), math.tanh(r), alpha, u=0.0, v=0.0)).state.fidelity(inp) for r in rs
+    ]
+    assert np.allclose(tanh_exact, np.exp(-(abs(alpha) ** 2) * (1 - np.tanh(rs)) ** 2), atol=1e-12)
+    fig, ax = plt.subplots(figsize=(4.6, 2.6))
+    ax.plot(fine, 1 / (1 + np.exp(-2 * fine)), color=BLUE)
+    ax.errorbar(rs, means, yerr=5 * np.array(errs), fmt="o", color=BLUE, ms=3, capsize=2)
+    ax.plot(fine, np.exp(-(abs(alpha) ** 2) * (1 - np.tanh(fine)) ** 2), color=ORANGE, ls="--")
+    ax.plot(rs, tanh_exact, "s", color=ORANGE, ms=3)
+    ax.axhline(0.5, color=INK, lw=0.6, ls=":")
+    ax.text(1.05, 0.83, "unit gain: $1/(1 + e^{-2r})$", color=BLUE)
+    ax.text(0.02, 1.05, "gain $\\tanh r$: $e^{-|\\alpha|^2 (1 - \\tanh r)^2}$", color=ORANGE)
+    ax.text(1.95, 0.52, "classical limit", color=INK, ha="right")
+    ax.set_ylim(0.45, 1.09)
+    ax.set_xlabel("resource squeezing $r$")
+    ax.set_ylabel("mean fidelity with the input")
+    _save(fig, "teleport")
+    plt.close(fig)
+
+
 def make_figures() -> None:
     _style()
     (BOOK / "figures").mkdir(exist_ok=True)
@@ -389,6 +500,7 @@ def make_figures() -> None:
     fig_waveguide(sm)
     fig_herald()
     fig_cutoff()
+    fig_teleport()
 
 
 # ------------------------------------------------------------------------------- listings and LaTeX
