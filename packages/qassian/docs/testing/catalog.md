@@ -7,7 +7,7 @@ kinds of test and the tolerance policy. This page is generated from the tests; t
 fails when it is out of date.
 
 The suite has **488 test functions** in 25 modules,
-**817 cases** with their parametrisations (Hypothesis tests count
+**821 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -30,7 +30,7 @@ Columns of the tables:
 | `gaussian` | [states.md](../guide/states.md) | [`test_gaussian_states.py`](#test-gaussian-states), [`test_symplectic.py`](#test-symplectic), [`contract/test_contract_states.py`](#contract-test-contract-states), [`contract/test_contract_ops.py`](#contract-test-contract-ops), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 69 (106) | 39 (58) |
 | `channels` | [channels.md](../guide/channels.md) | [`test_channels.py`](#test-channels), [`contract/test_contract_channels.py`](#contract-test-contract-channels), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 27 (52) | 32 (51) |
 | `gaussian_measure` | [measurements.md](../guide/measurements.md) | [`test_measure.py`](#test-measure), [`contract/test_contract_measure.py`](#contract-test-contract-measure), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 14 (25) | 23 (42) |
-| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 22 (39) | 0 (0) |
+| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 22 (43) | 0 (0) |
 | `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 14 (25) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
@@ -259,9 +259,9 @@ qassian.backends: the same programs on three engines, Fock-only physics, results
 | `test_kerr_on_a_coherent_state` | U = exp(iκn²): U†aU = e^{iκ(2n+1)} a, so ⟨a⟩ = α e^{iκ} exp(\|α\|²(e^{2iκ} − 1)). | — | `atol=1e-12` | 1 |
 | `test_fock_state_helpers` | FockState prints its size, reduces to subsets of modes in any order, and refuses repeated modes and a matrix of the wrong size. | — | — | 1 |
 | `test_cutoff_warning` | A state that does not fit below the cutoff raises CutoffWarning advising to raise it. | — | — | 1 |
-| `test_sampling_is_reproducible_and_distributed_correctly` | The same seed gives the same outcomes on every backend; 3000 homodyne samples of a squeezed state from the Fock backend have the exact mean and variance within 5σ; log_density is the log of the outcome density. | — | — | 1 |
+| `test_sampling_is_reproducible_and_distributed_correctly` | The same seed gives the same outcomes on every backend, flagged as sampled; 3000 homodyne samples of a squeezed state from the Fock backend have the exact mean and variance within 5σ; log_density is the log of the outcome density. | — | — | 1 |
 | `test_ledger_and_modes` | A measurement-free program on qassian's engine returns a noise ledger with one entry per channel, in order, consistent with the state; no ledger after a measurement or on qttlind's engine. | — | `tol=1e-12` | 1 |
-| `test_measuring_everything_and_preparing_again` | After every mode is measured the result holds no state and two outcomes, on all backends; a later preparation brings the mode back. | — | — | 1 |
+| `test_measuring_everything_and_preparing_again` | After every mode is measured the result holds no state and two outcomes, flagged as post-selected, on all backends; a later preparation brings the mode back. | — | — | 1 |
 | `test_refusals` | Each backend refuses what it cannot run (non-Gaussian operations, unsupported sampling, a Fock number at the cutoff, free parameters, sampling without rng) with a message naming the operation. | — | — | 7 |
 | `test_invalid_construction_and_options` | An unknown engine, a cutoff of one, an unknown backend name, an unknown option and a non-Program raise InputError; check() does not need a generator. | — | — | 1 |
 | `test_fock_backend_lists_what_it_runs` | The Fock backend runs every IR operation, the non-Gaussian ones included. | — | — | 1 |
@@ -461,13 +461,13 @@ Architecture guards: each check is first shown to catch synthetic violations, th
 
 qassian.ir: operations, programs, binding, JSON round trips, validation.
 
-22 test functions, 39 cases.
+22 test functions, 43 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
 | `TestOps.test_defaults_and_order` | An Op fills default parameters in the order of its specification and prints as name(params) on modes. | — | — | 1 |
 | `TestOps.test_every_spec_accepts_its_sample` | Every operation of the registry can be built from a valid sample of its parameters and reports the registered kind. | — | — | 1 |
-| `TestOps.test_validation` | Unknown names and parameters, missing or out-of-range values, wrong types, wrong or repeated modes and wrong matrix sizes raise the stated error with a message naming the cause. | — | — | 14 |
+| `TestOps.test_validation` | Unknown names and parameters, missing or out-of-range values, wrong types, wrong or repeated modes and wrong matrix sizes raise the stated error with a message naming the cause. | — | — | 18 |
 | `TestOps.test_arrays_are_frozen_copies` | An array parameter is copied at construction and cannot be modified afterwards. | — | — | 1 |
 | `TestOps.test_bind_validates` | Binding a free parameter gives the value, and a bound value out of range raises InputError naming the parameter. | — | — | 1 |
 | `TestProgram.test_composition_is_immutable_and_ordered` | program >> op returns a new program and leaves the original unchanged; ops, lists and programs are appended in time order. | — | — | 1 |

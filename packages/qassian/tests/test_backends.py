@@ -166,8 +166,9 @@ def test_cutoff_warning():
 
 # ------------------------------------------------------------------------------- results, sampling, ledger
 def test_sampling_is_reproducible_and_distributed_correctly():
-    """The same seed gives the same outcomes on every backend; 3000 homodyne samples of a squeezed state from the Fock
-    backend have the exact mean and variance within 5σ; log_density is the log of the outcome density."""
+    """The same seed gives the same outcomes on every backend, flagged as sampled; 3000 homodyne samples of a squeezed
+    state from the Fock backend have the exact mean and variance within 5σ; log_density is the log of the outcome
+    density."""
     p = chain() >> op("Homodyne", 0, phi=0.7)
     for backend in (*gaussian_backends(), FockBackend(16)):
         with warnings.catch_warnings():
@@ -175,6 +176,7 @@ def test_sampling_is_reproducible_and_distributed_correctly():
             a = backend.run(p, rng=np.random.default_rng(7))
             b = backend.run(p, rng=np.random.default_rng(7))
         assert a.outcome_values() == b.outcome_values()
+        assert not a.outcomes[0].postselected
     exact = GaussianBackend().run(chain() >> op("Homodyne", 0, phi=0.7, outcome=0.0))
     rng = np.random.default_rng(1)
     bare = Program(1) >> op("Squeezed", 0, r=0.4) >> op("Homodyne", 0, phi=0.3)
@@ -201,12 +203,13 @@ def test_ledger_and_modes():
 
 
 def test_measuring_everything_and_preparing_again():
-    """After every mode is measured the result holds no state and two outcomes, on all backends; a later preparation
-    brings the mode back."""
+    """After every mode is measured the result holds no state and two outcomes, flagged as post-selected, on all
+    backends; a later preparation brings the mode back."""
     p = Program(2) >> op("Squeezed", 0, r=0.2) >> op("Homodyne", 0, outcome=0.1) >> op("Heterodyne", 1, outcome=0j)
     for backend in (*gaussian_backends(), FockBackend(10)):
         res = backend.run(p)
         assert res.state is None and res.modes == () and len(res.outcomes) == 2
+        assert all(o.postselected for o in res.outcomes)
     q = p >> op("Coherent", 1, alpha=0.3)
     res = GaussianBackend().run(q)
     assert res.modes == (1,) and np.allclose(res.state.complex_moments()[0], [0.3])
