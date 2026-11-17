@@ -7,7 +7,7 @@ kinds of test and the tolerance policy. This page is generated from the tests; t
 fails when it is out of date.
 
 The suite has **516 test functions** in 27 modules,
-**878 cases** with their parametrisations (Hypothesis tests count
+**879 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -35,7 +35,7 @@ Columns of the tables:
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 49 (115) | 0 (0) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 49 (116) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -528,7 +528,7 @@ qassian.ir: operations, programs, binding, JSON round trips, validation; express
 | `TestProgramValidationAndEquality.test_composition_needs_equal_registers` | `a >> b` joins programs on the same register; the message gives both sizes. | — | — | 1 |
 | `TestProgramValidationAndEquality.test_name_and_comparison` | The label is kept and takes part in equality; other types are not equal. | — | — | 1 |
 | `TestExpressions.test_arithmetic_against_hand_values` | Sums, products, powers, negation and division of references evaluate to the values computed by hand at a = 0.7, b = −1.3, h.x = 0.4. | — | `rel=1e-14` | 1 |
-| `TestExpressions.test_structure` | Like terms are collected and zero terms dropped; degree, affinity, references and the constant term are read from the terms; printing lists the terms in order. | — | — | 1 |
+| `TestExpressions.test_structure` | Like terms are collected and zero terms dropped; degree, affinity, references and the constant term are read from the terms; printing lists the terms in order; equal polynomials hash alike and a polynomial is never equal to a number. | — | — | 1 |
 | `TestExpressions.test_json_round_trip` | A random polynomial written to JSON and read back is equal to the original and has the same value. | property | — | 1 |
 | `TestExpressions.test_invalid` | Complex, boolean and non-finite numbers, negative or fractional powers, division by zero, bad labels and quadratures, missing values and undecodable JSON raise InputError naming the problem. | — | — | 11 |
 | `TestFeedforwardPrograms.test_references_and_properties` | References to earlier labelled outcomes are accepted; the program lists its labels, says it has feed-forward, and whether all of it is affine and acts through X and Z. | — | — | 1 |
@@ -675,7 +675,7 @@ qassian.gaussian.measure.
 
 Package surface: metadata, feature flags, errors and warnings, doctests.
 
-16 test functions, 47 cases.
+16 test functions, 48 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -694,7 +694,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestErrors.test_qassian_warnings_fail_tests_unless_expected` | conftest turns qassian warnings into errors; a test that expects one uses pytest.warns. | — | — | 1 |
 | `TestErrors.test_other_warnings_are_untouched` | A warning that is not qassian's is not turned into an error by the test configuration. | — | — | 1 |
 | `TestErrors.test_every_class_is_exported` | Every exception and warning class of qassian.errors is listed in its __all__. | — | — | 1 |
-| `test_doctests` | Run a module's docstring examples (each module listed here must have some). | — | — | 3 |
+| `test_doctests` | Run a module's docstring examples (each module listed here must have some). | — | — | 4 |
 
 (test-photon)=
 ## `test_photon.py`

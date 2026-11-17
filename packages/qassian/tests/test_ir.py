@@ -352,7 +352,8 @@ class TestExpressions:
 
     def test_structure(self):
         """Like terms are collected and zero terms dropped; degree, affinity, references and the constant term are
-        read from the terms; printing lists the terms in order."""
+        read from the terms; printing lists the terms in order; equal polynomials hash alike and a polynomial is
+        never equal to a number."""
         a, b = ref("a"), ref("b")
         p = (a + b) ** 2 - a * a - b * b  # = 2ab
         assert p == 2 * a * b and p.degree == 2 and not p.is_affine
@@ -360,6 +361,9 @@ class TestExpressions:
         assert (a - a + 3).refs == frozenset() and (a - a + 3).constant == 3.0 and (a - a + 3).degree == 0
         assert (0.5 - 2 * a).is_affine and str(0.5 - 2 * a) == "0.5 - 2*a"
         assert str(ref("h", "p") ** 2) == "h.p^2" and str(a - a) == "0"
+        assert str(1 - a) == "1 - a" and repr(1 - a) == "Poly(1 - a)"
+        assert (1 - a).terms == (((), 1.0), (((Ref("a"), 1),), -1.0))
+        assert hash(a + b) == hash(b + a) and (a == 1.0) is False
 
     @SETTINGS
     @given(poly=polynomials(), a=st.floats(-2, 2), b=st.floats(-2, 2))
