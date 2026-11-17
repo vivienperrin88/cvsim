@@ -7,6 +7,8 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Changed
 
+- The IR refuses a free `Parameter` in place of a matrix (it crashed with `StopIteration`) and
+  boolean or non-integer mode indices; parameter names are Python identifiers.
 - The package is renamed from `cvsim` to **`qassian`**: distribution and import name, folder
   `packages/qassian`, `QassianError` / `QassianWarning`, the Gaussian engine name
   (`GaussianBackend(engine="qassian")`), the program schema (`qassian.ir/1`) and the environment
@@ -21,6 +23,17 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **S12 — IR v2 with feed-forward** (decisions D10, D18). A measurement op may carry a `label`;
+  `ir.ref(label)` and arithmetic build a `Poly`, a polynomial of earlier outcomes with real
+  coefficients, accepted by the real parameters of gates and by the homodyne angle (each operation
+  lists them in `SPECS[name].controlled`). New quadrature shifts `X(s)` (x → x + s) and `Z(t)`
+  (p → p + t) for corrections; `conventions.alpha_from_shift` / `shift_from_alpha`. A program
+  checks that references point to earlier measurements of the right kind and reports `labels`,
+  `has_feedforward` and `feedforward_is_affine`. Every backend evaluates expressions shot by shot;
+  `Outcome.label` and `Result.outcome(label)`. JSON schema `qassian.ir/2` (still reads `/1`);
+  malformed JSON raises `InputError`. Verified by coherent-state teleportation (exact
+  `|tanh(r) α⟩` with gain `tanh r`, the unit-gain `e^{−2r}` law, Fock backend, MrMustard at fixed
+  outcomes) and the one-edge CZ wire. Guide page *feed-forward*, tutorial 6, guide book 1.4.
 - **Design records D9–D17 and roadmap v2.** `docs/design/architecture.md` records the plan that
   turns the simulator into an SDK: the pattern language and the compiler as separate layers, classical
   control as data in the IR, device targets, a backend registry, new reference libraries (Piquasso,
