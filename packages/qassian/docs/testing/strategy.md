@@ -79,7 +79,7 @@ From `packages/qassian`:
 
 ```bash
 uv run pytest --cov                                  # the suite; coverage floor 90 %
-uv run pytest --runslow                              # also the long numerical tests
+uv run pytest --runslow                              # also tests marked slow (none yet)
 uv run pytest tests/contract -m qttlind
 uv run pytest tests/contract -m "thewalrus or mrmustard" -rs -p no:cacheprovider
 uv run python tools/check_doc_examples.py
@@ -90,7 +90,7 @@ uv run python tools/build_test_catalog.py --check
 
 | Marker | Meaning |
 | --- | --- |
-| `slow` | long numerical test, skipped unless `--runslow` |
+| `slow` | long numerical test, skipped unless `--runslow`; reserved, no test carries it yet |
 | `qttlind` | compares with qttlind; skipped when it is not installed |
 | `thewalrus` | compares with The Walrus; skipped when it is not installed |
 | `mrmustard` | compares with MrMustard through the bridge; skipped when its environment is absent |
