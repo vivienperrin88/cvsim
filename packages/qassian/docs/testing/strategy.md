@@ -20,7 +20,7 @@ tolerances. It is generated from the suite, so it cannot fall behind it.
 | validation | an invalid input raises a `qassian.errors` type whose message names what was expected and what was received | classes `TestValidation`, tests `test_invalid`, `test_rejects` |
 | guard | the architecture rules hold: layers, the LAPACK seam, the random-number policy, docstrings (of the package and of every test), feature-to-test traceability | `tests/test_guards.py`, `tests/test_package.py`, `tests/test_tooling.py` |
 | example | every code block of the README, the guide and the guide book runs, and its assertions hold | `tools/check_doc_examples.py`, `tools/build_book.py` |
-| notebook | every tutorial runs in a fresh kernel and its `checks` dictionary passes | `tools/run_notebooks.py` |
+| notebook | every tutorial runs in a fresh kernel, its `checks` dictionary passes, and its committed outputs are exactly what the run produces | `tools/run_notebooks.py` |
 | reproduction | a published experiment is reproduced within the paper's uncertainty (marker `repro`; none yet, planned with the hardware sessions) | — |
 
 A formula taken from a paper is tested in at least two independent ways: a closed form or a
