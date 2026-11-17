@@ -124,6 +124,8 @@ SPECS: Mapping[str, OpSpec] = {
     "Fock": OpSpec("prepare", 1, {"n": _int(0)}, gaussian=False, doc="|n⟩"),
     # gates
     "D": OpSpec("gate", 1, {"alpha": _complex}, doc="displacement D(α)"),
+    "X": OpSpec("gate", 1, {"s": _R}, doc="quadrature shift exp(−i s p): x → x + s"),
+    "Z": OpSpec("gate", 1, {"t": _R}, doc="quadrature shift exp(i t x): p → p + t"),
     "R": OpSpec("gate", 1, {"theta": _ANGLE}, doc="rotation exp(iθn)"),
     "S": OpSpec("gate", 1, {"r": _R, "phi": _ANGLE}, {"phi": 0.0}, doc="squeezing S(r, φ)"),
     "P": OpSpec("gate", 1, {"s": _R}, doc="shear exp(i s x²/2)"),

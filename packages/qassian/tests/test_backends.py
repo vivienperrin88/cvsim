@@ -189,6 +189,23 @@ def test_sampling_is_reproducible_and_distributed_correctly():
     assert exact.log_density == pytest.approx(math.log(exact.outcomes[0].density))
 
 
+def test_quadrature_shifts_on_every_engine():
+    """X(s) and Z(t) shift the mean of a squeezed state by exactly (s, t) and leave its covariance unchanged, on the
+    Gaussian engines and on the Fock backend, which builds them from the generators p and x instead of D(α)."""
+    base = Program(1) >> op("Squeezed", 0, r=0.3, phi=0.4)
+    shifted = base >> op("X", 0, s=0.25) >> op("Z", 0, t=-0.4)
+    for backend in (*gaussian_backends(), FockBackend(30)):
+        before, after = backend.run(base).state, backend.run(shifted).state
+        if isinstance(after, FockState):
+            (m0, V0), (m1, V1) = before.moments(), after.moments()
+        else:
+            (m0, V0), (m1, V1) = (before.mean, before.cov), (after.mean, after.cov)
+        assert np.allclose(m1 - m0, [0.25, -0.4], atol=1e-9)
+        assert np.allclose(V1, V0, atol=1e-9)
+    ledger = GaussianBackend().run(shifted).ledger
+    assert [c.component for c in ledger.contributions] == [] and np.allclose(ledger.state.mean, [0.25, -0.4])
+
+
 def test_ledger_and_modes():
     """A measurement-free program on qassian's engine returns a noise ledger with one entry per channel, in order,
     consistent with the state; no ledger after a measurement or on qttlind's engine."""

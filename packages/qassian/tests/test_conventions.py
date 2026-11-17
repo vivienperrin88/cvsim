@@ -297,6 +297,38 @@ class TestGates:
         """The displacement vector of (1, 2i) is √2 (1, 0, 0, 2) in xxpp ordering."""
         assert np.allclose(cv.displacement_vector([1, 2j]), math.sqrt(2) * np.array([1, 0, 0, 2]))
 
+    @HEAVY
+    @given(s=st.floats(-1, 1), t=st.floats(-1, 1))
+    def test_quadrature_shifts_match_the_oracle(self, s, t):
+        """X(s) = exp(−i s p) and Z(t) = exp(i t x), built by the oracle from its quadrature operators, shift
+        (x, p) by (s, t); D(alpha_from_shift(s, t)) has the same displacement vector."""
+        N = 40
+        x, p = fd.quadratures(1, N)
+        S, c = fd.heisenberg_map(sla.expm(-1j * s * p) @ sla.expm(1j * t * x), 1, N)
+        assert np.allclose(S, np.eye(2), atol=ORACLE_ATOL)
+        assert np.allclose(c, [s, t], atol=ORACLE_ATOL)
+        assert np.allclose(cv.displacement_vector(cv.alpha_from_shift(s, t)), [s, t], atol=1e-15)
+
+    def test_shift_and_alpha_are_inverse(self):
+        """shift_from_alpha inverts alpha_from_shift: α = (dx + i dp)/√2, and a heterodyne outcome α = 1 has
+        quadratures (√2, 0)."""
+        assert cv.alpha_from_shift(1.0, -2.0) == pytest.approx((1 - 2j) / math.sqrt(2))
+        assert cv.shift_from_alpha(cv.alpha_from_shift(0.3, -0.7)) == pytest.approx((0.3, -0.7))
+        assert cv.shift_from_alpha(1.0) == pytest.approx((math.sqrt(2), 0.0))
+
+    @pytest.mark.parametrize(
+        "call",
+        [
+            lambda: cv.alpha_from_shift(math.nan, 0.0),
+            lambda: cv.alpha_from_shift(0.0, "1"),
+            lambda: cv.shift_from_alpha(math.inf),
+        ],
+    )
+    def test_shift_conversions_reject_non_finite(self, call):
+        """Non-finite or non-numeric shifts and amplitudes raise InputError."""
+        with pytest.raises(InputError):
+            call()
+
     def test_heisenberg_map_rejects_non_gaussian_gates(self):
         """The oracle refuses to return a symplectic matrix for a Kerr gate and for a cubic phase gate: their action is
         not linear."""

@@ -7,7 +7,8 @@ Both engines run the same programs from the same IR and return a qassian
   only prepares states and then applies gates and channels, the result carries a
   :class:`~qassian.gaussian.NoiseLedger` booking each channel under its op's ``component`` and
   ``noise_kind``.
-* ``engine="qttlind"``: ``qttlind.gaussian``. Its native functions run D, R, S, BS, S2,
+* ``engine="qttlind"``: ``qttlind.gaussian``. Its native functions run D (and the quadrature shifts
+  X, Z, which are displacements), R, S, BS, S2,
   Interferometer, Loss, Amplifier, AdditiveNoise, ideal homodyne and heterodyne; F is
   ``rotate(π/2)``; P, CZ, CX and Symplectic go through qttlind's ``apply_symplectic`` with the
   matrices of ``qassian.core.conventions``; detector efficiency and electronic noise are applied as
@@ -33,9 +34,9 @@ from ..gaussian import GaussianChannel, GaussianState, NoiseLedger, channels, me
 from ..ir import Op, Program
 from .base import Outcome, Result, check_runnable, require_rng
 
-__all__ = ["GaussianBackend", "op_symplectic"]
+__all__ = ["GaussianBackend", "op_alpha", "op_symplectic"]
 
-_GATES = ("D", "R", "S", "P", "F", "BS", "S2", "CZ", "CX", "Interferometer", "Symplectic")
+_GATES = ("D", "X", "Z", "R", "S", "P", "F", "BS", "S2", "CZ", "CX", "Interferometer", "Symplectic")
 _PREPARE = ("Vacuum", "Coherent", "Squeezed", "Thermal")
 _CHANNELS = ("Loss", "Amplifier", "AdditiveNoise", "PhaseNoise")
 _MEASURE = ("Homodyne", "Heterodyne")
@@ -47,7 +48,7 @@ def op_symplectic(o: Op) -> np.ndarray:
     Parameters
     ----------
     o
-        A gate op other than ``D``.
+        A gate op other than the displacements ``D``, ``X`` and ``Z``.
     """
     p = o.params
     return {
@@ -78,6 +79,21 @@ def op_channel(o: Op) -> GaussianChannel:
     if o.name == "Amplifier":
         return GaussianChannel.amplifier(p["gain"], p["nbar"])
     return GaussianChannel.additive_noise(p["sigma2"])
+
+
+def op_alpha(o: Op) -> complex:
+    """Amplitude ``α`` of a displacement op: ``D(α)``, or the quadrature shifts ``X(s)``, ``Z(t)``.
+
+    Parameters
+    ----------
+    o
+        A ``D``, ``X`` or ``Z`` op.
+    """
+    if o.name == "X":
+        return cv.alpha_from_shift(o.params["s"], 0.0)
+    if o.name == "Z":
+        return cv.alpha_from_shift(0.0, o.params["t"])
+    return complex(o.params["alpha"])
 
 
 def _prepared(o: Op) -> GaussianState:
@@ -188,8 +204,8 @@ class GaussianBackend:
 
     # ------------------------------------------------------------------------- qassian engine
     def _qassian_step(self, state: GaussianState, o: Op, local: list[int]) -> GaussianState:
-        if o.name == "D":
-            return ops.displace(state, complex(o.params["alpha"]), local)
+        if o.name in _DISPLACEMENTS:
+            return ops.displace(state, op_alpha(o), local)
         if o.kind == "gate":
             return ops.apply_symplectic(state, op_symplectic(o), local)
         if o.name == "PhaseNoise":  # moment-matched: warns with ApproximationWarning
@@ -204,9 +220,9 @@ class GaussianBackend:
         initial = GaussianState.product(*(singles.get(m, GaussianState.vacuum(1)) for m in range(M)))
         led = NoiseLedger.start(initial)
         for o in rest:
-            if o.name == "D":
-                shift = cv.displacement_vector(complex(o.params["alpha"]))
-                led = led.gate(np.eye(2), list(o.modes), o.component or "D", shift=shift)
+            if o.name in _DISPLACEMENTS:
+                shift = cv.displacement_vector(op_alpha(o))
+                led = led.gate(np.eye(2), list(o.modes), o.component or o.name, shift=shift)
             elif o.kind == "gate":
                 led = led.gate(op_symplectic(o), list(o.modes), o.component or o.name)
             elif o.name == "PhaseNoise":
@@ -251,8 +267,8 @@ class GaussianBackend:
 
     def _qttlind_step(self, state: GaussianState, o: Op, local: list[int]) -> GaussianState:
         qo, q, p = self._qo, self._q(state), o.params
-        if o.name == "D":
-            out = qo.displace(q, complex(p["alpha"]), mode=local[0])
+        if o.name in _DISPLACEMENTS:
+            out = qo.displace(q, op_alpha(o), mode=local[0])
         elif o.name == "R":
             out = qo.rotate(q, p["theta"], mode=local[0])
         elif o.name == "F":
@@ -307,4 +323,5 @@ class GaussianBackend:
         return (None if res.state is None else self._back(res.state)), value, density
 
 
+_DISPLACEMENTS = ("D", "X", "Z")
 _KIND = {"Loss": "loss", "Amplifier": "gain", "AdditiveNoise": "thermal"}

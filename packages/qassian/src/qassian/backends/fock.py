@@ -33,7 +33,7 @@ __all__ = ["FockBackend", "FockState"]
 
 _SUPPORTED = (
     "Vacuum", "Coherent", "Squeezed", "Thermal", "Fock",
-    "D", "R", "S", "P", "F", "BS", "S2", "CZ", "CX", "Interferometer", "Symplectic", "Kerr",
+    "D", "X", "Z", "R", "S", "P", "F", "BS", "S2", "CZ", "CX", "Interferometer", "Symplectic", "Kerr",
     "Loss", "Amplifier", "AdditiveNoise", "PhaseNoise",
     "Homodyne", "Heterodyne", "PNR", "Threshold",
 )  # fmt: skip
@@ -203,6 +203,10 @@ class FockBackend:
     def _unitary(self, o: Op) -> np.ndarray:
         p, a, ad, x, pp, I = o.params, self._a, self._ad, self._x, self._p, self._I
         name = o.name
+        if name == "X":  # exp(−i s p)
+            return self._gate(-1j * p["s"] * pp)
+        if name == "Z":  # exp(i t x)
+            return self._gate(1j * p["t"] * x)
         if name == "D":
             al = complex(p["alpha"])
             return self._gate(al * ad - np.conj(al) * a)
