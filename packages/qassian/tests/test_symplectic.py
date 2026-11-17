@@ -288,7 +288,7 @@ class TestOps:
         for out, S in cases:
             assert out.isclose(GaussianState(S @ s.mean, S @ s.cov @ S.T), 1e-12)
 
-    def test_composition_order(self, rng):
+    def test_composition_order(self):
         """Applying S₁ then S₂ equals applying the product S₂ S₁."""
         s = GaussianState.coherent([0.3, -0.2j])
         S1, S2 = cv.beamsplitter(0.3, 0.2), cv.embed(cv.squeezing(0.5), [0], 2)
