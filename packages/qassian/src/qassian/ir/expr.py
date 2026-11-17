@@ -24,13 +24,11 @@ evaluates it when the operation runs, once the outcomes it refers to are known.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-import numpy as np
-
+from ..core import _checks as ck
 from ..errors import InputError
 
 __all__ = ["QUADRATURES", "Poly", "Ref", "ref"]
@@ -68,15 +66,6 @@ class Ref:
 Monomial = tuple[tuple[Ref, int], ...]  # sorted by Ref, positive powers; () is the constant term
 
 
-def _real(value: Any, what: str) -> float:
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float, np.integer, np.floating)):
-        raise InputError(f"{what} must be a real number, got {type(value).__name__}")
-    x = float(value)
-    if not math.isfinite(x):
-        raise InputError(f"{what} must be finite, got {x}")
-    return x
-
-
 def _times(a: Monomial, b: Monomial) -> Monomial:
     powers: dict[Ref, int] = dict(a)
     for r, k in b:
@@ -102,7 +91,7 @@ class Poly:
     def __init__(self, terms: Mapping[Monomial, float]):
         clean: dict[Monomial, float] = {}
         for mono, c in terms.items():
-            coeff = _real(c, "a coefficient")
+            coeff = ck.finite("a coefficient", c)
             if any(not isinstance(r, Ref) or not isinstance(k, int) or k < 1 for r, k in mono):
                 raise InputError(f"a monomial is a tuple of (Ref, positive power) pairs, got {mono!r}")
             key = tuple(sorted(mono))
@@ -163,7 +152,7 @@ class Poly:
     def _lift(other: Any) -> Poly:
         if isinstance(other, Poly):
             return other
-        return Poly({(): _real(other, "a number in an expression")})
+        return Poly({(): ck.finite("a number in an expression", other)})
 
     def __add__(self, other: Any) -> Poly:
         terms = dict(self._terms)
@@ -193,7 +182,7 @@ class Poly:
     __rmul__ = __mul__
 
     def __truediv__(self, other: Any) -> Poly:
-        d = _real(other, "a divisor")
+        d = ck.finite("a divisor", other)
         if d == 0.0:
             raise InputError("division of an expression by zero")
         return self * (1.0 / d)
@@ -252,7 +241,7 @@ class Poly:
             terms: dict[Monomial, float] = {}
             for coeff, mono in data:
                 key = tuple(sorted((Ref(label, quad), int(k)) for label, quad, k in mono))
-                terms[key] = terms.get(key, 0.0) + _real(coeff, "a coefficient")
+                terms[key] = terms.get(key, 0.0) + ck.finite("a coefficient", coeff)
         except (TypeError, ValueError) as err:
             raise InputError(f"cannot decode the expression {data!r}: {err}") from err
         return cls(terms)
