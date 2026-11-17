@@ -18,7 +18,7 @@ import numpy as np
 
 from ..errors import InputError
 from ..ir import Program
-from .base import Backend, Outcome, Result, check_runnable, require_rng
+from .base import Backend, Outcome, Result, check_runnable, labelled_values, require_rng, resolve
 from .fock import FockBackend, FockState
 from .gaussian import GaussianBackend
 
@@ -30,7 +30,9 @@ __all__ = [
     "Outcome",
     "Result",
     "check_runnable",
+    "labelled_values",
     "require_rng",
+    "resolve",
     "run",
     "select_backend",
 ]

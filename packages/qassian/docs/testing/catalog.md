@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **503 test functions** in 25 modules,
-**860 cases** with their parametrisations (Hypothesis tests count
+The suite has **515 test functions** in 26 modules,
+**875 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -34,7 +34,8 @@ Columns of the tables:
 | `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 15 (26) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 49 (116) | 0 (0) |
+| `feedforward` | [programs.md](../guide/programs.md) | [`test_feedforward.py`](#test-feedforward) | 12 (16) | 0 (0) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 49 (115) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -373,6 +374,28 @@ The conventions, implemented twice and compared.
 | `TestOracle.test_hermite_functions_are_orthonormal` | The oracle's Hermite functions are orthonormal on a fine grid. | oracle | `atol=1e-10` | 1 |
 | `TestOracle.test_wigner_of_vacuum_and_one_photon` | The oracle's Wigner function is 1/π at the origin for vacuum, −1/π for one photon, and e^{−x²}/π for vacuum. | oracle | `abs=1e-10` | 1 |
 
+(test-feedforward)=
+## `test_feedforward.py`
+
+Feed-forward (IR v2, decisions D10 and D18): programs whose parameters depend on earlier outcomes.
+
+12 test functions, 16 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `TestTeleportation.test_gain_tanh_r_gives_an_attenuated_coherent_state` | With gain tanh r, the output conditioned on the outcomes (u, v) is the coherent state \|tanh(r) α⟩, whatever the outcomes, on both Gaussian engines (round-off). | — | `tol=1e-12` | 3 |
+| `TestTeleportation.test_gain_tanh_r_on_the_fock_backend` | The Fock backend, which builds the gates from their generators and projects on quadrature eigenstates, gives the same coherent state \|tanh(r) α⟩ for two pairs of outcomes, to its truncation error (1e-8). | — | `atol=1e-08` | 2 |
+| `TestTeleportation.test_sampled_outcomes_give_the_same_state` | With sampled outcomes the conditioned output is still \|tanh(r) α⟩: feed-forward uses the values that were actually drawn, which differ from run to run. | — | `tol=1e-12` | 1 |
+| `TestTeleportation.test_unit_gain_tends_to_the_input` | With gain 1 the output tends to a squeezed, displaced input as the resource squeezing grows; the error falls by e² for each unit of r (within 5 %), the e^{−2r} law. | — | `rel=0.05` | 1 |
+| `TestTeleportation.test_unit_gain_averaged_over_outcomes_adds_e_minus_2r` | Averaged over sampled outcomes, unit-gain teleportation is the input plus noise of variance e^{−2r} on each quadrature (Braunstein–Kimble): the mean and variance of a final homodyne of x and of p on the output agree within 5σ (1000 runs each). | — | — | 1 |
+| `TestCZWire.test_ideal_limit_is_squeezed_fourier` | After the correction X(−m/w) the ancilla holds S(ln w) F applied to the input as r → ∞, for any outcome; the error falls by e² for each unit of r (within 5 %). | — | `rel=0.05` | 2 |
+| `TestCZWire.test_fock_backend_agrees` | The Fock backend gives the same corrected state as the Gaussian engine for a coherent input at moderate squeezing, to its truncation error at cutoff 24. | — | `atol=1e-08` | 1 |
+| `TestEvaluation.test_adaptive_angle_with_a_quadratic_dependence` | A homodyne whose angle is 0.2 + 0.4 m − 0.3 m² of an earlier outcome m has the density and leaves the state that measure.homodyne gives at that angle computed by hand, on every engine. | — | `rel=1e-12`, `rel=5e-09`, `tol=1e-12` | 1 |
+| `TestEvaluation.test_heterodyne_quadratures` | X(h.x) and Z(h.p) after a heterodyne with outcome α shift the other mode by (√2 Re α, √2 Im α). | — | `atol=1e-10`, `tol=1e-14` | 1 |
+| `TestEvaluation.test_photon_count_controls_a_shift` | A count n = 1 heralded on one half of a two-mode squeezed vacuum, fed to X(0.5 n), leaves the displaced single photon D(0.5/√2)\|1⟩: mean x = 0.5 and ⟨n⟩ = 1 + 0.5²/2. | — | `abs=1e-10`, `rel=1e-10` | 1 |
+| `TestEvaluation.test_outcomes_carry_their_labels` | Result.outcome finds a measurement by its label; an unknown label raises InputError listing the labels. | — | — | 1 |
+| `TestEvaluation.test_invalid_value_at_run_time` | A feed-forward value that is not finite stops the run with an InputError naming the operation. | — | — | 1 |
+
 (test-gaussian-states)=
 ## `test_gaussian_states.py`
 
@@ -641,7 +664,7 @@ qassian.gaussian.measure.
 
 Package surface: metadata, feature flags, errors and warnings, doctests.
 
-16 test functions, 48 cases.
+16 test functions, 47 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -652,7 +675,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestFeatures.test_require_implemented_features` | require() accepts every implemented feature. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_an_input_error` | A misspelt feature name raises InputError that quotes it. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_still_a_value_error` | The same error can be caught as ValueError. | — | — | 1 |
-| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 26 |
+| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 25 |
 | `TestErrors.test_hierarchy` | Each error class derives from QassianError and from the matching built-in exception. | — | — | 5 |
 | `TestErrors.test_one_except_catches_all` | Every qassian error can be caught as QassianError. | — | — | 1 |
 | `TestErrors.test_builtin_errors_are_not_qassian_errors` | A plain ValueError raised by NumPy must not be mistaken for a deliberate qassian error. | — | — | 1 |

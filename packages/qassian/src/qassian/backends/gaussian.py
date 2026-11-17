@@ -31,8 +31,8 @@ import numpy as np
 from ..core import conventions as cv
 from ..errors import InputError
 from ..gaussian import GaussianChannel, GaussianState, NoiseLedger, channels, measure, ops
-from ..ir import Op, Program
-from .base import Outcome, Result, check_runnable, require_rng
+from ..ir import Op, Program, Ref
+from .base import Outcome, Result, check_runnable, labelled_values, require_rng, resolve
 
 __all__ = ["GaussianBackend", "op_alpha", "op_symplectic"]
 
@@ -172,9 +172,11 @@ class GaussianBackend:
         state: GaussianState | None = GaussianState.vacuum(M)
         live = list(range(M))  # register modes held by `state`, in its order (always sorted)
         outcomes: list[Outcome] = []
+        values: dict[Ref, float] = {}  # labelled outcomes so far, for feed-forward
         ledger_ok = all(o.kind != "measure" for o in program.ops)
         seen_other = False
         for k, o in enumerate(program.ops):
+            o = resolve(o, k, values)
             if o.kind == "prepare":
                 if seen_other:
                     ledger_ok = False
@@ -191,7 +193,9 @@ class GaussianBackend:
             local = [live.index(m) for m in o.modes]
             if o.kind == "measure":
                 state, value, density = self._measure(state, o, local[0], rng)
-                outcomes.append(Outcome(k, o.name, o.modes, value, density, o.params.get("outcome") is not None))
+                given = o.params.get("outcome") is not None
+                outcomes.append(Outcome(k, o.name, o.modes, value, density, given, o.label))
+                values.update(labelled_values(o, value))
                 live = [x for x in live if x != o.modes[0]]
                 continue
             state = (
