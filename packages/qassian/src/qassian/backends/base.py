@@ -4,8 +4,11 @@ A backend executes a bound :class:`~qassian.ir.Program` from the vacuum. Measure
 is given in the program are post-selected; the others are sampled from ``rng`` (required then).
 The result holds the state of the modes that are not measured at the end (``modes`` lists them,
 in register order), the outcomes and their probability densities, and, when the backend keeps
-one, the noise ledger. A backend refuses a program it cannot run *before* running it, with an
-``InputError`` naming the first unsupported operation and its index.
+one, the noise ledger. Feed-forward (decisions D10, D18): every backend records the outcome of each
+labelled measurement (:func:`labelled_values`) and, before running an operation whose parameters
+depend on outcomes, replaces them by their values (:func:`resolve`). A backend refuses a program it
+cannot run *before* running it, with an ``InputError`` naming the first unsupported operation and
+its index.
 """
 
 from __future__ import annotations
@@ -17,15 +20,16 @@ from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
+from ..core import conventions as cv
 from ..errors import InputError
-from ..ir import Op, Program
+from ..ir import Op, Program, Ref
 
-__all__ = ["Backend", "Outcome", "Result", "check_runnable", "require_rng"]
+__all__ = ["Backend", "Outcome", "Result", "check_runnable", "labelled_values", "require_rng", "resolve"]
 
 
 @dataclass(frozen=True)
 class Outcome:
-    """One measurement: the index of its op in the program, its modes, value and density."""
+    """One measurement: the index of its op in the program, its modes, value, density and label."""
 
     op_index: int
     name: str
@@ -33,6 +37,7 @@ class Outcome:
     value: float | complex
     density: float
     postselected: bool
+    label: str = ""
 
 
 @dataclass(frozen=True)
@@ -58,6 +63,19 @@ class Result:
     def outcome_values(self) -> list[float | complex]:
         """The measured values, in program order."""
         return [o.value for o in self.outcomes]
+
+    def outcome(self, label: str) -> Outcome:
+        """The outcome of the measurement labelled ``label``.
+
+        Parameters
+        ----------
+        label
+            Label given to the measurement op.
+        """
+        for o in self.outcomes:
+            if o.label == label:
+                return o
+        raise InputError(f"no outcome labelled {label!r}; labels: {[o.label for o in self.outcomes if o.label]}")
 
 
 @runtime_checkable
@@ -108,6 +126,48 @@ def require_rng(program: Program, rng: np.random.Generator | None) -> None:
     """
     if rng is None and any(_sampled(o) for o in program.ops):
         raise InputError("program samples a measurement outcome: pass rng=np.random.default_rng(seed)")
+
+
+def labelled_values(o: Op, value: float | complex) -> dict[Ref, float]:
+    """The values that expressions see for the outcome ``value`` of measurement ``o``.
+
+    Homodyne: the quadrature value; heterodyne: its quadratures ``(√2 Re α, √2 Im α)`` under
+    ``Ref(label, "x")`` and ``Ref(label, "p")``; photon counting and clicks: the count. Nothing for an
+    unlabelled measurement.
+
+    Parameters
+    ----------
+    o
+        The measurement op.
+    value
+        Its outcome, as reported in :class:`Outcome`.
+    """
+    if not o.label:
+        return {}
+    if o.name == "Heterodyne":
+        x, p = cv.shift_from_alpha(complex(value))
+        return {Ref(o.label, "x"): x, Ref(o.label, "p"): p}
+    return {Ref(o.label): float(value.real if isinstance(value, complex) else value)}
+
+
+def resolve(o: Op, index: int, values: dict[Ref, float]) -> Op:
+    """``o`` with its expressions replaced by their values (``o`` itself if it has none).
+
+    Parameters
+    ----------
+    o
+        Operation about to run.
+    index
+        Its index in the program, for messages.
+    values
+        The outcomes recorded so far (:func:`labelled_values`).
+    """
+    if not o.references:
+        return o
+    try:
+        return o.resolve(values)
+    except InputError as err:
+        raise InputError(f"operation {index} ({o.name}): feed-forward gives an invalid value: {err}") from err
 
 
 def _sampled(o: Op) -> bool:

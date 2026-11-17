@@ -20,7 +20,7 @@ tolerances. It is generated from the suite, so it cannot fall behind it.
 | validation | an invalid input raises a `qassian.errors` type whose message names what was expected and what was received | classes `TestValidation`, tests `test_invalid`, `test_rejects` |
 | guard | the architecture rules hold: layers, the LAPACK seam, the random-number policy, docstrings (of the package and of every test), feature-to-test traceability | `tests/test_guards.py`, `tests/test_package.py`, `tests/test_tooling.py` |
 | example | every code block of the README, the guide and the guide book runs, and its assertions hold | `tools/check_doc_examples.py`, `tools/build_book.py` |
-| notebook | every tutorial runs in a fresh kernel and its `checks` dictionary passes | `tools/run_notebooks.py` |
+| notebook | every tutorial runs in a fresh kernel, its `checks` dictionary passes, and its committed outputs are exactly what the run produces | `tools/run_notebooks.py` |
 | reproduction | a published experiment is reproduced within the paper's uncertainty (marker `repro`; none yet, planned with the hardware sessions) | — |
 
 A formula taken from a paper is tested in at least two independent ways: a closed form or a
@@ -79,7 +79,7 @@ From `packages/qassian`:
 
 ```bash
 uv run pytest --cov                                  # the suite; coverage floor 90 %
-uv run pytest --runslow                              # also the long numerical tests
+uv run pytest --runslow                              # also tests marked slow (none yet)
 uv run pytest tests/contract -m qttlind
 uv run pytest tests/contract -m "thewalrus or mrmustard" -rs -p no:cacheprovider
 uv run python tools/check_doc_examples.py
@@ -90,7 +90,7 @@ uv run python tools/build_test_catalog.py --check
 
 | Marker | Meaning |
 | --- | --- |
-| `slow` | long numerical test, skipped unless `--runslow` |
+| `slow` | long numerical test, skipped unless `--runslow`; reserved, no test carries it yet |
 | `qttlind` | compares with qttlind; skipped when it is not installed |
 | `thewalrus` | compares with The Walrus; skipped when it is not installed |
 | `mrmustard` | compares with MrMustard through the bridge; skipped when its environment is absent |

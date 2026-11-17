@@ -1,8 +1,10 @@
 """Operations of the intermediate representation: what to do, not how (no physics here).
 
 An :class:`Op` is a frozen value: a registered ``name``, its ``params`` (numbers, complex numbers,
-arrays or free :class:`Parameter` placeholders), the ``modes`` it acts on, and provenance used by
-the noise ledger (``component``, ``noise_kind``). The registry :data:`SPECS` fixes, for every name,
+arrays, free :class:`Parameter` placeholders, or polynomials of earlier outcomes,
+:class:`~qassian.ir.expr.Poly`), the ``modes`` it acts on, provenance used by the noise ledger
+(``component``, ``noise_kind``) and, for a measurement, a ``label`` by which later operations refer to
+its outcome. The registry :data:`SPECS` fixes, for every name,
 its kind, number of modes, parameter names, defaults and checks; constructing an :class:`Op`
 validates against it. Backends (``qassian.backends``) decide what each name *means*; parameter
 conventions are those of CONVENTIONS.md (the gate table, channels, measurements).
@@ -18,6 +20,7 @@ from typing import Any
 import numpy as np
 
 from ..errors import InputError, ShapeError
+from .expr import Poly, Ref
 
 __all__ = ["KINDS", "SPECS", "Op", "OpSpec", "Parameter", "op"]
 
@@ -32,14 +35,15 @@ class Parameter:
     Parameters
     ----------
     name
-        Identifier (letters, digits, ``_``).
+        A Python identifier (letters, digits and ``_``, not starting with a digit; non-ASCII letters
+        such as ``θ`` are allowed).
     """
 
     name: str
 
     def __post_init__(self) -> None:
-        if not isinstance(self.name, str) or not self.name.replace("_", "a").isalnum() or self.name[0].isdigit():
-            raise InputError(f"parameter name must be an identifier, got {self.name!r}")
+        if not isinstance(self.name, str) or not self.name.isidentifier():
+            raise InputError(f"parameter name must be a Python identifier, got {self.name!r}")
 
     def __repr__(self) -> str:
         return f"Parameter({self.name!r})"
@@ -97,7 +101,8 @@ def _int(lo: int) -> Check:
 @dataclass(frozen=True)
 class OpSpec:
     """Registry entry: ``kind``, number of modes (``None``: any, fixed by an array parameter),
-    parameter checks and defaults, and whether the operation keeps states Gaussian."""
+    parameter checks and defaults, whether the operation keeps states Gaussian, and the parameters
+    that may depend on earlier outcomes (``controlled``, decision D18)."""
 
     kind: str
     num_modes: int | None
@@ -105,6 +110,7 @@ class OpSpec:
     defaults: Mapping[str, Any] = field(default_factory=dict)
     gaussian: bool = True
     doc: str = ""
+    controlled: tuple[str, ...] = ()
 
 
 _ANGLE = _real()
@@ -123,17 +129,28 @@ SPECS: Mapping[str, OpSpec] = {
     "Fock": OpSpec("prepare", 1, {"n": _int(0)}, gaussian=False, doc="|n⟩"),
     # gates
     "D": OpSpec("gate", 1, {"alpha": _complex}, doc="displacement D(α)"),
-    "R": OpSpec("gate", 1, {"theta": _ANGLE}, doc="rotation exp(iθn)"),
-    "S": OpSpec("gate", 1, {"r": _R, "phi": _ANGLE}, {"phi": 0.0}, doc="squeezing S(r, φ)"),
-    "P": OpSpec("gate", 1, {"s": _R}, doc="shear exp(i s x²/2)"),
+    "X": OpSpec("gate", 1, {"s": _R}, doc="quadrature shift exp(−i s p): x → x + s", controlled=("s",)),
+    "Z": OpSpec("gate", 1, {"t": _R}, doc="quadrature shift exp(i t x): p → p + t", controlled=("t",)),
+    "R": OpSpec("gate", 1, {"theta": _ANGLE}, doc="rotation exp(iθn)", controlled=("theta",)),
+    "S": OpSpec("gate", 1, {"r": _R, "phi": _ANGLE}, {"phi": 0.0}, doc="squeezing S(r, φ)", controlled=("r", "phi")),
+    "P": OpSpec("gate", 1, {"s": _R}, doc="shear exp(i s x²/2)", controlled=("s",)),
     "F": OpSpec("gate", 1, {}, doc="Fourier R(π/2)"),
-    "BS": OpSpec("gate", 2, {"theta": _ANGLE, "phi": _ANGLE}, {"phi": 0.0}, doc="beam splitter BS(θ, φ)"),
-    "S2": OpSpec("gate", 2, {"r": _R, "phi": _ANGLE}, {"phi": 0.0}, doc="two-mode squeezing S2(r, φ)"),
-    "CZ": OpSpec("gate", 2, {"g": _R}, doc="exp(i g x_a x_b)"),
-    "CX": OpSpec("gate", 2, {"g": _R}, doc="exp(−i g x_a p_b)"),
+    "BS": OpSpec(
+        "gate",
+        2,
+        {"theta": _ANGLE, "phi": _ANGLE},
+        {"phi": 0.0},
+        doc="beam splitter BS(θ, φ)",
+        controlled=("theta", "phi"),
+    ),
+    "S2": OpSpec(
+        "gate", 2, {"r": _R, "phi": _ANGLE}, {"phi": 0.0}, doc="two-mode squeezing S2(r, φ)", controlled=("r", "phi")
+    ),
+    "CZ": OpSpec("gate", 2, {"g": _R}, doc="exp(i g x_a x_b)", controlled=("g",)),
+    "CX": OpSpec("gate", 2, {"g": _R}, doc="exp(−i g x_a p_b)", controlled=("g",)),
     "Interferometer": OpSpec("gate", None, {"U": _matrix("complex")}, doc="a_j → Σ U_jk a_k"),
     "Symplectic": OpSpec("gate", None, {"S": _matrix("real")}, doc="general Gaussian unitary"),
-    "Kerr": OpSpec("gate", 1, {"kappa": _R}, gaussian=False, doc="exp(iκ n²)"),
+    "Kerr": OpSpec("gate", 1, {"kappa": _R}, gaussian=False, doc="exp(iκ n²)", controlled=("kappa",)),
     # channels
     "Loss": OpSpec("channel", 1, {"eta": _ETA, "nbar": _NBAR}, {"nbar": 0.0}, doc="transmissivity η"),
     "Amplifier": OpSpec("channel", 1, {"gain": _real(1.0), "nbar": _NBAR}, {"nbar": 0.0}, doc="gain G"),
@@ -146,6 +163,7 @@ SPECS: Mapping[str, OpSpec] = {
         {"phi": _ANGLE, "efficiency": _EFF, "electronic": _real(0.0), "outcome": _optional(_real())},
         {"phi": 0.0, "efficiency": 1.0, "electronic": 0.0, "outcome": None},
         doc="x_φ",
+        controlled=("phi",),
     ),
     "Heterodyne": OpSpec(
         "measure",
@@ -176,7 +194,9 @@ _ARRAY_MODES = {"Interferometer": lambda a: a.shape[0], "Symplectic": lambda a: 
 
 
 def _freeze(v: Any) -> Any:
-    if isinstance(v, Parameter) or v is None:
+    if isinstance(v, Poly) and not v.refs:  # a constant expression is just its value
+        return v.constant
+    if isinstance(v, (Parameter, Poly)) or v is None:
         return v
     if isinstance(v, (np.ndarray, list, tuple)):
         a = np.array(v)
@@ -210,6 +230,9 @@ class Op:
         Hardware component it models (noise ledger), e.g. ``"OPO escape"``.
     noise_kind
         Kind of imperfection for the ledger (``"loss"``, ``"electronic"``, …).
+    label
+        For a measurement: the name by which later operations refer to its outcome
+        (:func:`~qassian.ir.ref`); a Python identifier.
     """
 
     name: str
@@ -217,6 +240,7 @@ class Op:
     modes: tuple[int, ...]
     component: str = ""
     noise_kind: str = ""
+    label: str = ""
 
     def __post_init__(self) -> None:
         spec = SPECS.get(self.name)
@@ -233,22 +257,34 @@ class Op:
         frozen = {}
         for key in spec.checks:  # registry order
             v = _freeze(values[key])
-            if not isinstance(v, Parameter):
+            if isinstance(v, Poly):
+                if key not in spec.controlled:
+                    allowed = f"; those of {self.name} that may: {list(spec.controlled)}" if spec.controlled else ""
+                    raise InputError(f"{self.name}: parameter {key!r} cannot depend on measurement outcomes{allowed}")
+            elif not isinstance(v, Parameter):
                 msg = spec.checks[key](v)
                 if msg:
                     raise InputError(f"{self.name}: parameter {key!r} {msg}")
             frozen[key] = v
+        if any(isinstance(m, (bool, np.bool_)) or not isinstance(m, (int, np.integer)) for m in self.modes):
+            raise InputError(f"{self.name}: modes must be integers, got {self.modes}")
         modes = tuple(int(m) for m in self.modes)
         if any(m < 0 for m in modes) or len(set(modes)) != len(modes) or not modes:
             raise InputError(f"{self.name}: modes must be distinct non-negative integers, got {self.modes}")
         expected = spec.num_modes
         if expected is None:
-            arr = next(v for v in frozen.values() if isinstance(v, np.ndarray))
+            arr = next((v for v in frozen.values() if isinstance(v, np.ndarray)), None)
+            if arr is None:  # the matrix fixes the number of modes, so it cannot be left free
+                raise InputError(f"{self.name}: the matrix parameter cannot be a free Parameter")
             expected = _ARRAY_MODES[self.name](arr)
             if self.name == "Symplectic" and arr.shape[0] % 2:
                 raise ShapeError("Symplectic: S must be 2m x 2m")
         if len(modes) != expected:
             raise ShapeError(f"{self.name} acts on {expected} mode(s), got modes {modes}")
+        if self.label and (spec.kind != "measure" or not isinstance(self.label, str) or not self.label.isidentifier()):
+            raise InputError(
+                f"{self.name}: only a measurement has a label, and it must be an identifier; got {self.label!r}"
+            )
         object.__setattr__(self, "params", frozen)
         object.__setattr__(self, "modes", modes)
 
@@ -261,6 +297,22 @@ class Op:
     def kind(self) -> str:
         """``"prepare"``, ``"gate"``, ``"channel"`` or ``"measure"``."""
         return self.spec.kind
+
+    @property
+    def references(self) -> frozenset[Ref]:
+        """The earlier outcomes that the parameters of this operation depend on."""
+        return frozenset().union(*(v.refs for v in self.params.values() if isinstance(v, Poly)))
+
+    def resolve(self, values: Mapping[Ref, float]) -> Op:
+        """A copy with every expression replaced by its value for the given outcomes (and validated).
+
+        Parameters
+        ----------
+        values
+            ``{Ref: value}`` for every outcome in :attr:`references`.
+        """
+        params = {k: v.evaluate(values) if isinstance(v, Poly) else v for k, v in self.params.items()}
+        return Op(self.name, params, self.modes, self.component, self.noise_kind, self.label)
 
     @property
     def free_parameters(self) -> frozenset[str]:
@@ -278,16 +330,17 @@ class Op:
         params = {
             k: values[v.name] if isinstance(v, Parameter) and v.name in values else v for k, v in self.params.items()
         }
-        return Op(self.name, params, self.modes, self.component, self.noise_kind)
+        return Op(self.name, params, self.modes, self.component, self.noise_kind, self.label)
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Op):
             return NotImplemented
-        if (self.name, self.modes, self.component, self.noise_kind) != (
+        if (self.name, self.modes, self.component, self.noise_kind, self.label) != (
             other.name,
             other.modes,
             other.component,
             other.noise_kind,
+            other.label,
         ):
             return False
         for k, v in self.params.items():
@@ -311,11 +364,15 @@ class Op:
         for k, v in self.params.items():
             parts.append(f"{k}=<{v.shape[0]}x{v.shape[1]}>" if isinstance(v, np.ndarray) else f"{k}={v!r}")
         tag = f", component={self.component!r}" if self.component else ""
+        tag += f", label={self.label!r}" if self.label else ""
         return f"{self.name}({', '.join(parts)}) on {list(self.modes)}{tag}"
 
 
-def op(name: str, modes: int | Sequence[int], component: str = "", noise_kind: str = "", **params: Any) -> Op:
-    """Build an :class:`Op`: ``op("S", 0, r=0.5)``, ``op("BS", (0, 1), theta=math.pi / 4)``.
+def op(
+    name: str, modes: int | Sequence[int], component: str = "", noise_kind: str = "", label: str = "", **params: Any
+) -> Op:
+    """Build an :class:`Op`: ``op("S", 0, r=0.5)``, ``op("Homodyne", 1, label="m")``,
+    ``op("X", 2, s=ref("m"))``.
 
     Parameters
     ----------
@@ -325,8 +382,10 @@ def op(name: str, modes: int | Sequence[int], component: str = "", noise_kind: s
         Mode index or indices.
     component, noise_kind
         Provenance for the noise ledger.
+    label
+        Label of a measurement's outcome.
     **params
         Parameter values.
     """
-    ms = (int(modes),) if isinstance(modes, (int, np.integer)) else tuple(modes)
-    return Op(name, params, ms, component, noise_kind)
+    ms = tuple(modes) if isinstance(modes, (Sequence, np.ndarray)) else (modes,)
+    return Op(name, params, ms, component, noise_kind, label)

@@ -43,6 +43,7 @@ __all__ = [
     "DB_PER_NEPER",
     "HBAR",
     "VACUUM_VARIANCE",
+    "alpha_from_shift",
     "beamsplitter",
     "complex_basis",
     "convert_hbar",
@@ -64,6 +65,7 @@ __all__ = [
     "r_from_db",
     "rotation",
     "shear",
+    "shift_from_alpha",
     "squeezing",
     "symplectic_from_bogoliubov",
     "to_snu",
@@ -368,6 +370,36 @@ def displacement_vector(alpha: complex | Sequence[complex]) -> FloatArray:
     if a.ndim != 1 or not np.all(np.isfinite(a)):
         raise InputError(f"alpha must be finite complex number(s) in a 1-D sequence, got {alpha!r}")
     return math.sqrt(2) * np.concatenate([a.real, a.imag])
+
+
+def alpha_from_shift(dx: float, dp: float) -> complex:
+    """Amplitude ``α`` of the displacement that shifts the quadratures by ``(dx, dp)``.
+
+    ``D(α)`` shifts the mean by ``√2 (Re α, Im α)`` (:func:`displacement_vector`), so
+    ``α = (dx + i dp)/√2``. The quadrature shifts ``X(s) = exp(−i s p)`` and ``Z(t) = exp(i t x)`` of
+    measurement-based computing are ``D(α_from_shift(s, 0))`` and ``D(α_from_shift(0, t))``.
+
+    Parameters
+    ----------
+    dx, dp
+        Shifts of ``x`` and ``p`` (ħ = 1 units).
+    """
+    return complex(_finite("dx", dx), _finite("dp", dp)) / math.sqrt(2)
+
+
+def shift_from_alpha(alpha: complex) -> tuple[float, float]:
+    """Quadrature values ``(√2 Re α, √2 Im α)`` of a complex amplitude: the inverse of
+    :func:`alpha_from_shift`, and the two quadratures of a heterodyne outcome ``α``.
+
+    Parameters
+    ----------
+    alpha
+        Complex amplitude.
+    """
+    a = complex(alpha)
+    if not math.isfinite(abs(a)):
+        raise InputError(f"alpha must be a finite complex number, got {alpha!r}")
+    return math.sqrt(2) * a.real, math.sqrt(2) * a.imag
 
 
 def rotation(theta: float) -> FloatArray:

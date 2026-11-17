@@ -26,14 +26,14 @@ import numpy as np
 from ..core import linalg as la
 from ..errors import CutoffWarning, InputError
 from ..gaussian import symplectic as sy
-from ..ir import Op, Program
-from .base import Outcome, Result, check_runnable, require_rng
+from ..ir import Op, Program, Ref
+from .base import Outcome, Result, check_runnable, labelled_values, require_rng, resolve
 
 __all__ = ["FockBackend", "FockState"]
 
 _SUPPORTED = (
     "Vacuum", "Coherent", "Squeezed", "Thermal", "Fock",
-    "D", "R", "S", "P", "F", "BS", "S2", "CZ", "CX", "Interferometer", "Symplectic", "Kerr",
+    "D", "X", "Z", "R", "S", "P", "F", "BS", "S2", "CZ", "CX", "Interferometer", "Symplectic", "Kerr",
     "Loss", "Amplifier", "AdditiveNoise", "PhaseNoise",
     "Homodyne", "Heterodyne", "PNR", "Threshold",
 )  # fmt: skip
@@ -203,6 +203,10 @@ class FockBackend:
     def _unitary(self, o: Op) -> np.ndarray:
         p, a, ad, x, pp, I = o.params, self._a, self._ad, self._x, self._p, self._I
         name = o.name
+        if name == "X":  # exp(−i s p)
+            return self._gate(-1j * p["s"] * pp)
+        if name == "Z":  # exp(i t x)
+            return self._gate(1j * p["t"] * x)
         if name == "D":
             al = complex(p["alpha"])
             return self._gate(al * ad - np.conj(al) * a)
@@ -359,8 +363,10 @@ class FockBackend:
         for m in range(M):
             t, live = self._add_mode(t, live, vac, m)
         outcomes: list[Outcome] = []
+        values: dict[Ref, float] = {}  # labelled outcomes so far, for feed-forward
         warned = False
         for k, o in enumerate(program.ops):
+            o = resolve(o, k, values)
             if o.kind == "prepare":
                 m0 = o.modes[0]
                 if m0 in live:
@@ -371,7 +377,8 @@ class FockBackend:
             elif o.kind == "measure":
                 assert t is not None
                 t, value, density = self._measure(t, o, live.index(o.modes[0]), rng)
-                outcomes.append(Outcome(k, o.name, o.modes, value, density, o.params["outcome"] is not None))
+                outcomes.append(Outcome(k, o.name, o.modes, value, density, o.params["outcome"] is not None, o.label))
+                values.update(labelled_values(o, value))
                 live = [x for x in live if x != o.modes[0]]
             else:
                 assert t is not None

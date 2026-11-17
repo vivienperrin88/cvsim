@@ -1,4 +1,10 @@
-"""qassian.ir: operations, programs, binding, JSON round trips, validation."""
+"""qassian.ir: operations, programs, binding, JSON round trips, validation; expressions of outcomes.
+
+Expressions (polynomials of labelled outcomes, decisions D10 and D18) are checked against values
+computed by hand from their definition; programs with feed-forward against the validation rules
+of the module docstring of ``qassian.ir.program``; schema ``/1`` against a program written in that
+form by hand.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +17,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from qassian.errors import InputError, ShapeError
-from qassian.ir import SCHEMA, SPECS, Mode, Op, Parameter, Program, op
+from qassian.ir import SCHEMA, SPECS, Mode, Op, Parameter, Poly, Program, Ref, op, ref
 
 SETTINGS = settings(max_examples=60, deadline=None)
 
@@ -23,6 +29,7 @@ _VALUES = {
     "nbar": 0.2,
     "n": 2,
     "theta": 0.5,
+    "t": -0.3,
     "s": -0.3,
     "g": 0.6,
     "kappa": 0.1,
@@ -49,12 +56,27 @@ def sample_op(name: str, first_mode: int, rng: np.random.Generator) -> Op:
 
 
 @st.composite
+def polynomials(draw, labels=("a", "b")):
+    """Random polynomials of the outcomes ``labels`` (degree up to 3, a few terms)."""
+    m = [ref(label) for label in labels]
+    poly = Poly({(): draw(st.floats(-2, 2))})
+    for _ in range(draw(st.integers(0, 3))):
+        term = draw(st.floats(-2, 2))
+        for _ in range(draw(st.integers(1, 3))):
+            term = term * m[draw(st.integers(0, len(m) - 1))]
+        poly = poly + term
+    return poly
+
+
+@st.composite
 def programs(draw):
     rng = np.random.default_rng(draw(st.integers(0, 2**32 - 1)))
     names = draw(st.lists(st.sampled_from(sorted(n for n in SPECS if SPECS[n].kind != "measure")), max_size=8))
     ops = [sample_op(n, 0, rng) for n in names]
     if draw(st.booleans()):
-        ops.append(op("Homodyne", 2, phi=draw(st.floats(-3, 3)), outcome=draw(st.floats(-2, 2))))
+        ops.append(op("Homodyne", 2, phi=draw(st.floats(-3, 3)), outcome=draw(st.floats(-2, 2)), label="m"))
+        if draw(st.booleans()):
+            ops.append(op("X", 0, s=draw(polynomials(["m"]))))
     if draw(st.booleans()):
         ops.append(op("S", 1, r=Parameter("r_free")))
     return Program(3, ops, name=draw(st.sampled_from(["", "test"])))
@@ -94,6 +116,10 @@ class TestOps:
             (lambda: op("Symplectic", (0,), S=np.eye(3)), ShapeError, "2m"),
             (lambda: op("Symplectic", (0,), S=np.eye(2) * 1j), InputError, "real"),
             (lambda: Parameter("1x"), InputError, "identifier"),
+            (lambda: Parameter("a-b"), InputError, "identifier"),
+            (lambda: op("Interferometer", (0, 1), U=Parameter("u")), InputError, "cannot be a free"),
+            (lambda: op("R", True, theta=0.1), InputError, "integers"),
+            (lambda: op("R", 0.0, theta=0.1), InputError, "integers"),
         ],
     )
     def test_validation(self, call, exc, match):
@@ -196,6 +222,37 @@ class TestProgram:
         with pytest.raises(InputError, match="decode"):
             Program.from_dict(bad)
 
+    def test_json_rejects_malformed_structure(self):
+        """A program that is not an object, or whose modes or operations are missing, of the wrong type or incomplete,
+        raises InputError naming the place instead of a KeyError or TypeError."""
+        good = (Program(1) >> op("R", 0, theta=0.1)).to_dict()
+        cases = [
+            ([1], "JSON object"),
+            ({"schema": SCHEMA}, "'modes'"),
+            ({**good, "modes": ["a"]}, "'modes'"),
+            ({**good, "modes": [{"description": "no name"}]}, "mode 0: missing 'name'"),
+            ({**good, "ops": [{"name": "R", "params": {"theta": 0.1}}]}, "operation 0: missing 'modes'"),
+            ({**good, "ops": [{"name": "R", "modes": [0], "params": [0.1]}]}, "'params' has the wrong type"),
+            ({**good, "ops": [{"name": 3, "modes": [0]}]}, "'name' has the wrong type"),
+            ({**good, "name": 5}, "'name' has the wrong type"),
+        ]
+        for data, message in cases:
+            with pytest.raises(InputError, match=message):
+                Program.from_dict(data)
+
+    def test_schema_1_is_still_read(self):
+        """A program written by hand in schema qassian.ir/1 (no labels, no expressions) is read, and written back as
+        /2."""
+        text = (
+            '{"schema": "qassian.ir/1", "name": "old", "modes": [{"name": "a", "description": ""}],'
+            ' "ops": [{"name": "S", "modes": [0], "params": {"r": 0.3, "phi": 0.0}},'
+            ' {"name": "Homodyne", "modes": [0], "params": {"phi": 0.5, "efficiency": 1.0, "electronic": 0.0,'
+            ' "outcome": 0.2}}]}'
+        )
+        p = Program.from_json(text)
+        assert p == Program(["a"], [op("S", 0, r=0.3), op("Homodyne", 0, phi=0.5, outcome=0.2)], name="old")
+        assert p.to_dict()["schema"] == SCHEMA == "qassian.ir/2"
+
     def test_provenance_survives_json(self):
         """The component label of an operation, used by the noise ledger, is kept through JSON."""
         p = Program(1) >> op("Loss", 0, eta=0.9, component="detector", noise_kind="loss")
@@ -273,3 +330,139 @@ class TestProgramValidationAndEquality:
         assert p.name == "probe"
         assert p == Program(1, name="probe") and p != Program(1)
         assert p.__eq__(3) is NotImplemented
+
+
+# ------------------------------------------------------------------------------- expressions of outcomes
+class TestExpressions:
+    def test_arithmetic_against_hand_values(self):
+        """Sums, products, powers, negation and division of references evaluate to the values computed by hand
+        at a = 0.7, b = −1.3, h.x = 0.4."""
+        a, b, hx = ref("a"), ref("b"), ref("h", "x")
+        values = {Ref("a"): 0.7, Ref("b"): -1.3, Ref("h", "x"): 0.4}
+        cases = [
+            (2 * a + 1, 2.4),
+            ((2 * a + 1) ** 2, 2.4**2),
+            ((a - b) * (a + b), 0.7**2 - 1.3**2),
+            (1 - a / 2 + 3 * a * b * hx, 1 - 0.35 + 3 * 0.7 * -1.3 * 0.4),
+            (-(a**3) + 0.5, -(0.7**3) + 0.5),
+            (a**0, 1.0),
+        ]
+        for poly, expected in cases:
+            assert poly.evaluate(values) == pytest.approx(expected, rel=1e-14)
+
+    def test_structure(self):
+        """Like terms are collected and zero terms dropped; degree, affinity, references and the constant term are
+        read from the terms; printing lists the terms in order; equal polynomials hash alike and a polynomial is
+        never equal to a number."""
+        a, b = ref("a"), ref("b")
+        p = (a + b) ** 2 - a * a - b * b  # = 2ab
+        assert p == 2 * a * b and p.degree == 2 and not p.is_affine
+        assert p.refs == {Ref("a"), Ref("b")}
+        assert (a - a + 3).refs == frozenset() and (a - a + 3).constant == 3.0 and (a - a + 3).degree == 0
+        assert (0.5 - 2 * a).is_affine and str(0.5 - 2 * a) == "0.5 - 2*a"
+        assert str(ref("h", "p") ** 2) == "h.p^2" and str(a - a) == "0"
+        assert str(1 - a) == "1 - a" and repr(1 - a) == "Poly(1 - a)"
+        assert (1 - a).terms == (((), 1.0), (((Ref("a"), 1),), -1.0))
+        assert hash(a + b) == hash(b + a) and (a == 1.0) is False
+
+    @SETTINGS
+    @given(poly=polynomials(), a=st.floats(-2, 2), b=st.floats(-2, 2))
+    def test_json_round_trip(self, poly, a, b):
+        """A random polynomial written to JSON and read back is equal to the original and has the same value."""
+        back = Poly.from_json(json.loads(json.dumps(poly.to_json())))
+        assert back == poly
+        values = {Ref("a"): a, Ref("b"): b}
+        assert back.evaluate(values) == poly.evaluate(values)
+
+    @pytest.mark.parametrize(
+        ("call", "match"),
+        [
+            (lambda: ref("a") + 1j, "real number"),
+            (lambda: ref("a") * True, "real number"),
+            (lambda: ref("a") + math.nan, "finite"),
+            (lambda: ref("a") ** -1, "non-negative integer"),
+            (lambda: ref("a") ** 0.5, "non-negative integer"),
+            (lambda: ref("a") / 0, "zero"),
+            (lambda: ref("1a"), "identifier"),
+            (lambda: ref("h", "q"), "quadrature"),
+            (lambda: ref("a").evaluate({}), "no value"),
+            (lambda: Poly.from_json([[1.0, [["a", "", "two"]]]]), "decode"),
+            (lambda: Poly({((Ref("a"), 0),): 1.0}), "positive power"),
+        ],
+    )
+    def test_invalid(self, call, match):
+        """Complex, boolean and non-finite numbers, negative or fractional powers, division by zero, bad labels and
+        quadratures, missing values and undecodable JSON raise InputError naming the problem."""
+        with pytest.raises(InputError, match=match):
+            call()
+
+
+class TestFeedforwardPrograms:
+    def test_references_and_properties(self):
+        """References to earlier labelled outcomes are accepted; the program lists its labels, says it has
+        feed-forward, and whether all of it is affine and acts through X and Z."""
+        base = Program(3) >> op("Homodyne", 0, label="m", outcome=0.1) >> op("Heterodyne", 1, label="h", outcome=0.2j)
+        affine = base >> op("X", 2, s=0.5 * ref("m") + ref("h", "x")) >> op("Z", 2, t=-ref("h", "p"))
+        assert affine.labels == ("m", "h") and affine.has_feedforward and affine.feedforward_is_affine
+        assert not (affine >> op("R", 2, theta=ref("m"))).feedforward_is_affine  # a rotation, not a shift
+        assert not (affine >> op("X", 2, s=ref("m") ** 2)).feedforward_is_affine  # quadratic
+        assert not base.has_feedforward and base.feedforward_is_affine
+        adaptive = base >> op("Homodyne", 2, phi=0.3 * ref("m"), label="last")
+        assert adaptive.labels == ("m", "h", "last")
+
+    def test_constant_expressions_are_numbers(self):
+        """An expression whose terms cancel is stored as its value, so the operation has no reference."""
+        o = op("R", 0, theta=ref("m") - ref("m") + 0.3)
+        assert o.params["theta"] == 0.3 and not o.references
+
+    def test_resolution_is_validated(self):
+        """Resolving an expression to a value that is not finite raises InputError naming the parameter, or saying
+        that the expression overflows."""
+        o = op("X", 0, s=ref("m") ** 3)
+        assert o.resolve({Ref("m"): 2.0}).params["s"] == 8.0
+        with pytest.raises(InputError, match="'s'"):
+            op("X", 0, s=ref("m") + ref("n")).resolve({Ref("m"): 1e308, Ref("n"): 1e308})  # the sum is inf
+        with pytest.raises(InputError, match="overflows"):
+            o.resolve({Ref("m"): 1e200})  # the power raises OverflowError
+
+    @pytest.mark.parametrize(
+        ("build", "match"),
+        [
+            (lambda: Program(2) >> op("X", 1, s=ref("m")) >> op("Homodyne", 0, label="m"), "no earlier measurement"),
+            (lambda: Program(2) >> op("X", 1, s=ref("nobody")), "no earlier measurement"),
+            (lambda: Program(2) >> op("Homodyne", 0, label="m") >> op("Homodyne", 1, label="m"), "already used"),
+            (lambda: Program(2) >> op("Heterodyne", 0, label="h") >> op("X", 1, s=ref("h")), "ref\\(label, 'x'\\)"),
+            (lambda: Program(2) >> op("Homodyne", 0, label="m") >> op("X", 1, s=ref("m", "x")), "without a quadrature"),
+            (lambda: op("Homodyne", 0, phi=ref("m"), label="m"), None),  # allowed alone; refused in a program below
+            (lambda: Program(1) >> op("Homodyne", 0, phi=ref("m"), label="m"), "no earlier measurement"),
+            (lambda: op("D", 0, alpha=ref("m")), "cannot depend on measurement outcomes"),
+            (lambda: op("Loss", 0, eta=ref("m")), "cannot depend"),
+            (lambda: op("Squeezed", 0, r=ref("m")), "cannot depend"),
+            (lambda: op("Homodyne", 0, efficiency=ref("m")), "those of Homodyne that may: \\['phi'\\]"),
+            (lambda: op("R", 0, theta=0.1, label="m"), "only a measurement has a label"),
+            (lambda: op("Homodyne", 0, label="not ok"), "identifier"),
+        ],
+    )
+    def test_invalid(self, build, match):
+        """References to later or unknown outcomes, repeated labels, a heterodyne outcome without its quadrature or
+        another one with a quadrature, expressions in parameters that cannot be controlled, and labels on
+        operations that are not measurements raise InputError naming the problem."""
+        if match is None:
+            build()
+            return
+        with pytest.raises(InputError, match=match):
+            build()
+
+    def test_json_keeps_labels_and_expressions(self):
+        """Labels and expressions are written as schema /2 and read back equal."""
+        p = (
+            Program(2)
+            >> op("S2", (0, 1), r=0.4)
+            >> op("Homodyne", 0, label="m", outcome=0.3)
+            >> op("X", 1, s=1.5 * ref("m") - 0.2)
+            >> op("Homodyne", 1, phi=ref("m") ** 2, label="final")
+        )
+        data = json.loads(p.to_json())
+        assert data["schema"] == "qassian.ir/2" and data["ops"][1]["label"] == "m"
+        assert "poly" in data["ops"][2]["params"]["s"]
+        assert Program.from_dict(data) == p

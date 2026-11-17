@@ -141,6 +141,27 @@ What neither library offers is checked against closed forms and the independent 
 
 No upstream issue was found in S11.
 
+## S12: feed-forward
+
+None of the references runs a program whose parameters depend on outcomes: MrMustard 0.7.3, The
+Walrus and qttlind condition a state on a given outcome but have no classical control. The
+comparison is therefore made at fixed outcomes, and the rest is checked against closed forms and the
+Fock backend (an independent engine: density matrices, gates from their generators, projections on
+quadrature eigenstates).
+
+| Comparison | Test | Agreement |
+| --- | --- | --- |
+| Teleportation of a coherent state: MrMustard conditions the state on the two homodyne outcomes, the correction is applied to its result by hand; qassian runs the program with its expressions (unit gain and gain `tanh r`) | `test_contract_feedforward.py` | `O(e^{−2r})` of MrMustard's homodyne squeezing (`r = 10`) |
+| The same programs on qttlind's engine (backend switch, decision D2) | `test_feedforward.py` | 1e-12 |
+
+| Feature | Check | Agreement |
+| --- | --- | --- |
+| Gain `tanh r` teleportation | closed form `\|tanh(r) α⟩` for any outcome, post-selected or sampled; Fock backend at cutoff 12 | 1e-12; Fock 1e-8 (measured 1.1e-9) |
+| Unit-gain teleportation | ideal limit, error falling by `e²` per unit of `r`; averaged over 1000 sampled runs, input plus `e^{−2r}` per quadrature | within 5 %; 5σ |
+| One-edge CZ wire | ideal limit `S(ln w) F`, error `∝ e^{−2r}`; Fock backend | within 5 %; 1e-8 |
+| Adaptive homodyne angle (quadratic in an earlier outcome), heterodyne quadratures, photon counts | the same measurement chained by hand with the value computed from the definition; displaced single photon `⟨n⟩ = 1 + s²/2` | 1e-12; Fock 5e-9 (measured 7.7e-10) |
+| Expressions and schema `/2` | arithmetic against values computed by hand; JSON round trips of random polynomials and programs; a `/1` program written by hand | exact |
+
 ## Only in qassian, and how it is checked
 
 | Feature | Check |
@@ -152,6 +173,7 @@ No upstream issue was found in S11.
 | `NoiseLedger` | exact sum identity and direct application on Hypothesis chains |
 | Detector efficiency and electronic noise, local oscillator in any mode, joint sampling | explicit optical models (loss + noise + ideal homodyne; the eight-port heterodyne), Fock oracle |
 | JSA, Schmidt supermodes, SPOPO, waveguide, excess noise, calibration (S11) | closed forms and `qassian.reference.sources`, see "S11: sources" |
+| Feed-forward: outcome-dependent parameters (S12) | closed forms, ideal limits and the Fock backend, see "S12: feed-forward" |
 
 ## Only in the references (for now)
 

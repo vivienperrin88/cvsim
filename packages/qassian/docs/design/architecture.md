@@ -281,6 +281,30 @@ gate green, review by the owner before the next session. Each session opens with
 whole repository.
 *Consequences.* Session numbers quoted in code and documentation refer to roadmap v2.
 
+### D18. Feed-forward expressions are polynomials of outcomes; Gaussianity is a property
+
+*Context.* D10 made classical control data, with affine expressions of outcomes and named
+non-linear functions. Affine expressions are enough for Gaussian measurement-based computing but
+not beyond: when a correction passes through a measurement that includes a cubic phase, the
+measurement parameters become quadratic in the earlier outcome
+(`M^{α,β,γ} X(s) = M^{α+2βs+3γs², β+3γs, γ}`, the standardisation rule of qlustrix's
+documentation), and deeper non-Gaussian gadgets give higher powers. The owner asked on 2026-11-17
+that the pattern language not be restricted to Gaussian MBQC.
+*Decision.* This extends D10. An expression is a polynomial of earlier outcomes with real
+coefficients. It may stand for any real parameter of a gate, Gaussian or not, and for the angle of
+a homodyne measurement; preparations, channels, detector parameters and matrices stay fixed.
+Backends evaluate expressions shot by shot, so a backend runs every program whose operations it
+supports, whatever its expressions. Whether a program's feed-forward is affine and acts only
+through displacements is a *property* of the program, used by the methods that need it (the exact
+Gaussian map of a pattern, S17), never a limit of the IR. Named non-linear functions remain the
+extension D10 describes.
+*Consequences.* Non-Gaussian patterns (cubic-phase gadgets, photon-counting measurements, GKP
+corrections) can be written in the IR when their operations arrive, without a new schema. A
+homodyne outcome enters expressions as a quadrature value in ħ = 1 units, a heterodyne outcome as
+its two quadratures, a photon count or a click as a number; displacements controlled by outcomes
+are the quadrature shifts `X(s)` and `Z(t)`, so that gains are those of the papers, without
+factors of √2.
+
 ## 5. Known deviations from this page
 
 Recorded by the audit of S00–S11; each is removed by the session named.

@@ -31,6 +31,8 @@ compare them with qttlind.
   | gate | generator | `U† a U` | `S` |
   | --- | --- | --- | --- |
   | `D(α)` | `exp(α a† − ᾱ a)` | `a + α` | `μ → μ + √2 (Re α, Im α)` |
+  | `X(s)` | `exp(−i s p)` | `a + s/√2` | `x → x + s`: `D(s/√2)` |
+  | `Z(t)` | `exp(i t x)` | `a + i t/√2` | `p → p + t`: `D(i t/√2)` |
   | `R(θ)` | `exp(iθ n)` | `e^{iθ} a` | counter-clockwise rotation |
   | `S(r, φ)` | `exp((z̄ a² − z a†²)/2)`, `z = r e^{iφ}` | `cosh r a − e^{iφ} sinh r a†` | `φ = 0`: `diag(e^{−r}, e^{r})`; `x_{φ/2}` squeezed |
   | `BS(θ, φ)` | `exp(θ(e^{iφ} a b† − e^{−iφ} a† b))` | `cos θ a − e^{−iφ} sin θ b` | transmissivity `cos²θ` |
@@ -50,6 +52,35 @@ compare them with qttlind.
   linear on probe states (a Kerr gate is rejected). It imports nothing from qassian.
 * **Contract** (`tests/contract`, marker `qttlind`): every rule above agrees with
   `qttlind.gaussian` to a few ulps (closed forms) or 1e-12 (short computations).
+
+## Feed-forward **[tested]**
+
+`qassian.ir.expr`, decisions D10 and D18. A measurement op may carry a `label`; `ref(label)` and
+arithmetic build a polynomial of earlier outcomes with real coefficients (`Poly`), accepted by the
+parameters an operation declares `controlled`: the real parameters of gates and the angle of a
+homodyne measurement. Preparations, channels, detector parameters, `D(α)` and matrices stay fixed.
+
+* **Value of an outcome in an expression**: homodyne, the measured quadrature `x_φ` in ħ = 1 units,
+  already divided by `√η` for a detector of efficiency `η`; heterodyne, its two quadratures
+  `ref(h, "x") = √2 Re α`, `ref(h, "p") = √2 Im α` (`shift_from_alpha`), a heterodyne outcome
+  having no single value; photon counting, the count; threshold detection, the click (0 or 1).
+* **Corrections are quadrature shifts**: `X(s)` and `Z(t)` (table above), so that a gain written in a
+  paper (`x → x + g m`) is the coefficient of the expression, without a factor of `√2`. `D(α)` cannot
+  depend on outcomes.
+* **References point backwards**: to a measurement earlier in the program; labels are unique; a
+  heterodyne outcome is referred to by one of its quadratures, every other outcome without one.
+* **Evaluation**: backends replace each expression by its value just before the operation runs
+  (shot by shot), and refuse a value the parameter does not accept, naming the operation.
+* **Affine feed-forward** (`Program.feedforward_is_affine`): every expression has degree at most one
+  and acts on `X` or `Z`; a Gaussian program with such feed-forward is a Gaussian map as a whole. It
+  is a property of the program, not a restriction of the IR.
+* **Teleportation** (the reference of the tests): input on mode 0, `S2(r)` on modes (1, 2),
+  `BS(π/4)` on (0, 1), homodyne of `x` on mode 1 (`u`) and of `p` on mode 0 (`v`), then
+  `X(g√2 u)` and `Z(g√2 v)` on mode 2. With `g = tanh r` a coherent input `|α⟩` leaves exactly
+  `|tanh(r) α⟩` for every outcome; with `g = 1` the output, averaged over outcomes, is the input
+  plus noise `e^{−2r}` per quadrature, and tends to the input as `r → ∞`.
+* **JSON**: schema `qassian.ir/2` writes `"label"` and `{"poly": [[coefficient, [[label, quadrature,
+  power], …]], …]}`; `qassian.ir/1` is still read.
 
 ## Symplectic library **[tested]**
 
@@ -214,6 +245,9 @@ fail with the printed version.
 | Mixed-state fidelity | L. Banchi, S. L. Braunstein, S. Pirandola, Phys. Rev. Lett. 115, 260501 (2015) | ħ = 1, xxpp; pure modes removed first (the closed form is singular at `ν = ½`) | checked against the Fock oracle; equation numbers not yet checked |
 | Rectangular mesh | W. R. Clements et al., Optica 3, 1460 (2016) | cell and phase conventions of "Decompositions" | reconstruction tests |
 | Waveguide with distributed loss | own derivation (`dV/dz = A V + V Aᵀ + (κ/2) I`) | — | Van Loan oracle `reference.sources.lossy_multimode_squeezer` |
+| Coherent-state teleportation, unit gain: output = input + `e^{−2r}` per quadrature | S. L. Braunstein, H. J. Kimble, Phys. Rev. Lett. 80, 869 (1998) | ħ = 1; corrections `X(√2 u)`, `Z(√2 v)` for the beam-splitter and two-mode-squeezing conventions above (derived in the guide book) | re-derived; Fock oracle, 5σ sampling and MrMustard; citation from memory, equation numbers not checked |
+| Teleportation with gain `tanh r` gives `\|tanh(r) α⟩` for every outcome | own derivation (Gaussian conditioning, guide book) | — | exact, Gaussian engines and Fock oracle |
+| One-edge CZ wire: output `X(m/w) S(ln w) F` applied to the input | own derivation; agrees with the teleportation formula in qlustrix's public documentation, in its conventions (`S(η)` stretches `q` by `η`) | `S(r)` with `r = ln w` | ideal limit, error `∝ e^{−2r}` |
 
 No error has been found in a cited paper so far.
 

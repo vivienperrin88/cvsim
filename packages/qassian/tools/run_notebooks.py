@@ -3,10 +3,12 @@
     uv run python tools/run_notebooks.py                 # all notebooks, quick mode
     uv run python tools/run_notebooks.py 06 08           # selected notebooks (by prefix)
     QASSIAN_PAPER_SIZE=1 uv run python tools/run_notebooks.py --timeout 36000
-    uv run python tools/run_notebooks.py --check         # execute, but do not write outputs
+    uv run python tools/run_notebooks.py --check         # execute, write nothing, fail on stale outputs
 
 Each notebook's ``checks`` dictionary (``name -> (error, tolerance)``), when it defines one, is
-verified after execution: the script fails if any error exceeds its tolerance.
+verified after execution: the script fails if any error exceeds its tolerance. With ``--check`` it
+also fails when the outputs it produces differ from the committed file (the committed outputs must
+be exactly what running the notebook gives; rerun without ``--check`` to refresh them).
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ assert not _bad, f"checks failed: {_bad}"
 
 
 def run(path: Path, timeout: int, write: bool) -> tuple[bool, float, str]:
+    committed = path.read_text(encoding="utf-8")
     nb = nbformat.read(path, as_version=4)
     probe = nbformat.v4.new_code_cell(CHECK_CELL)
     nb.cells.append(probe)
@@ -60,6 +63,8 @@ def run(path: Path, timeout: int, write: bool) -> tuple[bool, float, str]:
     nb.cells.pop()  # never save the probe
     if write and ok:
         nbformat.write(nb, path)
+    elif ok and nbformat.writes(nb) + "\n" != committed:
+        ok, summary = False, "outputs differ from the committed file: rerun tools/run_notebooks.py and commit"
     return ok, dt, summary or msg
 
 

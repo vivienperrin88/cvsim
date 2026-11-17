@@ -6,6 +6,8 @@
   not;
 * :func:`select_backend` / :func:`run` — the dispatcher: Gaussian programs go to the Gaussian
   backend, the others to the Fock backend.
+* :func:`labelled_values` / :func:`resolve` — feed-forward: the values expressions see for each
+  labelled outcome, and an operation with its expressions evaluated (used by every backend).
 
 This is the only subpackage that may import qttlind (``qassian._layers.QTTLIND_ALLOWED``).
 """
@@ -18,7 +20,7 @@ import numpy as np
 
 from ..errors import InputError
 from ..ir import Program
-from .base import Backend, Outcome, Result, check_runnable, require_rng
+from .base import Backend, Outcome, Result, check_runnable, labelled_values, require_rng, resolve
 from .fock import FockBackend, FockState
 from .gaussian import GaussianBackend
 
@@ -30,7 +32,9 @@ __all__ = [
     "Outcome",
     "Result",
     "check_runnable",
+    "labelled_values",
     "require_rng",
+    "resolve",
     "run",
     "select_backend",
 ]

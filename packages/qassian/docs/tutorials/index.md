@@ -14,6 +14,7 @@ notebooks/02_homodyne_and_heterodyne_with_a_real_detector
 notebooks/03_one_program_three_backends
 notebooks/04_heralded_single_photons
 notebooks/05_from_a_pump_spectrum_to_squeezed_supermodes
+notebooks/06_teleportation_with_feed_forward
 ```
 
 | Tutorial | Features | Guide page |
@@ -23,6 +24,7 @@ notebooks/05_from_a_pump_spectrum_to_squeezed_supermodes
 | One program on three backends | `ir.Program`, Gaussian engines, Fock backend, cutoff | [programs](../guide/programs.md) |
 | Heralded single photons | photon statistics, `herald`, detector efficiency and dark counts | [photon counting](../guide/photon_counting.md) |
 | From a pump spectrum to squeezed supermodes | JSA, supermodes, SPOPO, waveguide, calibration | [sources](../guide/sources.md) |
+| Teleporting a coherent state with feed-forward | labelled outcomes, expressions, `X` and `Z` corrections, gain, detector efficiency, the CZ wire | [feed-forward](../guide/feedforward.md) |
 
 Reproductions of published experiments arrive with the hardware layer; they will run in quick mode
 by default and at full size with `QASSIAN_PAPER_SIZE=1`.
