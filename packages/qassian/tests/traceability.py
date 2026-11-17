@@ -34,7 +34,7 @@ FEATURE_TESTS: dict[str, tuple[str, ...]] = {
     "backends": ("test_backends.py", "contract/test_contract_backends.py"),
     "photon_counting": ("test_photon.py", "contract/test_contract_photon.py"),
     "sources": ("test_jsa.py", "test_sources.py", "contract/test_contract_sources.py"),
-    "feedforward": ("test_feedforward.py",),
+    "feedforward": ("test_feedforward.py", "contract/test_contract_feedforward.py"),
 }
 
 #: Test modules about the package itself, not about a feature.

@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **515 test functions** in 26 modules,
-**875 cases** with their parametrisations (Hypothesis tests count
+The suite has **516 test functions** in 27 modules,
+**878 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -34,7 +34,7 @@ Columns of the tables:
 | `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 15 (26) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
-| `feedforward` | [programs.md](../guide/programs.md) | [`test_feedforward.py`](#test-feedforward) | 12 (16) | 0 (0) |
+| `feedforward` | [programs.md](../guide/programs.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 49 (115) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -96,6 +96,17 @@ Contract: qassian's conventions are qttlind's, number for number (CONVENTIONS.md
 | `test_db_per_neper` | The conversion from squeezing parameter r to decibels equals qttlind's. | qttlind | `tol=EXACT` | 1 |
 | `test_vacuum_variance` | The vacuum covariance is I/2 in both libraries (ħ = 1). | qttlind | `tol=0.0` | 1 |
 | `test_symplectic_eigenvalues` | core.linalg against qttlind.gaussian.phase_space (both via i V^{1/2} Ω V^{1/2}, written independently). | qttlind, property | `tol=1e-10 * c` | 1 |
+
+(contract-test-contract-feedforward)=
+## `contract/test_contract_feedforward.py`
+
+Contract: feed-forward (S12) against MrMustard 0.7.3 (marker `mrmustard`).
+
+1 test functions, 3 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_teleportation_conditioned_on_fixed_outcomes` | Teleportation of a coherent state through S2(r): MrMustard's state conditioned on the outcomes (u, v), shifted by the correction (g√2 u, g√2 v) computed by hand, equals the output of qassian's program, whose corrections are expressions of the labelled outcomes; for unit gain and for gain tanh r. | MrMustard | `tol=tol` | 3 |
 
 (contract-test-contract-measure)=
 ## `contract/test_contract_measure.py`
