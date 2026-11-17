@@ -94,6 +94,10 @@ class TestOps:
             (lambda: op("Symplectic", (0,), S=np.eye(3)), ShapeError, "2m"),
             (lambda: op("Symplectic", (0,), S=np.eye(2) * 1j), InputError, "real"),
             (lambda: Parameter("1x"), InputError, "identifier"),
+            (lambda: Parameter("a-b"), InputError, "identifier"),
+            (lambda: op("Interferometer", (0, 1), U=Parameter("u")), InputError, "cannot be a free"),
+            (lambda: op("R", True, theta=0.1), InputError, "integers"),
+            (lambda: op("R", 0.0, theta=0.1), InputError, "integers"),
         ],
     )
     def test_validation(self, call, exc, match):

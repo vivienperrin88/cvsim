@@ -32,14 +32,15 @@ class Parameter:
     Parameters
     ----------
     name
-        Identifier (letters, digits, ``_``).
+        A Python identifier (letters, digits and ``_``, not starting with a digit; non-ASCII letters
+        such as ``θ`` are allowed).
     """
 
     name: str
 
     def __post_init__(self) -> None:
-        if not isinstance(self.name, str) or not self.name.replace("_", "a").isalnum() or self.name[0].isdigit():
-            raise InputError(f"parameter name must be an identifier, got {self.name!r}")
+        if not isinstance(self.name, str) or not self.name.isidentifier():
+            raise InputError(f"parameter name must be a Python identifier, got {self.name!r}")
 
     def __repr__(self) -> str:
         return f"Parameter({self.name!r})"
@@ -238,12 +239,16 @@ class Op:
                 if msg:
                     raise InputError(f"{self.name}: parameter {key!r} {msg}")
             frozen[key] = v
+        if any(isinstance(m, (bool, np.bool_)) or not isinstance(m, (int, np.integer)) for m in self.modes):
+            raise InputError(f"{self.name}: modes must be integers, got {self.modes}")
         modes = tuple(int(m) for m in self.modes)
         if any(m < 0 for m in modes) or len(set(modes)) != len(modes) or not modes:
             raise InputError(f"{self.name}: modes must be distinct non-negative integers, got {self.modes}")
         expected = spec.num_modes
         if expected is None:
-            arr = next(v for v in frozen.values() if isinstance(v, np.ndarray))
+            arr = next((v for v in frozen.values() if isinstance(v, np.ndarray)), None)
+            if arr is None:  # the matrix fixes the number of modes, so it cannot be left free
+                raise InputError(f"{self.name}: the matrix parameter cannot be a free Parameter")
             expected = _ARRAY_MODES[self.name](arr)
             if self.name == "Symplectic" and arr.shape[0] % 2:
                 raise ShapeError("Symplectic: S must be 2m x 2m")
@@ -328,5 +333,5 @@ def op(name: str, modes: int | Sequence[int], component: str = "", noise_kind: s
     **params
         Parameter values.
     """
-    ms = (int(modes),) if isinstance(modes, (int, np.integer)) else tuple(modes)
+    ms = tuple(modes) if isinstance(modes, (Sequence, np.ndarray)) else (modes,)
     return Op(name, params, ms, component, noise_kind)
