@@ -34,7 +34,7 @@ Columns of the tables:
 | `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 15 (26) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
-| `feedforward` | [programs.md](../guide/programs.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
+| `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 49 (115) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the

@@ -51,5 +51,5 @@ FEATURE_GUIDE: dict[str, str] = {
     "backends": "programs.md",
     "photon_counting": "photon_counting.md",
     "sources": "sources.md",
-    "feedforward": "programs.md",
+    "feedforward": "feedforward.md",
 }

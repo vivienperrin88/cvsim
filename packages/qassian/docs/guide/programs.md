@@ -18,14 +18,14 @@ random generator.
 
 ## In qassian
 
-`qassian.ir`: `op(name, modes, component="", noise_kind="", **params)` builds an operation from
-the registry `SPECS`; `Program(modes) >> op >> ...` builds an immutable program; `Parameter(name)`
+`qassian.ir`: `op(name, modes, component="", noise_kind="", label="", **params)` builds an
+operation from the registry `SPECS`; `Program(modes) >> op >> ...` builds an immutable program; `Parameter(name)`
 leaves a value free until `program.bind(...)`; `to_json` / `from_json` serialise.
 
 | Kind | Operations |
 | --- | --- |
 | prepare | `Vacuum`, `Coherent`, `Squeezed`, `Thermal`, `Fock`* |
-| gate | `D`, `R`, `S`, `P`, `F`, `BS`, `S2`, `CZ`, `CX`, `Interferometer`, `Symplectic`, `Kerr`* |
+| gate | `D`, `X`, `Z`, `R`, `S`, `P`, `F`, `BS`, `S2`, `CZ`, `CX`, `Interferometer`, `Symplectic`, `Kerr`* |
 | channel | `Loss`, `Amplifier`, `AdditiveNoise`, `PhaseNoise` |
 | measure | `Homodyne`, `Heterodyne`, `PNR`*, `Threshold`* |
 
@@ -91,8 +91,9 @@ assert value == backends.run(sampled, rng=np.random.default_rng(5)).outcomes[0].
 
 ## Pitfalls and comparison with other libraries
 
-- **No feed-forward yet.** A parameter cannot depend on an earlier outcome, and `Homodyne` is
-  single-mode. Chain the functions of `qassian.gaussian.measure` by hand for now.
+- **Feed-forward** (parameters that depend on earlier outcomes) has its own page:
+  [feed-forward](feedforward.md). `Homodyne` is single-mode; a shaped local oscillator comes with
+  S13.
 - **The ledger stops at a measurement.** A program that measures returns `ledger=None`.
 - **Cutoff.** The Fock backend warns with `CutoffWarning` when the highest level is populated
   above `cutoff_tol`. A squeezed vacuum of 8.7 dB needs about 60 levels for $10^{-8}$.

@@ -25,6 +25,7 @@ FILES = [
     "docs/guide/channels.md",
     "docs/guide/measurements.md",
     "docs/guide/programs.md",
+    "docs/guide/feedforward.md",
     "docs/guide/photon_counting.md",
     "docs/guide/sources.md",
 ]

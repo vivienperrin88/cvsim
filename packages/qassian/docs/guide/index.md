@@ -18,6 +18,7 @@ gates
 channels
 measurements
 programs
+feedforward
 photon_counting
 sources
 ```
