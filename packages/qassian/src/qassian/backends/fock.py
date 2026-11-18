@@ -34,6 +34,7 @@ from .base import (
     Result,
     check_runnable,
     labelled_values,
+    lo_steps,
     require_rng,
     resolve,
     with_outcomes,
@@ -45,7 +46,7 @@ _SUPPORTED = (
     "Vacuum", "Coherent", "Squeezed", "Thermal", "Fock",
     "D", "X", "Z", "R", "S", "P", "F", "BS", "S2", "CZ", "CX", "Interferometer", "Symplectic", "Kerr",
     "Loss", "Amplifier", "AdditiveNoise", "PhaseNoise",
-    "Homodyne", "Heterodyne", "PNR", "Threshold",
+    "Homodyne", "HomodyneLO", "Heterodyne", "PNR", "Threshold",
 )  # fmt: skip
 
 
@@ -175,7 +176,7 @@ class FockBackend:
     def capabilities(self) -> Capabilities:
         """Every operation of the IR; every measurement but heterodyne can be sampled; feed-forward; no
         limit on the number of modes of its own (memory grows as ``cutoff^{2M}``)."""
-        return Capabilities(frozenset(_SUPPORTED), sampled=frozenset({"Homodyne", "PNR", "Threshold"}))
+        return Capabilities(frozenset(_SUPPORTED), sampled=frozenset({"Homodyne", "HomodyneLO", "PNR", "Threshold"}))
 
     def check(self, program: Program, outcomes: OutcomePolicy = None) -> None:
         """Raise ``InputError`` naming the first thing in ``program`` this backend cannot do.
@@ -389,19 +390,20 @@ class FockBackend:
                 t, live = self._add_mode(t, live, self._single(o), m0)
             elif o.kind == "measure":
                 assert t is not None
-                t, value, density = self._measure(t, o, live.index(o.modes[0]), rng)
+                detect = o
+                if o.name == "HomodyneLO":  # turn the measured mode to the first of the op's modes
+                    turn, detect = lo_steps(o)
+                    t = self._gates(t, turn, live)
+                t, value, density = self._measure(t, detect, live.index(o.modes[0]), rng)
                 records.append(Outcome(k, o.name, o.modes, value, density, o.params["outcome"] is not None, o.label))
                 values.update(labelled_values(o, value))
                 live = [x for x in live if x != o.modes[0]]
+                for m in o.modes[1:]:  # the rest of the beam is absorbed by the detector
+                    t = None if t is None else self._trace_axis(t, live.index(m))
+                    live = [x for x in live if x != m]
             else:
                 assert t is not None
-                for step in self._gate_sequence(o) if o.name in ("Interferometer", "Symplectic") else [o]:
-                    axes = [live.index(m) for m in step.modes]
-                    t = (
-                        self._channel(t, step, axes[0])
-                        if step.kind == "channel"
-                        else self._apply(t, self._unitary(step), axes)
-                    )
+                t = self._gates(t, o, live)
             if t is not None and not warned:
                 warned = self._check_cutoff(t, k)
         if t is None:
@@ -409,6 +411,13 @@ class FockBackend:
         m = t.ndim // 2
         state = FockState(t.reshape(N**m, N**m), N)
         return Result(state, tuple(live), tuple(records), self.name)
+
+    def _gates(self, t: np.ndarray, o: Op, live: list[int]) -> np.ndarray:
+        """A gate or channel; ``Interferometer`` and ``Symplectic`` as sequences of one- and two-mode gates."""
+        for step in self._gate_sequence(o) if o.name in ("Interferometer", "Symplectic") else [o]:
+            axes = [live.index(m) for m in step.modes]
+            t = self._channel(t, step, axes[0]) if step.kind == "channel" else self._apply(t, self._unitary(step), axes)
+        return t
 
     def _check_cutoff(self, t: np.ndarray, k: int) -> bool:
         m = t.ndim // 2

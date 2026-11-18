@@ -51,6 +51,8 @@ def sample_op(name: str, first_mode: int, rng: np.random.Generator) -> Op:
         params["U"] = q
     if name == "Symplectic":
         params["S"] = np.eye(4)
+    if name == "HomodyneLO":
+        params["lo"] = np.array([0.6, 0.8j])
     n = spec.num_modes or 2
     return Op(name, params, tuple(range(first_mode, first_mode + n)))
 
@@ -118,6 +120,9 @@ class TestOps:
             (lambda: Parameter("1x"), InputError, "identifier"),
             (lambda: Parameter("a-b"), InputError, "identifier"),
             (lambda: op("Interferometer", (0, 1), U=Parameter("u")), InputError, "cannot be a free"),
+            (lambda: op("HomodyneLO", (0, 1), lo=[1.0, 1.0]), InputError, "unit norm, got 1.41421"),
+            (lambda: op("HomodyneLO", (0, 1), lo=np.eye(2)), InputError, "vector"),
+            (lambda: op("HomodyneLO", (0, 1, 2), lo=[1.0, 0.0]), ShapeError, "2 mode"),
             (lambda: op("R", True, theta=0.1), InputError, "integers"),
             (lambda: op("R", 0.0, theta=0.1), InputError, "integers"),
         ],

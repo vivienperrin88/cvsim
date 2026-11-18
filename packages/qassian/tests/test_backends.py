@@ -280,7 +280,7 @@ def test_declared_capabilities():
     Gaussian backend declares exactly the operations the registry marks Gaussian and samples every measurement it
     runs; qttlind's engine declares the same without PhaseNoise."""
     fock = FockBackend(5).capabilities
-    assert fock.operations == set(SPECS) and fock.sampled == {"Homodyne", "PNR", "Threshold"}
+    assert fock.operations == set(SPECS) and fock.sampled == {"Homodyne", "HomodyneLO", "PNR", "Threshold"}
     gauss = GaussianBackend().capabilities
     assert gauss.operations == {n for n, spec in SPECS.items() if spec.gaussian}
     assert gauss.sampled == {n for n in gauss.operations if SPECS[n].kind == "measure"}

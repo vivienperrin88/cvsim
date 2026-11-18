@@ -1,5 +1,5 @@
 """Execution model (S13, decision D12): the backend registry, declared capabilities, the outcome policy
-chosen at run time, and shots.
+chosen at run time, shots, and the homodyne with a shaped local oscillator (``HomodyneLO``).
 
 The registry is checked against its definition: priority order, choice of the first backend whose
 capabilities cover a program, refusals that name what is missing, options passed only to the
@@ -12,6 +12,13 @@ Shots are checked statistically against exact moments, at five standard errors w
 and seed fixed: a homodyne of a squeezed vacuum (variance (cos²φ e^{−2r} + sin²φ e^{2r})/2), a
 heterodyne of a coherent state (each quadrature of α has variance 1/2), and unit-gain teleportation
 (input variance plus e^{−2r}).
+
+``HomodyneLO`` is checked against ``measure.general_dyne`` with the measurement row written by hand:
+for the mode ``b = Σ conj(f_j) a_j`` with ``f_j = u_j + i v_j``, ``x_b = Σ (u_j x_j + v_j p_j)`` and
+``p_b = Σ (u_j p_j − v_j x_j)``, so ``x_{b,φ} = cos φ x_b + sin φ p_b`` has the coefficient
+``u_j cos φ − v_j sin φ`` on ``x_j`` and ``v_j cos φ + u_j sin φ`` on ``p_j``; against
+``measure.homodyne_lo``; against a plain homodyne when ``f`` is a basis vector; and on the Fock
+backend, which runs it as a Clements mesh and a projection.
 """
 
 from __future__ import annotations
@@ -39,7 +46,7 @@ from qassian.backends import (
 )
 from qassian.backends import registry as reg
 from qassian.errors import InputError
-from qassian.gaussian import GaussianState
+from qassian.gaussian import GaussianState, measure, ops
 from qassian.ir import Program, op, ref
 
 HAVE_QTTLIND = importlib.util.find_spec("qttlind") is not None
@@ -168,8 +175,10 @@ class TestOutcomePolicy:
         r = 0.5
         program = Program(2) >> op("S2", (0, 1), r=r) >> op("Homodyne", 0, label="a")
         res = run(program, outcomes="zero")
-        assert res.outcome("a").value == 0.0 and np.allclose(res.state.mean, 0.0, atol=1e-15)
-        assert np.allclose(res.state.cov, np.diag([1 / (2 * math.cosh(2 * r)), math.cosh(2 * r) / 2]), atol=1e-14)
+        assert res.outcome("a").value == 0.0 and np.allclose(res.state.mean, 0.0, rtol=0, atol=1e-15)
+        assert np.allclose(
+            res.state.cov, np.diag([1 / (2 * math.cosh(2 * r)), math.cosh(2 * r) / 2]), rtol=0, atol=1e-14
+        )
         # every unfixed measurement, whatever its kind
         both = run(heralding() >> op("Vacuum", 0) >> op("Heterodyne", 0), outcomes="zero")
         assert [o.value for o in both.outcomes] == [0.0, 0.0, 0j]
@@ -299,3 +308,116 @@ class TestShots:
         shots = run(Program(1) >> op("Homodyne", 0, label="q"), rng=np.random.default_rng(0), shots=2)
         with pytest.raises(InputError, match="measurements: \\['q'\\]"):
             shots.values("p")
+
+
+# ------------------------------------------------------------------------------- shaped local oscillator
+LO = np.array([0.6, 0.8j * np.exp(0.3j)])
+
+
+def lo_program(phi=0.3, outcome=0.2, efficiency=1.0, electronic=0.0) -> Program:
+    """Mode 2 entangled with modes 0 and 1; a HomodyneLO on modes (0, 1)."""
+    return (
+        Program(3)
+        >> op("S2", (0, 2), r=0.5)
+        >> op("Squeezed", 1, r=0.3)
+        >> op("BS", (0, 1), theta=0.4)
+        >> op(
+            "HomodyneLO",
+            (0, 1),
+            lo=LO,
+            phi=phi,
+            efficiency=efficiency,
+            electronic=electronic,
+            outcome=outcome,
+            label="q",
+        )
+    )
+
+
+def lo_state() -> GaussianState:
+    return ops.beamsplitter(GaussianState.two_mode_squeezed(0.5).tensor(GaussianState.squeezed(0.3)), 0.4, 0.0, (0, 2))
+
+
+def lo_row(f: np.ndarray, phi: float) -> np.ndarray:
+    """The row L of x_{b,φ} over (x_0, …, x_{k−1}, p_0, …, p_{k−1}), from the formula of the module docstring."""
+    u, v = f.real, f.imag
+    return np.concatenate([u * math.cos(phi) - v * math.sin(phi), v * math.cos(phi) + u * math.sin(phi)])[None, :]
+
+
+class TestHomodyneLO:
+    @pytest.mark.parametrize(("efficiency", "electronic"), [(1.0, 0.0), (0.8, 0.05)])
+    def test_equals_general_dyne_with_the_row_written_by_hand(self, efficiency, electronic):
+        """The outcome density and the state of the other mode equal those of general_dyne with the row of x_{b,φ}
+        derived by hand and the detector noise of a homodyne, on both Gaussian engines (round-off) and, for the ideal
+        detector, on the Fock backend at cutoff 16 (truncation error measured: 4.7e-7 on the moments, 4.7e-8 on the
+        density; 1.5e-7 and 6e-9 at cutoff 18)."""
+        # the state's modes are ordered (0, 2, 1) by lo_state: put them back in register order
+        state = lo_state()
+        state = GaussianState(state.mean[[0, 2, 1, 3, 5, 4]], state.cov[np.ix_([0, 2, 1, 3, 5, 4], [0, 2, 1, 3, 5, 4])])
+        noise = measure.homodyne_noise(efficiency, electronic) * np.eye(1)
+        ref_ = measure.general_dyne(state, [0, 1], lo_row(LO, 0.3), noise, outcome=[0.2])
+        program = lo_program(efficiency=efficiency, electronic=electronic)
+        for backend in (GaussianBackend(), *([GaussianBackend("qttlind")] if HAVE_QTTLIND else [])):
+            res = backend.run(program)
+            assert res.modes == (2,) and res.state.isclose(ref_.state, 1e-12)
+            assert res.outcome("q").density == pytest.approx(ref_.density, rel=1e-12)
+        if efficiency < 1:
+            return  # the Fock backend's detector model is tested in test_feedforward and test_backends
+        fock = FockBackend(16).run(program)
+        mean, cov = fock.state.moments()
+        assert np.allclose(mean, ref_.state.mean, rtol=0, atol=1e-6) and np.allclose(
+            cov, ref_.state.cov, rtol=0, atol=1e-6
+        )
+        assert fock.outcome("q").density == pytest.approx(ref_.density, rel=1e-7)
+
+    def test_equals_homodyne_lo_on_the_whole_register(self):
+        """On a two-mode program whose HomodyneLO covers every mode, the density equals measure.homodyne_lo's."""
+        program = (
+            Program(2)
+            >> op("S2", (0, 1), r=0.4)
+            >> op("HomodyneLO", (0, 1), lo=LO, phi=-0.7, efficiency=0.9, outcome=0.5, label="q")
+        )
+        expected = measure.homodyne_lo(GaussianState.two_mode_squeezed(0.4), LO, -0.7, efficiency=0.9, outcome=0.5)
+        res = run(program)
+        assert res.state is None and res.modes == ()
+        assert res.outcome("q").density == pytest.approx(expected.density, rel=1e-12)
+
+    def test_a_basis_vector_is_a_plain_homodyne(self):
+        """With lo = (0, e^{iθ}) the measured mode is b = e^{−iθ} a₁, whose quadrature x_{b,φ} is x_{φ+θ} of mode 1: the
+        measurement is a homodyne of mode 1 at angle φ + θ, and mode 0 is discarded."""
+        theta = 0.4
+        program = Program(3) >> op("S2", (1, 2), r=0.5) >> op("Squeezed", 0, r=0.2)
+        lo = program >> op("HomodyneLO", (0, 1), lo=[0.0, np.exp(1j * theta)], phi=0.9, outcome=0.3)
+        plain = program >> op("Homodyne", 1, phi=0.9 + theta, outcome=0.3) >> op("Homodyne", 0, outcome=0.0)
+        a, b = run(lo), run(plain)
+        assert a.modes == b.modes == (2,) and a.state.isclose(b.state, 1e-12)
+        assert a.outcomes[0].density == pytest.approx(b.outcomes[0].density, rel=1e-12)
+
+    def test_sampled_statistics(self):
+        """2000 sampled outcomes have the exact mean L d and variance L V Lᵀ of the measured quadrature within 5σ."""
+        state = lo_state()
+        state = GaussianState(state.mean[[0, 2, 1, 3, 5, 4]], state.cov[np.ix_([0, 2, 1, 3, 5, 4], [0, 2, 1, 3, 5, 4])])
+        L = lo_row(LO, 0.3)
+        sub = [0, 1, 3, 4]  # x0, x1, p0, p1
+        var = (L @ state.cov[np.ix_(sub, sub)] @ L.T).item()
+        program = lo_program(outcome=None)
+        draws = run(program, rng=np.random.default_rng(21), shots=2000).values("q")
+        five_sigma(draws, (L @ state.mean[sub]).item(), var)
+
+    def test_angle_from_feed_forward_and_json(self):
+        """The angle may depend on an earlier outcome (it is evaluated before the measurement), and the program with
+        its complex mode function survives JSON."""
+        program = (
+            Program(3)
+            >> op("S2", (0, 2), r=0.5)
+            >> op("Homodyne", 2, outcome=0.4, label="m")
+            >> op("HomodyneLO", (0, 1), lo=LO, phi=0.5 * ref("m"), outcome=0.1, label="q")
+        )
+        fixed = (
+            Program(3)
+            >> op("S2", (0, 2), r=0.5)
+            >> op("Homodyne", 2, outcome=0.4, label="m")
+            >> op("HomodyneLO", (0, 1), lo=LO, phi=0.2, outcome=0.1, label="q")
+        )
+        assert run(program).outcome("q").density == pytest.approx(run(fixed).outcome("q").density, rel=1e-14)
+        assert Program.from_json(program.to_json()) == program

@@ -24,6 +24,7 @@ import numpy as np
 from ..core import conventions as cv
 from ..errors import InputError
 from ..gaussian import GaussianState, NoiseLedger
+from ..gaussian import symplectic as sy
 from ..ir import Op, Program, Ref
 
 if TYPE_CHECKING:  # the Fock backend imports this module
@@ -38,6 +39,7 @@ __all__ = [
     "Shots",
     "check_runnable",
     "labelled_values",
+    "lo_steps",
     "require_rng",
     "resolve",
     "with_outcomes",
@@ -306,6 +308,25 @@ def with_outcomes(program: Program, outcomes: OutcomePolicy) -> Program:
         for k, o in enumerate(program.ops)
     ]
     return Program(program.modes, ops, program.name)
+
+
+def lo_steps(o: Op) -> tuple[Op, Op]:
+    """A ``HomodyneLO`` as two operations every backend already runs: the interferometer ``U†`` that
+    makes the measured mode ``b = Σ_j conj(f_j) a_j`` the first of its modes (``U`` from
+    :func:`~qassian.gaussian.symplectic.complete_basis`), then a ``Homodyne`` of that first mode with
+    the same angle, detector and outcome. The other modes of the operation are then discarded by the
+    backend: the detector absorbs the whole beam.
+
+    Parameters
+    ----------
+    o
+        A ``HomodyneLO`` op.
+    """
+    p = o.params
+    U = sy.complete_basis(p["lo"])
+    turn = Op("Interferometer", {"U": U.conj().T}, o.modes)
+    detect = {k: p[k] for k in ("phi", "efficiency", "electronic", "outcome")}
+    return turn, Op("Homodyne", detect, (o.modes[0],), label=o.label)
 
 
 def labelled_values(o: Op, value: float | complex) -> dict[Ref, float]:

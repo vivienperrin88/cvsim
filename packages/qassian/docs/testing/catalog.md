@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **535 test functions** in 28 modules,
-**914 cases** with their parametrisations (Hypothesis tests count
+The suite has **540 test functions** in 28 modules,
+**923 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -30,8 +30,8 @@ Columns of the tables:
 | `gaussian` | [states.md](../guide/states.md) | [`test_gaussian_states.py`](#test-gaussian-states), [`test_symplectic.py`](#test-symplectic), [`contract/test_contract_states.py`](#contract-test-contract-states), [`contract/test_contract_ops.py`](#contract-test-contract-ops), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 71 (111) | 39 (58) |
 | `channels` | [channels.md](../guide/channels.md) | [`test_channels.py`](#test-channels), [`contract/test_contract_channels.py`](#contract-test-contract-channels), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 27 (52) | 32 (51) |
 | `gaussian_measure` | [measurements.md](../guide/measurements.md) | [`test_measure.py`](#test-measure), [`contract/test_contract_measure.py`](#contract-test-contract-measure), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 14 (25) | 23 (42) |
-| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (76) | 0 (0) |
-| `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`test_execution.py`](#test-execution), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 32 (56) | 7 (7) |
+| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (79) | 0 (0) |
+| `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`test_execution.py`](#test-execution), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 37 (62) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
@@ -388,9 +388,9 @@ The conventions, implemented twice and compared.
 (test-execution)=
 ## `test_execution.py`
 
-Execution model (S13, decision D12): the backend registry, declared capabilities, the outcome policy chosen at run time, and shots.
+Execution model (S13, decision D12): the backend registry, declared capabilities, the outcome policy chosen at run time, shots, and the homodyne with a shaped local oscillator (`HomodyneLO`).
 
-17 test functions, 30 cases.
+22 test functions, 36 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -401,7 +401,7 @@ Execution model (S13, decision D12): the backend registry, declared capabilities
 | `TestRegistry.test_invalid` | A name already registered or empty, an unknown name, and something that is not a program raise InputError naming the problem. | — | — | 5 |
 | `TestCapabilities.test_missing_names_the_first_gap` | Capabilities.missing returns None for a program within them, and otherwise the first gap: too many modes, feed-forward, an operation, or a measurement to sample. | — | — | 1 |
 | `TestOutcomePolicy.test_mapping_equals_outcomes_written_in_the_program` | outcomes={label: value} gives the result of the same program with those outcomes written in it, on every backend, and the outcomes are flagged as post-selected. | — | — | 1 |
-| `TestOutcomePolicy.test_zero_branch_closed_form` | outcomes="zero" sets every outcome to 0: after x = 0 on one half of S2(r) the other half has mean 0 and variances 1/(2 cosh 2r) and cosh(2r)/2. | — | `atol=1e-14`, `atol=1e-15` | 1 |
+| `TestOutcomePolicy.test_zero_branch_closed_form` | outcomes="zero" sets every outcome to 0: after x = 0 on one half of S2(r) the other half has mean 0 and variances 1/(2 cosh 2r) and cosh(2r)/2. | — | `atol=1e-14`, `atol=1e-15`, `rtol=0` | 1 |
 | `TestOutcomePolicy.test_a_given_heterodyne_outcome_makes_the_fock_backend_eligible` | With a Kerr gate only the Fock backend can run the program; it cannot sample a heterodyne, but can run it when the outcome is given at run time. | — | — | 1 |
 | `TestOutcomePolicy.test_invalid` | An unknown label, an outcome the program already fixes, a policy of the wrong type and a value the measurement does not accept raise InputError naming the problem. | — | — | 6 |
 | `TestShots.test_homodyne_statistics_on_both_backends` | 2000 shots (Gaussian) and 800 shots (Fock) of a homodyne at φ = 0.3 of a squeezed vacuum r = 0.4 have the exact mean 0 and variance (cos²φ e^{−2r} + sin²φ e^{2r})/2 within 5σ. | — | — | 1 |
@@ -411,6 +411,11 @@ Execution model (S13, decision D12): the backend registry, declared capabilities
 | `TestShots.test_post_selected_shots_repeat` | A program whose outcomes are all given needs no generator, and its shots are identical. | — | — | 1 |
 | `TestShots.test_invalid` | Shots that are not a positive integer, and keep_states without shots, raise InputError. | — | — | 5 |
 | `TestShots.test_unknown_measurement` | Asking Shots for a measurement the program does not have raises InputError listing the measurements. | — | — | 1 |
+| `TestHomodyneLO.test_equals_general_dyne_with_the_row_written_by_hand` | The outcome density and the state of the other mode equal those of general_dyne with the row of x_{b,φ} derived by hand and the detector noise of a homodyne, on both Gaussian engines (round-off) and, for the ideal detector, on the Fock backend at cutoff 16 (truncation error measured: 4.7e-7 on the moments, 4.7e-8 on the density; 1.5e-7 and 6e-9 at cutoff 18). | — | `atol=1e-06`, `rel=1e-07`, `rel=1e-12`, `rtol=0`, `tol=1e-12` | 2 |
+| `TestHomodyneLO.test_equals_homodyne_lo_on_the_whole_register` | On a two-mode program whose HomodyneLO covers every mode, the density equals measure.homodyne_lo's. | — | `rel=1e-12` | 1 |
+| `TestHomodyneLO.test_a_basis_vector_is_a_plain_homodyne` | With lo = (0, e^{iθ}) the measured mode is b = e^{−iθ} a₁, whose quadrature x_{b,φ} is x_{φ+θ} of mode 1: the measurement is a homodyne of mode 1 at angle φ + θ, and mode 0 is discarded. | — | `rel=1e-12`, `tol=1e-12` | 1 |
+| `TestHomodyneLO.test_sampled_statistics` | 2000 sampled outcomes have the exact mean L d and variance L V Lᵀ of the measured quadrature within 5σ. | — | — | 1 |
+| `TestHomodyneLO.test_angle_from_feed_forward_and_json` | The angle may depend on an earlier outcome (it is evaluated before the measurement), and the program with its complex mode function survives JSON. | — | `rel=1e-14` | 1 |
 
 (test-feedforward)=
 ## `test_feedforward.py`
@@ -526,13 +531,13 @@ Architecture guards: each check is first shown to catch synthetic violations, th
 
 qassian.ir: operations, programs, binding, JSON round trips, validation; expressions of outcomes.
 
-33 test functions, 76 cases.
+33 test functions, 79 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
 | `TestOps.test_defaults_and_order` | An Op fills default parameters in the order of its specification and prints as name(params) on modes. | — | — | 1 |
 | `TestOps.test_every_spec_accepts_its_sample` | Every operation of the registry can be built from a valid sample of its parameters and reports the registered kind. | — | — | 1 |
-| `TestOps.test_validation` | Unknown names and parameters, missing or out-of-range values, wrong types, wrong or repeated modes and wrong matrix sizes raise the stated error with a message naming the cause. | — | — | 18 |
+| `TestOps.test_validation` | Unknown names and parameters, missing or out-of-range values, wrong types, wrong or repeated modes and wrong matrix sizes raise the stated error with a message naming the cause. | — | — | 21 |
 | `TestOps.test_arrays_are_frozen_copies` | An array parameter is copied at construction and cannot be modified afterwards. | — | — | 1 |
 | `TestOps.test_bind_validates` | Binding a free parameter gives the value, and a bound value out of range raises InputError naming the parameter. | — | — | 1 |
 | `TestProgram.test_composition_is_immutable_and_ordered` | program >> op returns a new program and leaves the original unchanged; ops, lists and programs are appended in time order. | — | — | 1 |
