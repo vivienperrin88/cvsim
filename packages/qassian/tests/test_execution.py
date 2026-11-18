@@ -25,6 +25,11 @@ from __future__ import annotations
 
 import importlib.util
 import math
+import os
+import subprocess
+import sys
+import textwrap
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -50,6 +55,7 @@ from qassian.gaussian import GaussianState, measure, ops
 from qassian.ir import Program, op, ref
 
 HAVE_QTTLIND = importlib.util.find_spec("qttlind") is not None
+SRC = Path(__file__).resolve().parents[1] / "src"
 
 
 class VacuumOnly:
@@ -78,6 +84,23 @@ class TestRegistry:
         caps = available()
         assert list(caps) == list(registered())
         assert "Kerr" in caps["fock"].operations and "Kerr" not in caps["gaussian"].operations
+
+    def test_without_qttlind_it_is_not_registered(self):
+        """In an interpreter where qttlind cannot be imported (a bare installation), the registry holds gaussian and
+        fock only, and a Gaussian program still runs."""
+        code = textwrap.dedent(
+            """
+            import sys
+            sys.modules["qttlind"] = None  # any import of qttlind now fails
+            from qassian import backends, ir
+            print(backends.registered())
+            print(backends.run(ir.Program(1) >> ir.op("S", 0, r=0.1)).backend)
+            """
+        )
+        env = {**os.environ, "PYTHONPATH": str(SRC) + os.pathsep + os.environ.get("PYTHONPATH", "")}
+        res = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, check=False)
+        assert res.returncode == 0, res.stderr
+        assert res.stdout.split("\n")[:2] == ["('gaussian', 'fock')", "gaussian[qassian]"]
 
     def test_choice_follows_priority_and_capabilities(self):
         """A Gaussian program goes to the Gaussian backend, one with a Kerr gate to the Fock backend (with its

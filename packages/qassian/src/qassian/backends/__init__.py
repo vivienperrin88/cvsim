@@ -68,7 +68,9 @@ __all__ = [
 ]
 
 register("gaussian", lambda: GaussianBackend("qassian"), priority=10)
-if importlib.util.find_spec("qttlind") is not None:
+if (
+    importlib.util.find_spec("qttlind") is not None
+):  # pragma: no branch - the other branch is tested in a subprocess (test_execution)
     register("qttlind", lambda: GaussianBackend("qttlind"), priority=20)
 register("fock", FockBackend, priority=30, options=("cutoff", "cutoff_tol"))
 

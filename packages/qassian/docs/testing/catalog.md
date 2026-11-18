@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **541 test functions** in 29 modules,
-**925 cases** with their parametrisations (Hypothesis tests count
+The suite has **542 test functions** in 29 modules,
+**927 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -30,12 +30,12 @@ Columns of the tables:
 | `gaussian` | [states.md](../guide/states.md) | [`test_gaussian_states.py`](#test-gaussian-states), [`test_symplectic.py`](#test-symplectic), [`contract/test_contract_states.py`](#contract-test-contract-states), [`contract/test_contract_ops.py`](#contract-test-contract-ops), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 71 (111) | 39 (58) |
 | `channels` | [channels.md](../guide/channels.md) | [`test_channels.py`](#test-channels), [`contract/test_contract_channels.py`](#contract-test-contract-channels), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 27 (52) | 32 (51) |
 | `gaussian_measure` | [measurements.md](../guide/measurements.md) | [`test_measure.py`](#test-measure), [`contract/test_contract_measure.py`](#contract-test-contract-measure), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 14 (25) | 23 (42) |
-| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (79) | 0 (0) |
+| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (80) | 0 (0) |
 | `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 15 (26) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
-| `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 22 (36) | 1 (3) |
+| `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 49 (115) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -402,11 +402,12 @@ The conventions, implemented twice and compared.
 
 Execution model (S13, decision D12): the backend registry, declared capabilities, the outcome policy chosen at run time, shots, and the homodyne with a shaped local oscillator (`HomodyneLO`).
 
-22 test functions, 36 cases.
+23 test functions, 37 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
 | `TestRegistry.test_built_in_backends_in_order_of_priority` | gaussian, then qttlind when installed, then fock; available() gives each one's capabilities. | — | — | 1 |
+| `TestRegistry.test_without_qttlind_it_is_not_registered` | In an interpreter where qttlind cannot be imported (a bare installation), the registry holds gaussian and fock only, and a Gaussian program still runs. | — | — | 1 |
 | `TestRegistry.test_choice_follows_priority_and_capabilities` | A Gaussian program goes to the Gaussian backend, one with a Kerr gate to the Fock backend (with its options), and one no backend can run is refused with each backend's reason. | — | — | 1 |
 | `TestRegistry.test_a_registered_backend_is_chosen_when_it_is_first_able` | A backend registered with a higher priority than the built-in ones takes the programs it can run and leaves the others to them; it satisfies the Backend protocol and disappears when unregistered. | — | — | 1 |
 | `TestRegistry.test_options` | create() passes an option to a backend that accepts it and refuses it otherwise; an option no backend accepts is refused when choosing; options cannot accompany a backend instance. | — | — | 1 |
@@ -543,13 +544,13 @@ Architecture guards: each check is first shown to catch synthetic violations, th
 
 qassian.ir: operations, programs, binding, JSON round trips, validation; expressions of outcomes.
 
-33 test functions, 79 cases.
+33 test functions, 80 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
 | `TestOps.test_defaults_and_order` | An Op fills default parameters in the order of its specification and prints as name(params) on modes. | — | — | 1 |
 | `TestOps.test_every_spec_accepts_its_sample` | Every operation of the registry can be built from a valid sample of its parameters and reports the registered kind. | — | — | 1 |
-| `TestOps.test_validation` | Unknown names and parameters, missing or out-of-range values, wrong types, wrong or repeated modes and wrong matrix sizes raise the stated error with a message naming the cause. | — | — | 21 |
+| `TestOps.test_validation` | Unknown names and parameters, missing or out-of-range values, wrong types, wrong or repeated modes and wrong matrix sizes raise the stated error with a message naming the cause. | — | — | 22 |
 | `TestOps.test_arrays_are_frozen_copies` | An array parameter is copied at construction and cannot be modified afterwards. | — | — | 1 |
 | `TestOps.test_bind_validates` | Binding a free parameter gives the value, and a bound value out of range raises InputError naming the parameter. | — | — | 1 |
 | `TestProgram.test_composition_is_immutable_and_ordered` | program >> op returns a new program and leaves the original unchanged; ops, lists and programs are appended in time order. | — | — | 1 |
