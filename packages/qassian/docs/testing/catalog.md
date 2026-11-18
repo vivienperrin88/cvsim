@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **540 test functions** in 28 modules,
-**923 cases** with their parametrisations (Hypothesis tests count
+The suite has **541 test functions** in 29 modules,
+**925 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -31,11 +31,12 @@ Columns of the tables:
 | `channels` | [channels.md](../guide/channels.md) | [`test_channels.py`](#test-channels), [`contract/test_contract_channels.py`](#contract-test-contract-channels), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 27 (52) | 32 (51) |
 | `gaussian_measure` | [measurements.md](../guide/measurements.md) | [`test_measure.py`](#test-measure), [`contract/test_contract_measure.py`](#contract-test-contract-measure), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 14 (25) | 23 (42) |
 | `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (79) | 0 (0) |
-| `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`test_execution.py`](#test-execution), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 37 (62) | 7 (7) |
+| `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 15 (26) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 49 (116) | 0 (0) |
+| `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 22 (36) | 1 (3) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 49 (115) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -96,6 +97,17 @@ Contract: qassian's conventions are qttlind's, number for number (CONVENTIONS.md
 | `test_db_per_neper` | The conversion from squeezing parameter r to decibels equals qttlind's. | qttlind | `tol=EXACT` | 1 |
 | `test_vacuum_variance` | The vacuum covariance is I/2 in both libraries (ħ = 1). | qttlind | `tol=0.0` | 1 |
 | `test_symplectic_eigenvalues` | core.linalg against qttlind.gaussian.phase_space (both via i V^{1/2} Ω V^{1/2}, written independently). | qttlind, property | `tol=1e-10 * c` | 1 |
+
+(contract-test-contract-execution)=
+## `contract/test_contract_execution.py`
+
+Contract: the homodyne with a shaped local oscillator (S13) against MrMustard 0.7.3 (marker `mrmustard`).
+
+1 test functions, 3 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_homodyne_lo_against_its_parts_in_mrmustard` | Mode 2 of S2(0.5) on modes (0, 2), after a HomodyneLO on modes (0, 1): the same state as MrMustard's interferometer, homodyne of mode 0 and trace of mode 1. | MrMustard | `tol=tol` | 3 |
 
 (contract-test-contract-feedforward)=
 ## `contract/test_contract_feedforward.py`
@@ -707,7 +719,7 @@ qassian.gaussian.measure.
 
 Package surface: metadata, feature flags, errors and warnings, doctests.
 
-16 test functions, 48 cases.
+16 test functions, 47 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -718,7 +730,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestFeatures.test_require_implemented_features` | require() accepts every implemented feature. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_an_input_error` | A misspelt feature name raises InputError that quotes it. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_still_a_value_error` | The same error can be caught as ValueError. | — | — | 1 |
-| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 25 |
+| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 24 |
 | `TestErrors.test_hierarchy` | Each error class derives from QassianError and from the matching built-in exception. | — | — | 5 |
 | `TestErrors.test_one_except_catches_all` | Every qassian error can be caught as QassianError. | — | — | 1 |
 | `TestErrors.test_builtin_errors_are_not_qassian_errors` | A plain ValueError raised by NumPy must not be mistaken for a deliberate qassian error. | — | — | 1 |

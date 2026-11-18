@@ -31,10 +31,11 @@ FEATURE_TESTS: dict[str, tuple[str, ...]] = {
         "contract/test_contract_mrmustard.py",
     ),
     "ir": ("test_ir.py",),
-    "backends": ("test_backends.py", "test_execution.py", "contract/test_contract_backends.py"),
+    "backends": ("test_backends.py", "contract/test_contract_backends.py"),
     "photon_counting": ("test_photon.py", "contract/test_contract_photon.py"),
     "sources": ("test_jsa.py", "test_sources.py", "contract/test_contract_sources.py"),
     "feedforward": ("test_feedforward.py", "contract/test_contract_feedforward.py"),
+    "execution": ("test_execution.py", "contract/test_contract_execution.py"),
 }
 
 #: Test modules about the package itself, not about a feature.
@@ -52,4 +53,5 @@ FEATURE_GUIDE: dict[str, str] = {
     "photon_counting": "photon_counting.md",
     "sources": "sources.md",
     "feedforward": "feedforward.md",
+    "execution": "programs.md",
 }
