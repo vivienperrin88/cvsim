@@ -213,6 +213,37 @@ class TestPreparation:
         assert np.allclose(sy.preparation(s).r, [0.6, 0.3], atol=1e-12)
 
 
+class TestCompleteBasis:
+    @SETTINGS
+    @given(seed=seeds, M=st.integers(1, 6))
+    def test_unitary_with_the_given_first_column(self, seed, M):
+        """For a random unit vector f the completion is unitary, its first column is exactly f, and change_basis
+        with it makes mode 0 the mode b = Σ conj(f_j) a_j: a coherent state's amplitude there is Σ conj(f_j) α_j."""
+        rng = np.random.default_rng(seed)
+        f = rng.normal(size=M) + 1j * rng.normal(size=M)
+        f /= np.linalg.norm(f)
+        U = sy.complete_basis(f)
+        assert np.allclose(U.conj().T @ U, np.eye(M), atol=1e-12) and np.array_equal(U[:, 0], f)
+        alphas = rng.normal(size=M) + 1j * rng.normal(size=M)
+        moved = sy.change_basis(GaussianState.coherent(alphas), U)
+        assert moved.complex_moments()[0][0] == pytest.approx(np.sum(f.conj() * alphas), abs=1e-12)
+
+    @pytest.mark.parametrize(
+        ("f", "exc", "match"),
+        [
+            (np.ones((2, 2)), ShapeError, "vector"),
+            (np.array([]), ShapeError, "vector"),
+            (np.array([1.0, 1.0]), InputError, "unit norm, got 1.41421"),
+            (np.array([np.nan, 1.0]), InputError, "finite"),
+        ],
+    )
+    def test_rejects(self, f, exc, match):
+        """A matrix, an empty vector, a vector that is not normalised and a non-finite one raise the error that names
+        the problem."""
+        with pytest.raises(exc, match=match):
+            sy.complete_basis(f)
+
+
 class TestChangeBasis:
     @SETTINGS
     @given(s=states())

@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **516 test functions** in 27 modules,
-**879 cases** with their parametrisations (Hypothesis tests count
+The suite has **518 test functions** in 27 modules,
+**884 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -27,7 +27,7 @@ Columns of the tables:
 | --- | --- | --- | --- | --- |
 | `conventions` | [conventions.md](../guide/conventions.md) | [`test_conventions.py`](#test-conventions), [`contract/test_contract_conventions.py`](#contract-test-contract-conventions) | 58 (95) | 17 (20) |
 | `linalg` | [gates.md](../guide/gates.md) | [`test_linalg.py`](#test-linalg), [`contract/test_contract_thewalrus.py`](#contract-test-contract-thewalrus) | 47 (64) | 6 (10) |
-| `gaussian` | [states.md](../guide/states.md) | [`test_gaussian_states.py`](#test-gaussian-states), [`test_symplectic.py`](#test-symplectic), [`contract/test_contract_states.py`](#contract-test-contract-states), [`contract/test_contract_ops.py`](#contract-test-contract-ops), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 69 (106) | 39 (58) |
+| `gaussian` | [states.md](../guide/states.md) | [`test_gaussian_states.py`](#test-gaussian-states), [`test_symplectic.py`](#test-symplectic), [`contract/test_contract_states.py`](#contract-test-contract-states), [`contract/test_contract_ops.py`](#contract-test-contract-ops), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 71 (111) | 39 (58) |
 | `channels` | [channels.md](../guide/channels.md) | [`test_channels.py`](#test-channels), [`contract/test_contract_channels.py`](#contract-test-contract-channels), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 27 (52) | 32 (51) |
 | `gaussian_measure` | [measurements.md](../guide/measurements.md) | [`test_measure.py`](#test-measure), [`contract/test_contract_measure.py`](#contract-test-contract-measure), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 14 (25) | 23 (42) |
 | `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (76) | 0 (0) |
@@ -776,7 +776,7 @@ SPOPO, single-pass waveguide and excess antisqueezing (S11).
 
 qassian.gaussian.symplectic and qassian.gaussian.ops.
 
-25 test functions, 34 cases.
+27 test functions, 39 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -796,6 +796,8 @@ qassian.gaussian.symplectic and qassian.gaussian.ops.
 | `TestPreparation.test_round_trip` | The preparation recipe of a random state rebuilds it; r is descending and non-negative, ν ascending and at least 1/2, both interferometers unitary. | property | `atol=1e-09`, `tol=1e-09 * c` | 1 |
 | `TestPreparation.test_pure_state_needs_no_second_interferometer` | For a pure state every ν is exactly 1/2 and the second interferometer is exactly the identity. | property | `tol=1e-09 * max(1.0, float(np.abs(s.cov).max()))` | 1 |
 | `TestPreparation.test_squeezed_interferometer_output` | Squeezed vacua (0.3, 0.6) sent through an interferometer are recovered as r = (0.6, 0.3). | — | `atol=1e-12` | 1 |
+| `TestCompleteBasis.test_unitary_with_the_given_first_column` | For a random unit vector f the completion is unitary, its first column is exactly f, and change_basis with it makes mode 0 the mode b = Σ conj(f_j) a_j: a coherent state's amplitude there is Σ conj(f_j) α_j. | property | `abs=1e-12`, `atol=1e-12` | 1 |
+| `TestCompleteBasis.test_rejects` | A matrix, an empty vector, a vector that is not normalised and a non-finite one raise the error that names the problem. | — | — | 4 |
 | `TestChangeBasis.test_round_trip_and_invariants` | Changing mode basis with U then with U† returns the state; purity and total photon number are unchanged. | property | `tol=1e-10 * max(1.0, float(np.abs(s.cov).max()))` | 1 |
 | `TestChangeBasis.test_mode_function_convention` | b = (a₀ + a₁)/√2: a coherent state \|α, α⟩ has all its amplitude in b₀ = √2 α. | — | `atol=1e-14` | 1 |
 | `TestChangeBasis.test_supermodes_diagonalise_a_pure_state` | In the supermode basis from Bloch–Messiah, the covariance of a pure state is diag(e^{−2r}, e^{2r})/2. | — | `atol=1e-12` | 1 |

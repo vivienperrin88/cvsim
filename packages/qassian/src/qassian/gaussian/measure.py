@@ -37,7 +37,7 @@ from ..core import linalg as la
 from ..core._types import ComplexArray, FloatArray
 from ..errors import InputError, ShapeError
 from .states import GaussianState
-from .symplectic import change_basis
+from .symplectic import change_basis, complete_basis
 
 __all__ = [
     "MeasurementResult",
@@ -310,12 +310,7 @@ def homodyne_lo(
     M = state.num_modes
     if f.shape != (M,):
         raise ShapeError(f"lo must have one entry per mode ({M}), got shape {f.shape}")
-    if not math.isclose(math.sqrt(float(np.sum(np.abs(f) ** 2))), 1.0, abs_tol=1e-10):
-        raise InputError("lo must have unit norm (model mode mismatch as loss, or normalise it)")
-    Z = np.column_stack([f, np.eye(M, dtype=complex)])
-    Q, _ = la.qr(Z)
-    U = np.asarray(Q[:, :M], dtype=complex)
-    U[:, 0] = f  # QR fixes the first column up to a phase; restore f exactly
+    U = complete_basis(f)
     rotated = change_basis(state, U)
     res = homodyne(rotated, 0, phi, efficiency=efficiency, electronic=electronic, outcome=outcome, rng=rng)
     return res._replace(basis=U[:, 1:] if M > 1 else None)
