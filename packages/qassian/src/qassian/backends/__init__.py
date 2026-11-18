@@ -4,8 +4,9 @@
   decision D2, same programs and same :class:`Result` on either engine;
 * :class:`FockBackend` — dense density matrices with a photon cutoff: every operation, Gaussian or
   not;
-* :func:`select_backend` / :func:`run` — the dispatcher: Gaussian programs go to the Gaussian
-  backend, the others to the Fock backend.
+* :mod:`.registry` — the backends by name, with the :class:`Capabilities` each declares
+  (decision D12); :func:`select_backend` / :func:`run` choose the first, in order of priority, that
+  can run a program: the Gaussian backend when possible, the Fock backend otherwise.
 * :func:`labelled_values` / :func:`resolve` — feed-forward: the values expressions see for each
   labelled outcome, and an operation with its expressions evaluated (used by every backend).
 
@@ -14,80 +15,82 @@ This is the only subpackage that may import qttlind (``qassian._layers.QTTLIND_A
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import importlib.util
+from typing import Any
 
 import numpy as np
 
 from ..errors import InputError
 from ..ir import Program
-from .base import Backend, Outcome, Result, check_runnable, labelled_values, require_rng, resolve
+from . import registry
+from .base import Backend, Capabilities, Outcome, Result, check_runnable, labelled_values, require_rng, resolve
 from .fock import FockBackend, FockState
 from .gaussian import GaussianBackend
+from .registry import available, register, registered, unregister
 
 __all__ = [
     "Backend",
+    "Capabilities",
     "FockBackend",
     "FockState",
     "GaussianBackend",
     "Outcome",
     "Result",
+    "available",
     "check_runnable",
     "labelled_values",
+    "register",
+    "registered",
     "require_rng",
     "resolve",
     "run",
     "select_backend",
+    "unregister",
 ]
 
+register("gaussian", lambda: GaussianBackend("qassian"), priority=10)
+if importlib.util.find_spec("qttlind") is not None:
+    register("qttlind", lambda: GaussianBackend("qttlind"), priority=20)
+register("fock", FockBackend, priority=30, options=("cutoff", "cutoff_tol"))
 
-def select_backend(program: Program, cutoff: int = 20, engine: str = "qassian") -> Backend:
-    """The backend :func:`run` uses: Gaussian for Gaussian programs, Fock otherwise.
+
+def select_backend(program: Program, **options: Any) -> Backend:
+    """The backend :func:`run` uses: the first registered one, in order of priority, that can run
+    ``program`` (the Gaussian backend when possible, the Fock backend otherwise).
 
     Parameters
     ----------
     program
         The program.
-    cutoff
-        Fock cutoff if the Fock backend is chosen.
-    engine
-        Gaussian engine (``"qassian"`` or ``"qttlind"``).
+    **options
+        Backend options, such as ``cutoff`` for the Fock backend.
     """
-    if not isinstance(program, Program):
-        raise InputError(f"expected a qassian.ir.Program, got {type(program).__name__}")
-    return GaussianBackend(engine) if program.is_gaussian else FockBackend(cutoff)
+    return registry.select(program, **options)
 
 
 def run(
-    program: Program, backend: Backend | str | None = None, rng: np.random.Generator | None = None, **options: object
+    program: Program, backend: Backend | str | None = None, rng: np.random.Generator | None = None, **options: Any
 ) -> Result:
-    """Run ``program`` on ``backend`` (an instance, ``"gaussian"``, ``"qttlind"``, ``"fock"``, or
-    ``None`` to choose automatically).
+    """Run ``program`` on ``backend``: an instance, a registered name (``"gaussian"``, ``"qttlind"``,
+    ``"fock"``), or ``None`` to choose automatically.
 
     Parameters
     ----------
     program
         Bound program.
     backend
-        Backend or its short name.
+        Backend or its registered name.
     rng
         Generator for sampled outcomes.
     **options
-        ``cutoff`` for the Fock backend.
+        Options of the backend, such as ``cutoff`` for the Fock backend.
     """
-    cutoff = int(options.pop("cutoff", 20))  # type: ignore[call-overload]
-    if options:
-        raise InputError(f"unknown option(s) {sorted(options)}")
     if backend is None:
-        chosen: Backend = select_backend(program, cutoff)
+        chosen = registry.select(program, **options)
     elif isinstance(backend, str):
-        names: dict[str, Callable[[], Backend]] = {
-            "gaussian": lambda: GaussianBackend("qassian"),
-            "qttlind": lambda: GaussianBackend("qttlind"),
-            "fock": lambda: FockBackend(cutoff),
-        }
-        if backend not in names:
-            raise InputError(f"unknown backend {backend!r}; use one of {sorted(names)} or a Backend instance")
-        chosen = names[backend]()
+        chosen = registry.create(backend, **options)
     else:
+        if options:
+            raise InputError(f"options {sorted(options)} apply to a backend given by name, not to an instance")
         chosen = backend
     return chosen.run(program, rng=rng)

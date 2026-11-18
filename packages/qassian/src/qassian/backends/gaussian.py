@@ -32,7 +32,7 @@ from ..core import conventions as cv
 from ..errors import InputError
 from ..gaussian import GaussianChannel, GaussianState, NoiseLedger, channels, measure, ops
 from ..ir import Op, Program, Ref
-from .base import Outcome, Result, check_runnable, labelled_values, require_rng, resolve
+from .base import Capabilities, Outcome, Result, check_runnable, labelled_values, require_rng, resolve
 
 __all__ = ["GaussianBackend", "op_alpha", "op_symplectic"]
 
@@ -141,20 +141,22 @@ class GaussianBackend:
                 raise ImportError("engine='qttlind' needs the optional qttlind package (qassian[qttlind])") from err
 
     @property
-    def supported(self) -> tuple[str, ...]:
-        """Operation names this backend runs."""
+    def capabilities(self) -> Capabilities:
+        """Gaussian operations and measurements (without ``PhaseNoise`` on qttlind's engine); every
+        measurement can be sampled; feed-forward; any number of modes."""
         names = _PREPARE + _GATES + _CHANNELS + _MEASURE
-        return tuple(n for n in names if not (self.engine == "qttlind" and n == "PhaseNoise"))
+        operations = frozenset(n for n in names if not (self.engine == "qttlind" and n == "PhaseNoise"))
+        return Capabilities(operations, sampled=frozenset(_MEASURE))
 
     def check(self, program: Program) -> None:
-        """Raise ``InputError`` naming the first operation this backend cannot run.
+        """Raise ``InputError`` naming the first thing in ``program`` this backend cannot do.
 
         Parameters
         ----------
         program
             Bound program.
         """
-        check_runnable(program, self.supported, self.name)
+        check_runnable(program, self.capabilities, self.name)
 
     def run(self, program: Program, rng: np.random.Generator | None = None) -> Result:
         """Execute ``program`` from the vacuum.

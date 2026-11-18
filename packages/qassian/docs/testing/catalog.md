@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **518 test functions** in 27 modules,
-**884 cases** with their parametrisations (Hypothesis tests count
+The suite has **524 test functions** in 28 modules,
+**894 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -31,7 +31,7 @@ Columns of the tables:
 | `channels` | [channels.md](../guide/channels.md) | [`test_channels.py`](#test-channels), [`contract/test_contract_channels.py`](#contract-test-contract-channels), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 27 (52) | 32 (51) |
 | `gaussian_measure` | [measurements.md](../guide/measurements.md) | [`test_measure.py`](#test-measure), [`contract/test_contract_measure.py`](#contract-test-contract-measure), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 14 (25) | 23 (42) |
 | `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (76) | 0 (0) |
-| `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 15 (26) | 7 (7) |
+| `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`test_execution.py`](#test-execution), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 21 (36) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
@@ -277,7 +277,7 @@ qassian.backends: the same programs on three engines, Fock-only physics, results
 | `test_measuring_everything_and_preparing_again` | After every mode is measured the result holds no state and two outcomes, flagged as post-selected, on all backends; a later preparation brings the mode back. | — | — | 1 |
 | `test_refusals` | Each backend refuses what it cannot run (non-Gaussian operations, unsupported sampling, a Fock number at the cutoff, free parameters, sampling without rng) with a message naming the operation. | — | — | 7 |
 | `test_invalid_construction_and_options` | An unknown engine, a cutoff of one, an unknown backend name, an unknown option and a non-Program raise InputError; check() does not need a generator. | — | — | 1 |
-| `test_fock_backend_lists_what_it_runs` | The Fock backend runs every IR operation, the non-Gaussian ones included. | — | — | 1 |
+| `test_declared_capabilities` | The Fock backend declares every operation of the IR and samples every measurement but heterodyne; the Gaussian backend declares exactly the operations the registry marks Gaussian and samples every measurement it runs; qttlind's engine declares the same without PhaseNoise. | — | — | 1 |
 | `test_amplifier_of_unit_gain_is_the_identity_on_the_fock_backend` | `G = 1` adds no photon: the coherent state keeps `⟨n⟩ = \|α\|²` and its purity. | — | — | 1 |
 
 (test-channels)=
@@ -384,6 +384,22 @@ The conventions, implemented twice and compared.
 | `TestOracle.test_fock_ket` | The oracle's Fock ket \|1, 2⟩ has one non-zero entry, with mode 0 most significant. | oracle | — | 1 |
 | `TestOracle.test_hermite_functions_are_orthonormal` | The oracle's Hermite functions are orthonormal on a fine grid. | oracle | `atol=1e-10` | 1 |
 | `TestOracle.test_wigner_of_vacuum_and_one_photon` | The oracle's Wigner function is 1/π at the origin for vacuum, −1/π for one photon, and e^{−x²}/π for vacuum. | oracle | `abs=1e-10` | 1 |
+
+(test-execution)=
+## `test_execution.py`
+
+Execution model (S13, decision D12): the backend registry and declared capabilities.
+
+6 test functions, 10 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `TestRegistry.test_built_in_backends_in_order_of_priority` | gaussian, then qttlind when installed, then fock; available() gives each one's capabilities. | — | — | 1 |
+| `TestRegistry.test_choice_follows_priority_and_capabilities` | A Gaussian program goes to the Gaussian backend, one with a Kerr gate to the Fock backend (with its options), and one no backend can run is refused with each backend's reason. | — | — | 1 |
+| `TestRegistry.test_a_registered_backend_is_chosen_when_it_is_first_able` | A backend registered with a higher priority than the built-in ones takes the programs it can run and leaves the others to them; it satisfies the Backend protocol and disappears when unregistered. | — | — | 1 |
+| `TestRegistry.test_options` | create() passes an option to a backend that accepts it and refuses it otherwise; an option no backend accepts is refused when choosing; options cannot accompany a backend instance. | — | — | 1 |
+| `TestRegistry.test_invalid` | A name already registered or empty, an unknown name, and something that is not a program raise InputError naming the problem. | — | — | 5 |
+| `TestCapabilities.test_missing_names_the_first_gap` | Capabilities.missing returns None for a program within them, and otherwise the first gap: too many modes, feed-forward, an operation, or a measurement to sample. | — | — | 1 |
 
 (test-feedforward)=
 ## `test_feedforward.py`

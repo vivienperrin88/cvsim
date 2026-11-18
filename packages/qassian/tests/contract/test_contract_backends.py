@@ -296,4 +296,4 @@ def test_programs_strategy_covers_every_gaussian_operation():
         "Amplifier",
         "AdditiveNoise",
     }
-    assert names <= set(GaussianBackend().supported)
+    assert names <= set(GaussianBackend().capabilities.operations)

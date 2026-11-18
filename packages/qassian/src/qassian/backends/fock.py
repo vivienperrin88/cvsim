@@ -27,7 +27,7 @@ from ..core import linalg as la
 from ..errors import CutoffWarning, InputError
 from ..gaussian import symplectic as sy
 from ..ir import Op, Program, Ref
-from .base import Outcome, Result, check_runnable, labelled_values, require_rng, resolve
+from .base import Capabilities, Outcome, Result, check_runnable, labelled_values, require_rng, resolve
 
 __all__ = ["FockBackend", "FockState"]
 
@@ -162,22 +162,20 @@ class FockBackend:
         self._I = np.eye(N, dtype=complex)
 
     @property
-    def supported(self) -> tuple[str, ...]:
-        """Operation names this backend runs."""
-        return _SUPPORTED
+    def capabilities(self) -> Capabilities:
+        """Every operation of the IR; every measurement but heterodyne can be sampled; feed-forward; no
+        limit on the number of modes of its own (memory grows as ``cutoff^{2M}``)."""
+        return Capabilities(frozenset(_SUPPORTED), sampled=frozenset({"Homodyne", "PNR", "Threshold"}))
 
     def check(self, program: Program) -> None:
-        """Raise ``InputError`` naming the first operation this backend cannot run.
+        """Raise ``InputError`` naming the first thing in ``program`` this backend cannot do.
 
         Parameters
         ----------
         program
             Bound program.
         """
-        check_runnable(program, _SUPPORTED, self.name)
-        for k, o in enumerate(program.ops):
-            if o.name == "Heterodyne" and o.params["outcome"] is None:
-                raise InputError(f"{self.name} cannot sample operation {k} (Heterodyne): give its outcome")
+        check_runnable(program, self.capabilities, self.name)
 
     # ------------------------------------------------------------------------- tensors
     def _apply(self, t: np.ndarray, U: np.ndarray, axes: Sequence[int]) -> np.ndarray:

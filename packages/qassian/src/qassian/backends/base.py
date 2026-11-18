@@ -1,4 +1,5 @@
-"""What every backend promises: :class:`Backend` (``check`` and ``run``) and :class:`Result`.
+"""What every backend promises: :class:`Backend`, the :class:`Capabilities` it declares (decision
+D12), and the :class:`Result` of a run.
 
 A backend executes a bound :class:`~qassian.ir.Program` from the vacuum. Measurements whose outcome
 is given in the program are post-selected; the others are sampled from ``rng`` (required then).
@@ -14,17 +15,71 @@ its index.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import numpy as np
 
 from ..core import conventions as cv
 from ..errors import InputError
+from ..gaussian import GaussianState, NoiseLedger
 from ..ir import Op, Program, Ref
 
-__all__ = ["Backend", "Outcome", "Result", "check_runnable", "labelled_values", "require_rng", "resolve"]
+if TYPE_CHECKING:  # the Fock backend imports this module
+    from .fock import FockState
+
+__all__ = [
+    "Backend",
+    "Capabilities",
+    "Outcome",
+    "Result",
+    "check_runnable",
+    "labelled_values",
+    "require_rng",
+    "resolve",
+]
+
+
+@dataclass(frozen=True)
+class Capabilities:
+    """What a backend can run (decision D12).
+
+    Parameters
+    ----------
+    operations
+        Operation names it runs.
+    sampled
+        Measurement names whose outcome it can sample (the others must be given).
+    feedforward
+        Whether it evaluates parameters that depend on earlier outcomes.
+    max_modes
+        Largest register it accepts (``None``: no limit of its own).
+    """
+
+    operations: frozenset[str]
+    sampled: frozenset[str]
+    feedforward: bool = True
+    max_modes: int | None = None
+
+    def missing(self, program: Program) -> str | None:
+        """The first thing ``program`` needs and this backend lacks, as a phrase completing "cannot …",
+        or ``None`` if it can run the program.
+
+        Parameters
+        ----------
+        program
+            The program.
+        """
+        if self.max_modes is not None and program.num_modes > self.max_modes:
+            return f"run {program.num_modes} modes (at most {self.max_modes})"
+        if program.has_feedforward and not self.feedforward:
+            return "run feed-forward"
+        for k, o in enumerate(program.ops):
+            if o.name not in self.operations:
+                return f"run operation {k} ({o.name}); it supports {sorted(self.operations)}"
+            if o.kind == "measure" and o.params.get("outcome") is None and o.name not in self.sampled:
+                return f"sample operation {k} ({o.name}): give its outcome"
+        return None
 
 
 @dataclass(frozen=True)
@@ -45,15 +100,16 @@ class Result:
     """What a run produces.
 
     ``state`` is a :class:`~qassian.gaussian.GaussianState` (Gaussian backends) or a
-    :class:`~qassian.backends.fock.FockState`, on the program modes listed in ``modes``.
+    :class:`~qassian.backends.fock.FockState`, on the program modes listed in ``modes``, or ``None``
+    when every mode was measured. ``ledger`` is the noise ledger when the backend keeps one.
     ``log_density`` is the sum of the log densities of all outcomes (``0`` without measurements).
     """
 
-    state: Any
+    state: GaussianState | FockState | None
     modes: tuple[int, ...]
     outcomes: tuple[Outcome, ...] = ()
     backend: str = ""
-    ledger: Any = None
+    ledger: NoiseLedger | None = None
 
     @property
     def log_density(self) -> float:
@@ -84,8 +140,13 @@ class Backend(Protocol):
 
     name: str
 
+    @property
+    def capabilities(self) -> Capabilities:
+        """What this backend can run."""
+        ...
+
     def check(self, program: Program) -> None:
-        """Raise ``InputError`` naming the first operation this backend cannot run."""
+        """Raise ``InputError`` naming the first thing in ``program`` this backend cannot do."""
         ...
 
     def run(self, program: Program, rng: np.random.Generator | None = None) -> Result:
@@ -93,15 +154,15 @@ class Backend(Protocol):
         ...
 
 
-def check_runnable(program: Program, supported: Sequence[str], backend: str) -> None:
-    """Common checks before a run: a :class:`Program`, bound, with only ``supported`` operations.
+def check_runnable(program: Program, capabilities: Capabilities, backend: str) -> None:
+    """Common checks before a run: a :class:`Program`, bound, within the backend's capabilities.
 
     Parameters
     ----------
     program
         The program.
-    supported
-        Operation names the backend runs.
+    capabilities
+        What the backend can run.
     backend
         Its name, for messages.
     """
@@ -109,9 +170,9 @@ def check_runnable(program: Program, supported: Sequence[str], backend: str) -> 
         raise InputError(f"expected a qassian.ir.Program, got {type(program).__name__}")
     if not program.is_bound:
         raise InputError(f"program has free parameters {sorted(program.parameters)}: bind them first")
-    for k, o in enumerate(program.ops):
-        if o.name not in supported:
-            raise InputError(f"{backend} cannot run operation {k} ({o.name}); it supports {sorted(supported)}")
+    missing = capabilities.missing(program)
+    if missing:
+        raise InputError(f"{backend} cannot {missing}")
 
 
 def require_rng(program: Program, rng: np.random.Generator | None) -> None:
