@@ -35,6 +35,7 @@ __all__ = [
     "Outcome",
     "OutcomePolicy",
     "Result",
+    "Shots",
     "check_runnable",
     "labelled_values",
     "require_rng",
@@ -139,6 +140,66 @@ class Result:
             if o.label == label:
                 return o
         raise InputError(f"no outcome labelled {label!r}; labels: {[o.label for o in self.outcomes if o.label]}")
+
+
+@dataclass(frozen=True)
+class Shots:
+    """The results of running one program many times (``run(program, ..., shots=N)``).
+
+    Every shot has the same measurements, in program order; :meth:`values` gives one of them across the
+    shots. Final states are kept only on request: with sampled outcomes and feed-forward they can differ
+    from shot to shot.
+
+    Parameters
+    ----------
+    records
+        ``records[i]``: the outcomes of shot ``i``.
+    backend
+        Name of the backend that ran them.
+    states
+        Final state of each shot, when kept.
+    """
+
+    records: tuple[tuple[Outcome, ...], ...]
+    backend: str = ""
+    states: tuple[GaussianState | FockState | None, ...] | None = None
+
+    def __len__(self) -> int:
+        return len(self.records)
+
+    def _column(self, key: str | int) -> list[Outcome]:
+        first = self.records[0] if self.records else ()
+        for j, o in enumerate(first):
+            if (isinstance(key, str) and o.label == key) or (not isinstance(key, str) and o.op_index == key):
+                return [shot[j] for shot in self.records]
+        known = [o.label or o.op_index for o in first]
+        raise InputError(f"no measurement {key!r} in these shots; measurements: {known}")
+
+    def values(self, key: str | int) -> np.ndarray:
+        """The outcome of one measurement in every shot (complex for heterodyne).
+
+        Parameters
+        ----------
+        key
+            The measurement's label, or the index of its operation in the program.
+        """
+        column = [o.value for o in self._column(key)]
+        return np.array(column, dtype=complex if any(isinstance(v, complex) for v in column) else float)
+
+    def densities(self, key: str | int) -> np.ndarray:
+        """The probability density of one measurement's outcome in every shot.
+
+        Parameters
+        ----------
+        key
+            The measurement's label, or the index of its operation in the program.
+        """
+        return np.array([o.density for o in self._column(key)])
+
+    @property
+    def log_density(self) -> np.ndarray:
+        """``Σ log p`` over the outcomes of each shot."""
+        return np.array([Result(None, (), shot).log_density for shot in self.records])
 
 
 @runtime_checkable

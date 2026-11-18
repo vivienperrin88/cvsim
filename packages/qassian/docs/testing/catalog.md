@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **528 test functions** in 28 modules,
-**903 cases** with their parametrisations (Hypothesis tests count
+The suite has **535 test functions** in 28 modules,
+**914 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -31,7 +31,7 @@ Columns of the tables:
 | `channels` | [channels.md](../guide/channels.md) | [`test_channels.py`](#test-channels), [`contract/test_contract_channels.py`](#contract-test-contract-channels), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 27 (52) | 32 (51) |
 | `gaussian_measure` | [measurements.md](../guide/measurements.md) | [`test_measure.py`](#test-measure), [`contract/test_contract_measure.py`](#contract-test-contract-measure), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 14 (25) | 23 (42) |
 | `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (76) | 0 (0) |
-| `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`test_execution.py`](#test-execution), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 25 (45) | 7 (7) |
+| `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`test_execution.py`](#test-execution), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 32 (56) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
@@ -388,9 +388,9 @@ The conventions, implemented twice and compared.
 (test-execution)=
 ## `test_execution.py`
 
-Execution model (S13, decision D12): the backend registry, declared capabilities, and the outcome policy chosen at run time.
+Execution model (S13, decision D12): the backend registry, declared capabilities, the outcome policy chosen at run time, and shots.
 
-10 test functions, 19 cases.
+17 test functions, 30 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -404,6 +404,13 @@ Execution model (S13, decision D12): the backend registry, declared capabilities
 | `TestOutcomePolicy.test_zero_branch_closed_form` | outcomes="zero" sets every outcome to 0: after x = 0 on one half of S2(r) the other half has mean 0 and variances 1/(2 cosh 2r) and cosh(2r)/2. | — | `atol=1e-14`, `atol=1e-15` | 1 |
 | `TestOutcomePolicy.test_a_given_heterodyne_outcome_makes_the_fock_backend_eligible` | With a Kerr gate only the Fock backend can run the program; it cannot sample a heterodyne, but can run it when the outcome is given at run time. | — | — | 1 |
 | `TestOutcomePolicy.test_invalid` | An unknown label, an outcome the program already fixes, a policy of the wrong type and a value the measurement does not accept raise InputError naming the problem. | — | — | 6 |
+| `TestShots.test_homodyne_statistics_on_both_backends` | 2000 shots (Gaussian) and 800 shots (Fock) of a homodyne at φ = 0.3 of a squeezed vacuum r = 0.4 have the exact mean 0 and variance (cos²φ e^{−2r} + sin²φ e^{2r})/2 within 5σ. | — | — | 1 |
+| `TestShots.test_heterodyne_values_are_complex` | Heterodyne of the coherent state \|0.4 − 0.3i⟩: 2000 complex outcomes whose real and imaginary parts have means 0.4 and −0.3 and variance 1/2 within 5σ (the Husimi function of a coherent state). | — | — | 1 |
+| `TestShots.test_unit_gain_teleportation_with_feed_forward` | 2000 shots of unit-gain teleportation of a coherent state through S2(0.5), each with its own sampled outcomes and corrections, then a homodyne of x on the output: mean Re(α)√2 and variance 1/2 + e^{−1} within 5σ. | — | — | 1 |
+| `TestShots.test_kept_states_and_reproducibility` | keep_states keeps one state per shot (here all equal to \|tanh(r) α⟩ whatever the outcomes); the same seed gives the same outcomes; log_density is the sum of the log densities of each shot; a measurement can be found by label or by operation index. | — | `rtol=1e-14`, `tol=1e-12` | 1 |
+| `TestShots.test_post_selected_shots_repeat` | A program whose outcomes are all given needs no generator, and its shots are identical. | — | — | 1 |
+| `TestShots.test_invalid` | Shots that are not a positive integer, and keep_states without shots, raise InputError. | — | — | 5 |
+| `TestShots.test_unknown_measurement` | Asking Shots for a measurement the program does not have raises InputError listing the measurements. | — | — | 1 |
 
 (test-feedforward)=
 ## `test_feedforward.py`

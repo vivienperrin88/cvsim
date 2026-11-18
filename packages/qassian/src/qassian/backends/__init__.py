@@ -29,6 +29,7 @@ from .base import (
     Outcome,
     OutcomePolicy,
     Result,
+    Shots,
     check_runnable,
     labelled_values,
     require_rng,
@@ -48,6 +49,7 @@ __all__ = [
     "Outcome",
     "OutcomePolicy",
     "Result",
+    "Shots",
     "available",
     "check_runnable",
     "labelled_values",
@@ -88,9 +90,11 @@ def run(
     backend: Backend | str | None = None,
     rng: np.random.Generator | None = None,
     *,
+    shots: int | None = None,
     outcomes: OutcomePolicy = None,
+    keep_states: bool = False,
     **options: Any,
-) -> Result:
+) -> Result | Shots:
     """Run ``program`` on ``backend``: an instance, a registered name (``"gaussian"``, ``"qttlind"``,
     ``"fock"``), or ``None`` to choose automatically.
 
@@ -101,10 +105,15 @@ def run(
     backend
         Backend or its registered name.
     rng
-        Generator for sampled outcomes.
+        Generator for sampled outcomes (shared by the shots, which are therefore independent).
+    shots
+        ``None`` for one run, which returns a :class:`Result`; a number of runs, which returns
+        :class:`Shots` with the outcomes of every run.
     outcomes
         Outcomes chosen at run time: ``{label: value}`` post-selects those measurements, ``"zero"`` sets
         every outcome the program does not fix to 0 (the zero branch), ``None`` samples them.
+    keep_states
+        With ``shots``, keep the final state of every run.
     **options
         Options of the backend, such as ``cutoff`` for the Fock backend.
     """
@@ -116,4 +125,12 @@ def run(
         if options:
             raise InputError(f"options {sorted(options)} apply to a backend given by name, not to an instance")
         chosen = backend
-    return chosen.run(program, rng=rng, outcomes=outcomes)
+    if shots is None:
+        if keep_states:
+            raise InputError("keep_states applies to several shots: give shots=N")
+        return chosen.run(program, rng=rng, outcomes=outcomes)
+    if isinstance(shots, bool) or not isinstance(shots, (int, np.integer)) or shots < 1:
+        raise InputError(f"shots must be a positive integer, got {shots!r}")
+    results = [chosen.run(program, rng=rng, outcomes=outcomes) for _ in range(int(shots))]
+    states = tuple(r.state for r in results) if keep_states else None
+    return Shots(tuple(r.outcomes for r in results), chosen.name, states)

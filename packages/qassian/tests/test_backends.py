@@ -267,7 +267,7 @@ def test_invalid_construction_and_options():
     with pytest.raises(InputError, match="unknown backend"):
         run(Program(1), "mrmustard")
     with pytest.raises(InputError, match="unknown option"):
-        run(Program(1), shots=3)
+        run(Program(1), colour=3)
     with pytest.raises(InputError):
         select_backend("program")  # type: ignore[arg-type]
     with pytest.raises(InputError, match="Program"):

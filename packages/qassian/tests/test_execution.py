@@ -1,5 +1,5 @@
-"""Execution model (S13, decision D12): the backend registry, declared capabilities, and the outcome
-policy chosen at run time.
+"""Execution model (S13, decision D12): the backend registry, declared capabilities, the outcome policy
+chosen at run time, and shots.
 
 The registry is checked against its definition: priority order, choice of the first backend whose
 capabilities cover a program, refusals that name what is missing, options passed only to the
@@ -8,6 +8,10 @@ run a program. The outcome policy is checked against the same program with the o
 it, and the zero branch against the closed form of a homodyne conditioning (CONVENTIONS.md,
 "Measurements"): measuring x = 0 on one half of S2(r)|0, 0⟩ leaves the other half with mean 0,
 variance (c² − s²)/(2c) = 1/(2 cosh 2r) in x and cosh(2r)/2 in p (c = cosh 2r, s = sinh 2r).
+Shots are checked statistically against exact moments, at five standard errors with the sample size
+and seed fixed: a homodyne of a squeezed vacuum (variance (cos²φ e^{−2r} + sin²φ e^{2r})/2), a
+heterodyne of a coherent state (each quadrature of α has variance 1/2), and unit-gain teleportation
+(input variance plus e^{−2r}).
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from qassian.backends import (
     FockBackend,
     GaussianBackend,
     Result,
+    Shots,
     available,
     register,
     registered,
@@ -194,3 +199,103 @@ class TestOutcomePolicy:
         measurement does not accept raise InputError naming the problem."""
         with pytest.raises(InputError, match=match):
             with_outcomes(program, outcomes)
+
+
+# ------------------------------------------------------------------------------- shots
+def five_sigma(draws: np.ndarray, mean: float, var: float) -> None:
+    """Sample mean and variance of Gaussian draws within five standard errors of the exact values."""
+    n = draws.size
+    assert abs(draws.mean() - mean) < 5 * math.sqrt(var / n)
+    assert abs(draws.var(ddof=1) / var - 1) < 5 * math.sqrt(2 / (n - 1))
+
+
+class TestShots:
+    def test_homodyne_statistics_on_both_backends(self):
+        """2000 shots (Gaussian) and 800 shots (Fock) of a homodyne at φ = 0.3 of a squeezed vacuum r = 0.4 have the
+        exact mean 0 and variance (cos²φ e^{−2r} + sin²φ e^{2r})/2 within 5σ."""
+        program = Program(1) >> op("Squeezed", 0, r=0.4) >> op("Homodyne", 0, phi=0.3, label="q")
+        var = (math.cos(0.3) ** 2 * math.exp(-0.8) + math.sin(0.3) ** 2 * math.exp(0.8)) / 2
+        gauss = run(program, rng=np.random.default_rng(11), shots=2000)
+        assert isinstance(gauss, Shots) and len(gauss) == 2000 and gauss.backend == "gaussian[qassian]"
+        five_sigma(gauss.values("q"), 0.0, var)
+        fock = run(program, "fock", rng=np.random.default_rng(12), shots=800, cutoff=24)
+        five_sigma(fock.values("q"), 0.0, var)
+
+    def test_heterodyne_values_are_complex(self):
+        """Heterodyne of the coherent state |0.4 − 0.3i⟩: 2000 complex outcomes whose real and imaginary parts have
+        means 0.4 and −0.3 and variance 1/2 within 5σ (the Husimi function of a coherent state)."""
+        program = Program(1) >> op("Coherent", 0, alpha=0.4 - 0.3j) >> op("Heterodyne", 0, label="h")
+        values = run(program, rng=np.random.default_rng(13), shots=2000).values("h")
+        assert values.dtype == complex
+        five_sigma(values.real, 0.4, 0.5)
+        five_sigma(values.imag, -0.3, 0.5)
+
+    def test_unit_gain_teleportation_with_feed_forward(self):
+        """2000 shots of unit-gain teleportation of a coherent state through S2(0.5), each with its own sampled
+        outcomes and corrections, then a homodyne of x on the output: mean Re(α)√2 and variance 1/2 + e^{−1}
+        within 5σ."""
+        alpha, r = 0.3 + 0.1j, 0.5
+        program = (
+            Program(3)
+            >> op("Coherent", 0, alpha=alpha)
+            >> op("S2", (1, 2), r=r)
+            >> op("BS", (0, 1), theta=math.pi / 4)
+            >> op("Homodyne", 1, phi=0.0, label="u")
+            >> op("Homodyne", 0, phi=math.pi / 2, label="v")
+            >> op("X", 2, s=math.sqrt(2) * ref("u"))
+            >> op("Z", 2, t=math.sqrt(2) * ref("v"))
+            >> op("Homodyne", 2, phi=0.0, label="out")
+        )
+        shots = run(program, rng=np.random.default_rng(14), shots=2000)
+        five_sigma(shots.values("out"), math.sqrt(2) * alpha.real, 0.5 + math.exp(-2 * r))
+
+    def test_kept_states_and_reproducibility(self):
+        """keep_states keeps one state per shot (here all equal to |tanh(r) α⟩ whatever the outcomes); the same seed
+        gives the same outcomes; log_density is the sum of the log densities of each shot; a measurement can be
+        found by label or by operation index."""
+        r, alpha = 0.6, 0.5 + 0.2j
+        program = (
+            Program(3)
+            >> op("Coherent", 0, alpha=alpha)
+            >> op("S2", (1, 2), r=r)
+            >> op("BS", (0, 1), theta=math.pi / 4)
+            >> op("Homodyne", 1, phi=0.0, label="u")
+            >> op("Homodyne", 0, phi=math.pi / 2, label="v")
+            >> op("X", 2, s=math.tanh(r) * math.sqrt(2) * ref("u"))
+            >> op("Z", 2, t=math.tanh(r) * math.sqrt(2) * ref("v"))
+        )
+        a = run(program, rng=np.random.default_rng(3), shots=5, keep_states=True)
+        b = run(program, rng=np.random.default_rng(3), shots=5)
+        expected = GaussianState.coherent(math.tanh(r) * alpha)
+        assert len(a.states) == 5 and all(st.isclose(expected, 1e-12) for st in a.states) and b.states is None
+        assert np.array_equal(a.values("u"), b.values("u")) and len(set(a.values("u"))) == 5
+        assert np.array_equal(a.values("u"), a.values(3))
+        logs = np.log(a.densities("u")) + np.log(a.densities("v"))
+        assert np.allclose(a.log_density, logs, rtol=1e-14)
+
+    def test_post_selected_shots_repeat(self):
+        """A program whose outcomes are all given needs no generator, and its shots are identical."""
+        program = Program(1) >> op("Squeezed", 0, r=0.2) >> op("Homodyne", 0, label="q")
+        shots = run(program, shots=3, outcomes={"q": 0.25})
+        assert np.array_equal(shots.values("q"), [0.25, 0.25, 0.25]) and len(set(shots.densities("q"))) == 1
+
+    @pytest.mark.parametrize(
+        ("kwargs", "match"),
+        [
+            ({"shots": 0}, "positive integer"),
+            ({"shots": -2}, "positive integer"),
+            ({"shots": 1.5}, "positive integer"),
+            ({"shots": True}, "positive integer"),
+            ({"keep_states": True}, "give shots=N"),
+        ],
+    )
+    def test_invalid(self, kwargs, match):
+        """Shots that are not a positive integer, and keep_states without shots, raise InputError."""
+        with pytest.raises(InputError, match=match):
+            run(Program(1) >> op("Squeezed", 0, r=0.1), **kwargs)
+
+    def test_unknown_measurement(self):
+        """Asking Shots for a measurement the program does not have raises InputError listing the measurements."""
+        shots = run(Program(1) >> op("Homodyne", 0, label="q"), rng=np.random.default_rng(0), shots=2)
+        with pytest.raises(InputError, match="measurements: \\['q'\\]"):
+            shots.values("p")
