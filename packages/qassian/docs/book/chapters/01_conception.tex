@@ -38,7 +38,7 @@ imports of every module, so the diagram cannot drift from the code.
 \begin{tikzpicture}[node distance=3mm and 1.8mm]
   \def\w{2.5cm}
   % layer 4
-  \node[done,minimum width=\w] (backends) {\code{backends}\\[-1pt]\footnotesize Gaussian (2 engines), Fock};
+  \node[done,minimum width=\w] (backends) {\code{backends}\\[-1pt]\footnotesize registry: Gaussian, Fock};
   \node[todo,minimum width=\w,right=of backends] (experiments) {\code{experiments}\\[-1pt]\footnotesize target $\to$ program};
   \node[todo,minimum width=\w,right=of experiments] (protocols) {\code{protocols}\\[-1pt]\footnotesize routing, reservoir, \dots};
   \node[todo,minimum width=\w,right=of protocols] (compiler) {\code{compiler}\\[-1pt]\footnotesize pattern $\to$ program};
@@ -82,7 +82,8 @@ heterodyne measurements, photon statistics of Gaussian states.
 \item[Layer 3, \code{hardware}] Component models that produce states and ledgers: the joint
 spectral amplitude and its supermodes, the SPOPO, the waveguide, excess noise.
 \item[Layer 4, \code{backends}] Executors of programs: the Gaussian backend on \qa's engine or
-on \textsf{qttlind}'s, the dense Fock backend, and the dispatcher.
+on \textsf{qttlind}'s, the dense Fock backend, and the registry that chooses the first able to run a program; shots
+and outcomes chosen at run time.
 \end{description}
 
 Three further rules are tests as well: \textsf{qttlind} is imported only in

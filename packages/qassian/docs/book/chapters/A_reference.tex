@@ -63,7 +63,8 @@ Module & Main names \\
 \code{ir} & \code{op}, \code{Op}, \code{Parameter}, \code{Program}, \code{SPECS}, \code{ref},
   \code{Poly}, \code{Ref} \\
 \code{backends} & \code{run}, \code{select_backend}, \code{GaussianBackend}, \code{FockBackend},
-  \code{FockState}, \code{Result}, \code{Outcome} \\
+  \code{FockState}, \code{Result}, \code{Outcome}, \code{Shots}, \code{Capabilities}, \code{register},
+  \code{available}, \code{with_outcomes} \\
 \code{hardware.jsa} & \code{FrequencyGrid}, \code{Pump}, \code{PhaseMatching},
   \code{joint_spectral_amplitude}, \code{schmidt_decomposition}, \code{supermodes} \\
 \code{hardware.sources} & \code{SPOPO}, \code{Waveguide}, \code{SourceOutput},
@@ -121,6 +122,9 @@ differ by a factor two (\cref{ch:phase}).
 \item The signal dispersion $\beta_s$ must be non-zero (\cref{ch:sources}).
 \item Feed-forward corrections are quadrature shifts \code{X}, \code{Z}; \code{D(alpha)} shifts by
 $\sqrt2\re\alpha$ and cannot take an expression (\cref{sec:feedforward}).
+\item \code{HomodyneLO} consumes all its modes; with $f = \ee^{\ii\theta}e_k$ it measures at angle
+$\varphi + \theta$ (\cref{sec:homodynelo}).
+\item \code{Shots} keep outcomes, not states, unless asked (\cref{sec:registry}).
 \item A heterodyne outcome enters an expression by one of its quadratures, $\sqrt2\re\alpha$ or
 $\sqrt2\im\alpha$ (\cref{sec:feedforward}).
 \end{enumerate}

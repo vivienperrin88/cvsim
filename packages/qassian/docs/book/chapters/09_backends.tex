@@ -9,18 +9,18 @@ the library has (\cref{ex:program}).
 \section{The contract}
 
 \begin{incode}
-\code{backends.Backend} is a protocol with a \code{name}, \code{check(program)} and
-\code{run(program, rng=None)}. \code{backends.run(program, backend=None, rng=None, cutoff=20)}
-is the dispatcher: \code{backend} is an instance, one of \code{"gaussian"}, \code{"qttlind"},
-\code{"fock"}, or \code{None} to choose automatically (Gaussian engine if
-\code{program.is_gaussian}, Fock otherwise).
+\code{backends.Backend} is a protocol with a \code{name}, the \code{capabilities} it declares,
+\code{check(program, outcomes=None)} and \code{run(program, rng=None, outcomes=None)}.
+\code{backends.run(program, backend=None, rng=None, *, shots=None, outcomes=None,
+keep_states=False, **options)} is the dispatcher: \code{backend} is an instance, a registered
+name, or \code{None} to choose from the registry (\cref{sec:registry}).
 \end{incode}
 
 Every backend follows the same rules.
 \begin{enumerate}
-\item It refuses \emph{before} running: an unbound program, or an operation it does not support,
-raises \code{InputError} naming the first offending operation and its index
-(\code{check_runnable}).
+\item It refuses \emph{before} running: an unbound program, or anything outside its declared
+capabilities, raises \code{InputError} naming what is missing, such as ``cannot sample operation 3
+(Heterodyne)'' (\code{check_runnable}).
 \item A program that samples an outcome needs a generator: \code{require_rng} raises otherwise.
 \item A measured mode is consumed; a preparation on a mode resets it.
 \item The \code{Result} holds the \code{state} of the modes not measured at the end, the tuple
@@ -157,6 +157,108 @@ In the tests, and in the examples of this book, any \code{QassianWarning} is an 
 test expects it. In interactive use a \code{CutoffWarning} or \code{ApproximationWarning} is
 printed once; do not ignore it.
 \end{pitfall}
+
+\section{Choosing a backend: the registry}
+\label{sec:registry}
+
+Decision D12 makes backends pluggable. Each declares its \code{Capabilities}: the operations it
+runs, the measurements whose outcome it can \emph{sample} (the others must be given), whether it
+evaluates feed-forward, and the largest register it accepts. A registry maps names to factories
+and priorities: \code{gaussian} (10), \code{qttlind} (20, when the package is installed),
+\code{fock} (30). \code{backends.register(name, factory, priority=...)} adds one; nothing else
+changes.
+
+\begin{algorithm}[ht]
+\caption{Choosing a backend (\code{registry.select})}
+\label{alg:select}
+\begin{algorithmic}[1]
+\Require program $P$, run-time outcomes, options
+\State $P \gets P$ with the run-time outcomes written in it \Comment{\code{with_outcomes}}
+\For{each registered name, by increasing priority}
+  \State build the backend with the options it accepts
+  \If{its capabilities cover $P$} \Return it \EndIf
+  \State record why not
+\EndFor
+\State raise \code{InputError} with every reason
+\end{algorithmic}
+\end{algorithm}
+
+The order of priority gives the rule of the earlier dispatcher: the Gaussian backend when the
+program is Gaussian, the Fock backend otherwise. Choosing by an estimate of the cost, also foreseen
+by D12, is left to the release phase. Options belong to a backend: \code{cutoff} goes to
+\code{fock} and is refused by \code{gaussian}.
+
+\section{Outcomes chosen at run time, and shots}
+
+\paragraph{Outcome policy.} \code{outcomes={"b": 0.3}} post-selects the labelled measurement
+\code{b} without editing the program; \code{outcomes="zero"} sets every outcome the program does
+not fix to 0, the \emph{zero branch} that measurement-based computing uses as its ideal reference.
+The policy is applied before a backend is chosen (\cref{alg:select}): a backend that cannot sample
+a heterodyne becomes eligible when its outcome is given. A measurement whose outcome the program
+fixes cannot be given another one.
+
+\paragraph{Shots.} \code{shots=N} runs the program $N$ times with one generator, so the runs are
+independent, and returns \code{Shots}: \code{values(label)} is one measurement across the runs
+(complex for a heterodyne), \code{log_density} the log density of each run, and \code{states} the
+final states when \code{keep_states=True}. States are not kept by default because, with sampled
+outcomes and feed-forward, they differ from run to run. A run of the Gaussian backend on a few
+modes takes under a millisecond, so ten thousand shots take seconds; a plain loop is enough.
+Sampled statistics are tested against exact moments at five standard errors, the sample size and
+seed fixed.
+
+\section{A homodyne with a shaped local oscillator}
+\label{sec:homodynelo}
+
+A homodyne detector measures the mode matched by its local oscillator. With a pulse shaper the
+local oscillator has a shape $f$ over the register's modes (the frequency pixels of a comb, say),
+and the measured mode is
+\begin{equation}
+  b = \sum_j \bar f_j\, a_j, \qquad \sum_j |f_j|^2 = 1 .
+\end{equation}
+Write $f_j = u_j + \ii v_j$ and $a_j = (x_j + \ii p_j)/\sqrt2$. Then
+$b = \sum_j \big[(u_j x_j + v_j p_j) + \ii(u_j p_j - v_j x_j)\big]/\sqrt2$, so
+$x_b = \sum_j (u_j x_j + v_j p_j)$, $p_b = \sum_j (u_j p_j - v_j x_j)$, and the measured
+quadrature is
+\begin{equation}
+  x_{b,\varphi} = \cos\varphi\,x_b + \sin\varphi\,p_b
+  = \sum_j (u_j\cos\varphi - v_j\sin\varphi)\,x_j + (v_j\cos\varphi + u_j\sin\varphi)\,p_j ,
+  \label{eq:lorow}
+\end{equation}
+one row $L$ of the general measurement of \cref{eq:outcome}. For $f = \ee^{\ii\theta}e_k$ it is the
+homodyne of mode $k$ at angle $\varphi + \theta$.
+
+\begin{incode}
+\code{ir.op("HomodyneLO", modes, lo=f, phi=..., efficiency=..., electronic=...,
+outcome=...)} measures $x_{b,\varphi}$ and \emph{consumes all its modes}: a balanced detector absorbs
+the whole beam, so the light orthogonal to $b$ is lost too. Every backend runs it as the
+interferometer $U^\dagger$, where $U$ = \code{symplectic.complete_basis(f)} has $f$ as first column,
+which makes $b$ the first of the modes, then a homodyne of that mode, then a trace of the others
+(\code{backends.base.lo_steps}). Its angle may depend on earlier outcomes. The tests compare it
+with \code{general_dyne} using the row \cref{eq:lorow}, with \code{measure.homodyne_lo}, with a plain
+homodyne for a basis vector, with the Fock backend and with MrMustard's interferometer and
+homodyne.
+\end{incode}
+
+\paragraph{Mode mismatch is loss.} Let $s_0$ be a squeezed mode of variance $V_0$ in $x$ and
+$s_\perp$ an orthogonal mode in vacuum, and mis-shape the local oscillator by an angle $\theta$:
+$f = \cos\theta\,s_0 + \sin\theta\,s_\perp$. Then $x_b = \cos\theta\,x_{s_0} + \sin\theta\,x_{s_\perp}$
+and its variance is $\cos^2\theta\,V_0 + \sin^2\theta/2$: the variance after a loss of
+transmissivity $\eta_\mathrm{mm} = \cos^2\theta = |\langle f, s_0\rangle|^2$. With $r = 1$
+($\valMatchedDb$\,dB when matched) and $\theta = 30^\circ$ ($\eta_\mathrm{mm} = \valMismatchEta$),
+the library measures $\valMismatchDb$\,dB. This is why a mismatch is modelled as an efficiency, and
+why \code{lo} must be normalised.
+
+\begin{pitfall}[Execution]
+\begin{itemize}
+\item \code{HomodyneLO} consumes all its modes; several shaped modes of the same light at once are
+the multi-pixel homodyne planned for S21.
+\item With $f = \ee^{\ii\theta}e_k$ the angle measured is $\varphi + \theta$.
+\item \code{cutoff} is an option of the Fock backend only.
+\item \code{Shots} keep outcomes, not states, unless \code{keep_states=True}.
+\end{itemize}
+\end{pitfall}
+
+\booklisting{10_execution.py}{The registry, shots, the zero branch and a shaped local oscillator.}{ex:execution}
 
 \section{Which engine for what}
 

@@ -39,11 +39,10 @@ subtraction; and, only if an assessment with numbers justifies it, tensor networ
 
 Three limits of the simulator core blocked the plan and are its first sessions. The first is
 lifted: since S12 the IR has classical control, polynomial expressions of earlier outcomes
-(\cref{sec:feedforward}). Two remain.
+(\cref{sec:feedforward}). The second is lifted by S13: backends are chosen from a registry by
+their declared capabilities, and runs take shots and an outcome policy (\cref{sec:registry}). One
+remains.
 \begin{enumerate}
-\item Backends run one shot and are chosen from a fixed list of three names
-(\cref{ch:backends}). They get a registry with declared capabilities, a number of shots, and a
-policy for outcomes (sample, post-select, fixed branch).
 \item The ledger stops at the first measurement (\cref{ch:backends}). A Gaussian pattern is as a
 whole a Gaussian channel $(X, Y)$; computing it gives the noise of a measurement-based gate with
 its attribution.
@@ -65,7 +64,8 @@ D9 & the pattern language (\code{mbqc}, layer 2) is separate from the compiler
 D10 & classical control is data in the IR: references to earlier outcomes and expressions of
   them, still serialisable (delivered in S12) \\
 D11 & a \emph{target} (device and calibration, a TOML file) drives compilation \\
-D12 & backends register with declared capabilities; execution gains shots and an outcome policy \\
+D12 & backends register with declared capabilities; execution gains shots and an outcome policy
+  (delivered in S13) \\
 D13 & new reference libraries: Piquasso, qlustrix (run only as a separate process, because of
   its GPL licence) and graphix \\
 D14 & run-time dependencies stay NumPy and SciPy; graph converters and drawing are optional \\
@@ -87,7 +87,7 @@ Phase & Sessions & Content \\
 \midrule
 A, consolidate & A0--A3 & audit and rename; user guide and tutorials; test strategy and
   catalogue; design records (done) \\
-B, a thin end-to-end slice & S12--S18 & IR with feed-forward (done); execution model; graphs; patterns;
+B, a thin end-to-end slice & S12--S18 & IR with feed-forward (done); execution model (done); graphs; patterns;
   CV flow; circuits to patterns; drawing \\
 Qubit engine & Q1--Q7 & state-vector and density-matrix simulators, patterns, flows,
   Pauli-measurement preprocessing, circuits, noise, GKP encoding \\
