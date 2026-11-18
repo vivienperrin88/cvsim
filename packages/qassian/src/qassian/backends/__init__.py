@@ -7,6 +7,8 @@
 * :mod:`.registry` — the backends by name, with the :class:`Capabilities` each declares
   (decision D12); :func:`select_backend` / :func:`run` choose the first, in order of priority, that
   can run a program: the Gaussian backend when possible, the Fock backend otherwise.
+* :func:`run` — one run (a :class:`Result`) or ``shots`` runs (:class:`Shots`), with outcomes chosen at
+  run time (``outcomes={label: value}`` or ``"zero"``, :func:`with_outcomes`).
 * :func:`labelled_values` / :func:`resolve` — feed-forward: the values expressions see for each
   labelled outcome, and an operation with its expressions evaluated (used by every backend).
 
