@@ -20,7 +20,7 @@ from typing import Any
 
 from ..errors import InputError
 from ..ir import Program
-from .base import Backend, Capabilities
+from .base import Backend, Capabilities, OutcomePolicy, with_outcomes
 
 __all__ = ["Registration", "available", "create", "register", "registered", "select", "unregister"]
 
@@ -123,13 +123,15 @@ def available() -> dict[str, Capabilities]:
     return {name: create(name).capabilities for name in registered()}
 
 
-def select(program: Program, **options: Any) -> Backend:
+def select(program: Program, outcomes: OutcomePolicy = None, **options: Any) -> Backend:
     """The first registered backend, in order of priority, that can run ``program``.
 
     Parameters
     ----------
     program
         The program.
+    outcomes
+        Outcomes chosen at run time: a measurement whose outcome is given need not be sampled.
     **options
         Options passed to the backends that accept them; an option that no backend accepts is an error.
 
@@ -145,6 +147,7 @@ def select(program: Program, **options: Any) -> Backend:
     unknown = set(options) - accepted
     if unknown:
         raise InputError(f"unknown option(s) {sorted(unknown)}; the backends accept {sorted(accepted)}")
+    program = with_outcomes(program, outcomes)
     reasons = []
     for name in registered():
         reg = _REGISTRY[name]

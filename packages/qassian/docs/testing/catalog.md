@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **524 test functions** in 28 modules,
-**894 cases** with their parametrisations (Hypothesis tests count
+The suite has **528 test functions** in 28 modules,
+**903 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -31,7 +31,7 @@ Columns of the tables:
 | `channels` | [channels.md](../guide/channels.md) | [`test_channels.py`](#test-channels), [`contract/test_contract_channels.py`](#contract-test-contract-channels), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 27 (52) | 32 (51) |
 | `gaussian_measure` | [measurements.md](../guide/measurements.md) | [`test_measure.py`](#test-measure), [`contract/test_contract_measure.py`](#contract-test-contract-measure), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 14 (25) | 23 (42) |
 | `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (76) | 0 (0) |
-| `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`test_execution.py`](#test-execution), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 21 (36) | 7 (7) |
+| `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`test_execution.py`](#test-execution), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 25 (45) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
@@ -388,9 +388,9 @@ The conventions, implemented twice and compared.
 (test-execution)=
 ## `test_execution.py`
 
-Execution model (S13, decision D12): the backend registry and declared capabilities.
+Execution model (S13, decision D12): the backend registry, declared capabilities, and the outcome policy chosen at run time.
 
-6 test functions, 10 cases.
+10 test functions, 19 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -400,6 +400,10 @@ Execution model (S13, decision D12): the backend registry and declared capabilit
 | `TestRegistry.test_options` | create() passes an option to a backend that accepts it and refuses it otherwise; an option no backend accepts is refused when choosing; options cannot accompany a backend instance. | — | — | 1 |
 | `TestRegistry.test_invalid` | A name already registered or empty, an unknown name, and something that is not a program raise InputError naming the problem. | — | — | 5 |
 | `TestCapabilities.test_missing_names_the_first_gap` | Capabilities.missing returns None for a program within them, and otherwise the first gap: too many modes, feed-forward, an operation, or a measurement to sample. | — | — | 1 |
+| `TestOutcomePolicy.test_mapping_equals_outcomes_written_in_the_program` | outcomes={label: value} gives the result of the same program with those outcomes written in it, on every backend, and the outcomes are flagged as post-selected. | — | — | 1 |
+| `TestOutcomePolicy.test_zero_branch_closed_form` | outcomes="zero" sets every outcome to 0: after x = 0 on one half of S2(r) the other half has mean 0 and variances 1/(2 cosh 2r) and cosh(2r)/2. | — | `atol=1e-14`, `atol=1e-15` | 1 |
+| `TestOutcomePolicy.test_a_given_heterodyne_outcome_makes_the_fock_backend_eligible` | With a Kerr gate only the Fock backend can run the program; it cannot sample a heterodyne, but can run it when the outcome is given at run time. | — | — | 1 |
+| `TestOutcomePolicy.test_invalid` | An unknown label, an outcome the program already fixes, a policy of the wrong type and a value the measurement does not accept raise InputError naming the problem. | — | — | 6 |
 
 (test-feedforward)=
 ## `test_feedforward.py`

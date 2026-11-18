@@ -15,8 +15,9 @@ its index.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 import numpy as np
 
@@ -32,12 +33,18 @@ __all__ = [
     "Backend",
     "Capabilities",
     "Outcome",
+    "OutcomePolicy",
     "Result",
     "check_runnable",
     "labelled_values",
     "require_rng",
     "resolve",
+    "with_outcomes",
 ]
+
+#: Outcomes chosen at run time: ``None`` (sample what the program does not fix), ``{label: value}``
+#: (post-select those measurements), or ``"zero"`` (every outcome the program does not fix is 0).
+OutcomePolicy = Mapping[str, float | complex | int] | Literal["zero"] | None
 
 
 @dataclass(frozen=True)
@@ -145,11 +152,11 @@ class Backend(Protocol):
         """What this backend can run."""
         ...
 
-    def check(self, program: Program) -> None:
+    def check(self, program: Program, outcomes: OutcomePolicy = None) -> None:
         """Raise ``InputError`` naming the first thing in ``program`` this backend cannot do."""
         ...
 
-    def run(self, program: Program, rng: np.random.Generator | None = None) -> Result:
+    def run(self, program: Program, rng: np.random.Generator | None = None, outcomes: OutcomePolicy = None) -> Result:
         """Execute ``program`` from the vacuum."""
         ...
 
@@ -187,6 +194,57 @@ def require_rng(program: Program, rng: np.random.Generator | None) -> None:
     """
     if rng is None and any(_sampled(o) for o in program.ops):
         raise InputError("program samples a measurement outcome: pass rng=np.random.default_rng(seed)")
+
+
+def with_outcomes(program: Program, outcomes: OutcomePolicy) -> Program:
+    """``program`` with the measurement outcomes chosen at run time written into it.
+
+    ``None`` leaves it unchanged. A mapping ``{label: value}`` post-selects the labelled measurements;
+    ``"zero"`` sets every outcome the program does not fix to 0 (the "zero branch", the ideal reference
+    of measurement-based computing). A measurement whose outcome the program already fixes cannot be
+    given another one.
+
+    Parameters
+    ----------
+    program
+        The program.
+    outcomes
+        The policy.
+
+    Raises
+    ------
+    InputError
+        For an unknown label, an outcome given twice, a value the measurement does not accept, or a
+        policy of the wrong type.
+    """
+    if outcomes is None:
+        return program
+    chosen: dict[int, float | complex | int]  # operation index -> outcome
+    if isinstance(outcomes, str):
+        if outcomes != "zero":
+            raise InputError(f"outcomes must be a mapping {{label: value}}, 'zero' or None, got {outcomes!r}")
+        chosen = {k: 0 for k, o in enumerate(program.ops) if o.kind == "measure" and o.params["outcome"] is None}
+    elif isinstance(outcomes, Mapping):
+        unknown = set(outcomes) - set(program.labels)
+        if unknown:
+            raise InputError(f"no measurement labelled {sorted(unknown)}; labels: {list(program.labels)}")
+        chosen = {}
+        for k, o in enumerate(program.ops):
+            if o.kind == "measure" and o.label in outcomes:
+                if o.params["outcome"] is not None:
+                    raise InputError(
+                        f"operation {k} ({o.name}) already fixes its outcome; it cannot be given at run time"
+                    )
+                chosen[k] = outcomes[o.label]
+    else:
+        raise InputError(f"outcomes must be a mapping {{label: value}}, 'zero' or None, got {type(outcomes).__name__}")
+    ops = [
+        Op(o.name, {**o.params, "outcome": chosen[k]}, o.modes, o.component, o.noise_kind, o.label)
+        if k in chosen
+        else o
+        for k, o in enumerate(program.ops)
+    ]
+    return Program(program.modes, ops, program.name)
 
 
 def labelled_values(o: Op, value: float | complex) -> dict[Ref, float]:

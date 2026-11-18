@@ -1,15 +1,21 @@
-"""Execution model (S13, decision D12): the backend registry and declared capabilities.
+"""Execution model (S13, decision D12): the backend registry, declared capabilities, and the outcome
+policy chosen at run time.
 
 The registry is checked against its definition: priority order, choice of the first backend whose
 capabilities cover a program, refusals that name what is missing, options passed only to the
 backends that accept them, and a backend added by a test and chosen when it is the only one able to
-run a program.
+run a program. The outcome policy is checked against the same program with the outcomes written in
+it, and the zero branch against the closed form of a homodyne conditioning (CONVENTIONS.md,
+"Measurements"): measuring x = 0 on one half of S2(r)|0, 0⟩ leaves the other half with mean 0,
+variance (c² − s²)/(2c) = 1/(2 cosh 2r) in x and cosh(2r)/2 in p (c = cosh 2r, s = sinh 2r).
 """
 
 from __future__ import annotations
 
 import importlib.util
+import math
 
+import numpy as np
 import pytest
 
 from qassian.backends import (
@@ -24,6 +30,7 @@ from qassian.backends import (
     run,
     select_backend,
     unregister,
+    with_outcomes,
 )
 from qassian.backends import registry as reg
 from qassian.errors import InputError
@@ -42,13 +49,13 @@ class VacuumOnly:
     def capabilities(self) -> Capabilities:
         return Capabilities(frozenset({"Vacuum"}), sampled=frozenset())
 
-    def check(self, program: Program) -> None:
-        missing = self.capabilities.missing(program)
+    def check(self, program: Program, outcomes=None) -> None:
+        missing = self.capabilities.missing(with_outcomes(program, outcomes))
         if missing:
             raise InputError(f"{self.name} cannot {missing}")
 
-    def run(self, program: Program, rng=None) -> Result:
-        self.check(program)
+    def run(self, program: Program, rng=None, outcomes=None) -> Result:
+        self.check(program, outcomes)
         return Result(GaussianState.vacuum(program.num_modes), tuple(range(program.num_modes)), (), self.name)
 
 
@@ -125,3 +132,65 @@ class TestCapabilities:
         assert caps.missing(Program(1) >> op("Homodyne", 0)) == "sample operation 0 (Homodyne): give its outcome"
         ff = Program(2) >> op("Homodyne", 0, outcome=0.0, label="m") >> op("S", 1, r=0.1 * ref("m"))
         assert caps.missing(ff) == "run feed-forward"
+
+
+# ------------------------------------------------------------------------------- outcome policy
+def heralding() -> Program:
+    """One half of S2(0.5) measured in x (label "a"), the other in p (label "b")."""
+    return (
+        Program(2)
+        >> op("S2", (0, 1), r=0.5)
+        >> op("Homodyne", 0, phi=0.0, label="a")
+        >> op("Homodyne", 1, phi=math.pi / 2, label="b")
+    )
+
+
+class TestOutcomePolicy:
+    def test_mapping_equals_outcomes_written_in_the_program(self):
+        """outcomes={label: value} gives the result of the same program with those outcomes written in it, on every
+        backend, and the outcomes are flagged as post-selected."""
+        given = heralding().ops
+        written = Program(2, [given[0], op("Homodyne", 0, outcome=0.3, label="a"), given[2]])
+        for backend in (GaussianBackend(), FockBackend(24)):
+            a = backend.run(heralding(), rng=np.random.default_rng(1), outcomes={"a": 0.3})
+            b = backend.run(written, rng=np.random.default_rng(1))
+            assert a.outcome_values() == b.outcome_values() and a.outcome("a").postselected
+            assert a.outcome("a").density == b.outcome("a").density
+
+    def test_zero_branch_closed_form(self):
+        """outcomes="zero" sets every outcome to 0: after x = 0 on one half of S2(r) the other half has mean 0 and
+        variances 1/(2 cosh 2r) and cosh(2r)/2."""
+        r = 0.5
+        program = Program(2) >> op("S2", (0, 1), r=r) >> op("Homodyne", 0, label="a")
+        res = run(program, outcomes="zero")
+        assert res.outcome("a").value == 0.0 and np.allclose(res.state.mean, 0.0, atol=1e-15)
+        assert np.allclose(res.state.cov, np.diag([1 / (2 * math.cosh(2 * r)), math.cosh(2 * r) / 2]), atol=1e-14)
+        # every unfixed measurement, whatever its kind
+        both = run(heralding() >> op("Vacuum", 0) >> op("Heterodyne", 0), outcomes="zero")
+        assert [o.value for o in both.outcomes] == [0.0, 0.0, 0j]
+
+    def test_a_given_heterodyne_outcome_makes_the_fock_backend_eligible(self):
+        """With a Kerr gate only the Fock backend can run the program; it cannot sample a heterodyne, but can run it
+        when the outcome is given at run time."""
+        program = Program(2) >> op("Kerr", 0, kappa=0.1) >> op("Heterodyne", 1, label="h")
+        with pytest.raises(InputError, match="fock cannot sample operation 1"):
+            select_backend(program)
+        assert isinstance(select_backend(program, outcomes={"h": 0.1j}, cutoff=6), FockBackend)
+        assert run(program, outcomes={"h": 0.1j}, cutoff=6).outcome("h").value == 0.1j
+
+    @pytest.mark.parametrize(
+        ("program", "outcomes", "match"),
+        [
+            (heralding(), {"c": 0.0}, "no measurement labelled \\['c'\\]"),
+            (Program(1) >> op("Homodyne", 0, outcome=0.1, label="a"), {"a": 0.2}, "already fixes its outcome"),
+            (heralding(), "one", "mapping"),
+            (heralding(), [0.1], "mapping"),
+            (heralding(), {"a": 1j}, "real number"),
+            (Program(1) >> op("PNR", 0, label="n"), {"n": 1.5}, "integer"),
+        ],
+    )
+    def test_invalid(self, program, outcomes, match):
+        """An unknown label, an outcome the program already fixes, a policy of the wrong type and a value the
+        measurement does not accept raise InputError naming the problem."""
+        with pytest.raises(InputError, match=match):
+            with_outcomes(program, outcomes)

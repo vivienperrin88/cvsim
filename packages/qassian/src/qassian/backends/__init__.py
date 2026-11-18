@@ -23,7 +23,18 @@ import numpy as np
 from ..errors import InputError
 from ..ir import Program
 from . import registry
-from .base import Backend, Capabilities, Outcome, Result, check_runnable, labelled_values, require_rng, resolve
+from .base import (
+    Backend,
+    Capabilities,
+    Outcome,
+    OutcomePolicy,
+    Result,
+    check_runnable,
+    labelled_values,
+    require_rng,
+    resolve,
+    with_outcomes,
+)
 from .fock import FockBackend, FockState
 from .gaussian import GaussianBackend
 from .registry import available, register, registered, unregister
@@ -35,6 +46,7 @@ __all__ = [
     "FockState",
     "GaussianBackend",
     "Outcome",
+    "OutcomePolicy",
     "Result",
     "available",
     "check_runnable",
@@ -46,6 +58,7 @@ __all__ = [
     "run",
     "select_backend",
     "unregister",
+    "with_outcomes",
 ]
 
 register("gaussian", lambda: GaussianBackend("qassian"), priority=10)
@@ -54,7 +67,7 @@ if importlib.util.find_spec("qttlind") is not None:
 register("fock", FockBackend, priority=30, options=("cutoff", "cutoff_tol"))
 
 
-def select_backend(program: Program, **options: Any) -> Backend:
+def select_backend(program: Program, outcomes: OutcomePolicy = None, **options: Any) -> Backend:
     """The backend :func:`run` uses: the first registered one, in order of priority, that can run
     ``program`` (the Gaussian backend when possible, the Fock backend otherwise).
 
@@ -62,14 +75,21 @@ def select_backend(program: Program, **options: Any) -> Backend:
     ----------
     program
         The program.
+    outcomes
+        Outcomes chosen at run time (see :func:`run`).
     **options
         Backend options, such as ``cutoff`` for the Fock backend.
     """
-    return registry.select(program, **options)
+    return registry.select(program, outcomes, **options)
 
 
 def run(
-    program: Program, backend: Backend | str | None = None, rng: np.random.Generator | None = None, **options: Any
+    program: Program,
+    backend: Backend | str | None = None,
+    rng: np.random.Generator | None = None,
+    *,
+    outcomes: OutcomePolicy = None,
+    **options: Any,
 ) -> Result:
     """Run ``program`` on ``backend``: an instance, a registered name (``"gaussian"``, ``"qttlind"``,
     ``"fock"``), or ``None`` to choose automatically.
@@ -82,15 +102,18 @@ def run(
         Backend or its registered name.
     rng
         Generator for sampled outcomes.
+    outcomes
+        Outcomes chosen at run time: ``{label: value}`` post-selects those measurements, ``"zero"`` sets
+        every outcome the program does not fix to 0 (the zero branch), ``None`` samples them.
     **options
         Options of the backend, such as ``cutoff`` for the Fock backend.
     """
     if backend is None:
-        chosen = registry.select(program, **options)
+        chosen = registry.select(program, outcomes, **options)
     elif isinstance(backend, str):
         chosen = registry.create(backend, **options)
     else:
         if options:
             raise InputError(f"options {sorted(options)} apply to a backend given by name, not to an instance")
         chosen = backend
-    return chosen.run(program, rng=rng)
+    return chosen.run(program, rng=rng, outcomes=outcomes)

@@ -27,7 +27,17 @@ from ..core import linalg as la
 from ..errors import CutoffWarning, InputError
 from ..gaussian import symplectic as sy
 from ..ir import Op, Program, Ref
-from .base import Capabilities, Outcome, Result, check_runnable, labelled_values, require_rng, resolve
+from .base import (
+    Capabilities,
+    Outcome,
+    OutcomePolicy,
+    Result,
+    check_runnable,
+    labelled_values,
+    require_rng,
+    resolve,
+    with_outcomes,
+)
 
 __all__ = ["FockBackend", "FockState"]
 
@@ -167,15 +177,17 @@ class FockBackend:
         limit on the number of modes of its own (memory grows as ``cutoff^{2M}``)."""
         return Capabilities(frozenset(_SUPPORTED), sampled=frozenset({"Homodyne", "PNR", "Threshold"}))
 
-    def check(self, program: Program) -> None:
+    def check(self, program: Program, outcomes: OutcomePolicy = None) -> None:
         """Raise ``InputError`` naming the first thing in ``program`` this backend cannot do.
 
         Parameters
         ----------
         program
             Bound program.
+        outcomes
+            Outcomes chosen at run time (:func:`~qassian.backends.base.with_outcomes`).
         """
-        check_runnable(program, self.capabilities, self.name)
+        check_runnable(with_outcomes(program, outcomes), self.capabilities, self.name)
 
     # ------------------------------------------------------------------------- tensors
     def _apply(self, t: np.ndarray, U: np.ndarray, axes: Sequence[int]) -> np.ndarray:
@@ -341,7 +353,7 @@ class FockBackend:
         return seq
 
     # ------------------------------------------------------------------------- run
-    def run(self, program: Program, rng: np.random.Generator | None = None) -> Result:
+    def run(self, program: Program, rng: np.random.Generator | None = None, outcomes: OutcomePolicy = None) -> Result:
         """Execute ``program`` from the vacuum.
 
         Parameters
@@ -350,7 +362,10 @@ class FockBackend:
             Bound program.
         rng
             Generator for sampled homodyne outcomes.
+        outcomes
+            Outcomes chosen at run time (:func:`~qassian.backends.base.with_outcomes`).
         """
+        program = with_outcomes(program, outcomes)
         self.check(program)
         require_rng(program, rng)
         N, M = self.cutoff, program.num_modes
@@ -360,7 +375,7 @@ class FockBackend:
         live: list[int] = []
         for m in range(M):
             t, live = self._add_mode(t, live, vac, m)
-        outcomes: list[Outcome] = []
+        records: list[Outcome] = []
         values: dict[Ref, float] = {}  # labelled outcomes so far, for feed-forward
         warned = False
         for k, o in enumerate(program.ops):
@@ -375,7 +390,7 @@ class FockBackend:
             elif o.kind == "measure":
                 assert t is not None
                 t, value, density = self._measure(t, o, live.index(o.modes[0]), rng)
-                outcomes.append(Outcome(k, o.name, o.modes, value, density, o.params["outcome"] is not None, o.label))
+                records.append(Outcome(k, o.name, o.modes, value, density, o.params["outcome"] is not None, o.label))
                 values.update(labelled_values(o, value))
                 live = [x for x in live if x != o.modes[0]]
             else:
@@ -390,10 +405,10 @@ class FockBackend:
             if t is not None and not warned:
                 warned = self._check_cutoff(t, k)
         if t is None:
-            return Result(None, (), tuple(outcomes), self.name)
+            return Result(None, (), tuple(records), self.name)
         m = t.ndim // 2
         state = FockState(t.reshape(N**m, N**m), N)
-        return Result(state, tuple(live), tuple(outcomes), self.name)
+        return Result(state, tuple(live), tuple(records), self.name)
 
     def _check_cutoff(self, t: np.ndarray, k: int) -> bool:
         m = t.ndim // 2
