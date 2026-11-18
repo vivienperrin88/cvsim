@@ -162,6 +162,25 @@ quadrature eigenstates).
 | Adaptive homodyne angle (quadratic in an earlier outcome), heterodyne quadratures, photon counts | the same measurement chained by hand with the value computed from the definition; displaced single photon `⟨n⟩ = 1 + s²/2` | 1e-12; Fock 5e-9 (measured 7.7e-10) |
 | Expressions and schema `/2` | arithmetic against values computed by hand; JSON round trips of random polynomials and programs; a `/1` program written by hand | exact |
 
+## S13: execution model
+
+The registry, the outcome policy and shots organise runs; they have no counterpart to compare
+numbers with, and are checked against their definitions and against exact statistics. The homodyne
+with a shaped local oscillator has no counterpart in the references either, and is built from their
+parts for the comparison.
+
+| Comparison | Test | Agreement |
+| --- | --- | --- |
+| `HomodyneLO`: MrMustard's interferometer `U†`, homodyne of the first mode and trace of the other, against qassian's operation | `test_contract_execution.py` | `O(e^{−2r})` of MrMustard's homodyne squeezing |
+| `HomodyneLO` on qttlind's engine (it runs the same interferometer and homodyne) | `test_execution.py` | 1e-12 |
+
+| Feature | Check | Agreement |
+| --- | --- | --- |
+| `HomodyneLO` | `general_dyne` with the row of `x_{b,φ}` derived by hand, with and without detector imperfections; `measure.homodyne_lo`; a plain homodyne for a basis vector; the Fock backend (Clements mesh and projection) | 1e-12; Fock 1e-6 at cutoff 16 (measured 4.7e-7) |
+| Shots | sample mean and variance against exact moments at 5σ: homodyne of a squeezed vacuum (both backends), heterodyne of a coherent state, unit-gain teleportation with feed-forward, `HomodyneLO` | 5σ, sizes and seeds fixed |
+| Outcome policy | the same programs with the outcomes written in them; the zero branch against the closed form of homodyne conditioning on `S2(r)` | exact; 1e-14 |
+| Registry and capabilities | priority order, choice, refusals naming the missing capability, a test backend registered and chosen | exact |
+
 ## Only in qassian, and how it is checked
 
 | Feature | Check |
@@ -174,6 +193,7 @@ quadrature eigenstates).
 | Detector efficiency and electronic noise, local oscillator in any mode, joint sampling | explicit optical models (loss + noise + ideal homodyne; the eight-port heterodyne), Fock oracle |
 | JSA, Schmidt supermodes, SPOPO, waveguide, excess noise, calibration (S11) | closed forms and `qassian.reference.sources`, see "S11: sources" |
 | Feed-forward: outcome-dependent parameters (S12) | closed forms, ideal limits and the Fock backend, see "S12: feed-forward" |
+| Registry, outcome policy, shots, shaped local oscillator (S13) | definitions, exact statistics at 5σ, `general_dyne`, see "S13: execution model" |
 
 ## Only in the references (for now)
 
