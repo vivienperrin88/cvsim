@@ -53,6 +53,7 @@ __all__ = [
     "beamsplitter",
     "change_basis",
     "clements",
+    "complete_basis",
     "cx",
     "cz",
     "displacement_vector",
@@ -337,6 +338,40 @@ def preparation(state: GaussianState, pure_tol: float = 1e-12) -> Preparation:
 
 
 # ------------------------------------------------------------------------------- mode bases
+def complete_basis(f: npt.ArrayLike) -> ComplexArray:
+    """A unitary whose first column is the unit vector ``f``: a mode basis that starts with the mode
+    ``b = Σ_j conj(f_j) a_j`` (a shaped local oscillator, for example).
+
+    The other columns come from a QR factorisation of ``[f | I]``; they are one choice among many,
+    and :func:`change_basis` with this unitary puts ``b`` first.
+
+    Parameters
+    ----------
+    f
+        Complex mode function, one entry per mode, unit norm (to 1e-10).
+
+    Raises
+    ------
+    ShapeError
+        If ``f`` is not a non-empty vector.
+    InputError
+        If ``f`` is not finite or does not have unit norm.
+    """
+    v = np.asarray(f, dtype=complex)
+    if v.ndim != 1 or v.size == 0:
+        raise ShapeError(f"a mode function is a non-empty vector, got shape {v.shape}")
+    if not np.all(np.isfinite(v)):
+        raise InputError("a mode function must be finite")
+    norm = math.sqrt(float(np.sum(np.abs(v) ** 2)))
+    if not math.isclose(norm, 1.0, abs_tol=1e-10):
+        raise InputError(f"a mode function must have unit norm, got {norm:.6g} (model mode mismatch as loss)")
+    M = v.size
+    Q, _ = la.qr(np.column_stack([v, np.eye(M, dtype=complex)]))
+    U = np.asarray(Q[:, :M], dtype=complex)
+    U[:, 0] = v  # QR fixes the first column up to a phase; restore f exactly
+    return U
+
+
 def change_basis(state: GaussianState, U: npt.ArrayLike, modes: Sequence[int] | None = None) -> GaussianState:
     """The same state described in another mode basis.
 

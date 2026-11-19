@@ -199,6 +199,18 @@ def compute_values() -> dict[str, str]:
     assert abs(rate - 2.0) < 0.05
     out["valWireRate"] = f"{rate:.3f}"
     out["valWireDist"] = sci(distance(4.0), 1)
+
+    # shaped local oscillator mis-shaped by 30 degrees towards an empty mode: a loss of cos^2(30 deg)
+    theta, r0 = math.radians(30), 1.0
+    lo = [math.cos(theta), math.sin(theta)]
+    program = ir.Program(2) >> ir.op("Squeezed", 0, r=r0) >> ir.op("HomodyneLO", (0, 1), lo=lo, label="b")
+    density = backends.run(program, outcomes="zero").outcome("b").density
+    variance = 1 / (2 * math.pi * density**2)  # the zero-branch density is the Gaussian's peak
+    eta_mm = math.cos(theta) ** 2
+    assert math.isclose(variance, eta_mm * math.exp(-2 * r0) / 2 + (1 - eta_mm) / 2, rel_tol=1e-12)
+    out["valMismatchEta"] = f"{eta_mm:.2f}"
+    out["valMismatchDb"] = f"{10 * math.log10(variance / 0.5):.2f}"
+    out["valMatchedDb"] = f"{10 * math.log10(math.exp(-2 * r0)):.2f}"
     return out
 
 

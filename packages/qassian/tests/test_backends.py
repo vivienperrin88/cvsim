@@ -19,7 +19,7 @@ import pytest
 from qassian.backends import FockBackend, FockState, GaussianBackend, Result, run, select_backend
 from qassian.errors import ApproximationWarning, CutoffWarning, InputError
 from qassian.gaussian import symplectic as sy
-from qassian.ir import Parameter, Program, op
+from qassian.ir import SPECS, Parameter, Program, op
 
 N = 24
 HAVE_QTTLIND = importlib.util.find_spec("qttlind") is not None
@@ -267,7 +267,7 @@ def test_invalid_construction_and_options():
     with pytest.raises(InputError, match="unknown backend"):
         run(Program(1), "mrmustard")
     with pytest.raises(InputError, match="unknown option"):
-        run(Program(1), shots=3)
+        run(Program(1), colour=3)
     with pytest.raises(InputError):
         select_backend("program")  # type: ignore[arg-type]
     with pytest.raises(InputError, match="Program"):
@@ -275,10 +275,18 @@ def test_invalid_construction_and_options():
     GaussianBackend().check(Program(1) >> op("Homodyne", 0))  # check() does not need the rng
 
 
-def test_fock_backend_lists_what_it_runs():
-    """The Fock backend runs every IR operation, the non-Gaussian ones included."""
-    supported = FockBackend(5).supported
-    assert {"Fock", "Kerr", "PNR", "Threshold", "Homodyne", "Symplectic"} <= set(supported)
+def test_declared_capabilities():
+    """The Fock backend declares every operation of the IR and samples every measurement but heterodyne; the
+    Gaussian backend declares exactly the operations the registry marks Gaussian and samples every measurement it
+    runs; qttlind's engine declares the same without PhaseNoise."""
+    fock = FockBackend(5).capabilities
+    assert fock.operations == set(SPECS) and fock.sampled == {"Homodyne", "HomodyneLO", "PNR", "Threshold"}
+    gauss = GaussianBackend().capabilities
+    assert gauss.operations == {n for n, spec in SPECS.items() if spec.gaussian}
+    assert gauss.sampled == {n for n in gauss.operations if SPECS[n].kind == "measure"}
+    assert gauss.feedforward and gauss.max_modes is None
+    if HAVE_QTTLIND:
+        assert GaussianBackend("qttlind").capabilities.operations == gauss.operations - {"PhaseNoise"}
 
 
 def test_amplifier_of_unit_gain_is_the_identity_on_the_fock_backend():

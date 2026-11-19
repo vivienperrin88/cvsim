@@ -85,6 +85,16 @@ def _matrix(kind: str) -> Check:
     return check
 
 
+def _mode_function(v: Any) -> str | None:
+    a = np.asarray(v)
+    if a.ndim != 1 or a.size == 0:
+        return f"must be a non-empty vector, got shape {a.shape}"
+    if not np.all(np.isfinite(a)):
+        return "has non-finite entries"
+    norm = float(np.sqrt(np.sum(np.abs(a) ** 2)))
+    return None if abs(norm - 1.0) <= 1e-10 else f"must have unit norm, got {norm:.6g}"
+
+
 def _optional(check: Check) -> Check:
     return lambda v: None if v is None else check(v)
 
@@ -165,6 +175,20 @@ SPECS: Mapping[str, OpSpec] = {
         doc="x_φ",
         controlled=("phi",),
     ),
+    "HomodyneLO": OpSpec(
+        "measure",
+        None,
+        {
+            "lo": _mode_function,
+            "phi": _ANGLE,
+            "efficiency": _EFF,
+            "electronic": _real(0.0),
+            "outcome": _optional(_real()),
+        },
+        {"phi": 0.0, "efficiency": 1.0, "electronic": 0.0, "outcome": None},
+        doc="x_φ of the mode Σ conj(lo_j) a_j of its modes (a shaped local oscillator); consumes all its modes",
+        controlled=("phi",),
+    ),
     "Heterodyne": OpSpec(
         "measure",
         1,
@@ -190,7 +214,11 @@ SPECS: Mapping[str, OpSpec] = {
     ),
 }
 
-_ARRAY_MODES = {"Interferometer": lambda a: a.shape[0], "Symplectic": lambda a: a.shape[0] // 2}
+_ARRAY_MODES = {
+    "Interferometer": lambda a: a.shape[0],
+    "Symplectic": lambda a: a.shape[0] // 2,
+    "HomodyneLO": lambda a: a.shape[0],
+}
 
 
 def _freeze(v: Any) -> Any:
@@ -274,8 +302,8 @@ class Op:
         expected = spec.num_modes
         if expected is None:
             arr = next((v for v in frozen.values() if isinstance(v, np.ndarray)), None)
-            if arr is None:  # the matrix fixes the number of modes, so it cannot be left free
-                raise InputError(f"{self.name}: the matrix parameter cannot be a free Parameter")
+            if arr is None:  # the array fixes the number of modes, so it cannot be left free
+                raise InputError(f"{self.name}: the array parameter cannot be a free Parameter")
             expected = _ARRAY_MODES[self.name](arr)
             if self.name == "Symplectic" and arr.shape[0] % 2:
                 raise ShapeError("Symplectic: S must be 2m x 2m")

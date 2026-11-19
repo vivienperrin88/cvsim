@@ -143,6 +143,24 @@ are conditioned by the Schur complement `V_B' = V_B − K Σ Kᵀ`, `d_B' = d_B 
 * A program runs from the vacuum; a measured mode is consumed until prepared again;
   `Result.modes` lists the program modes of the final state, in register order.
 * Measurement outcomes given in the program are post-selected, the others sampled from `rng`.
+* **Registry** (decision D12): every backend declares its `Capabilities` (operations, measurements
+  it can sample, feed-forward, maximum number of modes). `run(program)` takes the first registered
+  backend, in order of priority, whose capabilities cover the program: `gaussian` (10), `qttlind`
+  (20, when installed), `fock` (30). A backend asked for something it lacks raises `InputError`
+  naming it ("cannot sample operation 3 (Heterodyne)"). Options (`cutoff`) go only to the backends
+  that accept them.
+* **Outcome policy at run time**: `outcomes={label: value}` post-selects those measurements;
+  `outcomes="zero"` sets every outcome the program does not fix to 0 (the zero branch); a
+  measurement whose outcome the program fixes cannot be given another. The policy is applied
+  before a backend is chosen.
+* **Shots**: `run(..., shots=N)` runs the program `N` times with one generator and returns `Shots`;
+  `values(label or op index)` is one measurement across the shots (complex for heterodyne); final
+  states are kept only with `keep_states=True`.
+* **`HomodyneLO(modes, lo, phi, …)`** measures `x_φ` of the mode `b = Σ_j conj(f_j) a_j` of its
+  modes (`f = lo`, unit norm) and **consumes all of them** (a balanced detector absorbs the whole
+  beam). For `f_j = u_j + i v_j`, `x_{b,φ} = Σ_j (u_j cos φ − v_j sin φ) x_j + (v_j cos φ + u_j sin φ) p_j`;
+  with `f = e^{iθ} e_k` it is the homodyne of mode `k` at angle `φ + θ`. Backends run it as the
+  interferometer `U†` (`U = complete_basis(f)`, first column `f`) and a homodyne of the first mode.
 * `FockBackend`: density matrices, mode 0 most significant, cutoff `N` per mode. Gates are the
   exponentials of their generators on the touched modes; `Interferometer` runs as its Clements
   mesh and `Symplectic` as Bloch–Messiah. Every phase-insensitive channel is pure loss then a

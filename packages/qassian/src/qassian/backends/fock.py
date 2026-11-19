@@ -27,7 +27,18 @@ from ..core import linalg as la
 from ..errors import CutoffWarning, InputError
 from ..gaussian import symplectic as sy
 from ..ir import Op, Program, Ref
-from .base import Outcome, Result, check_runnable, labelled_values, require_rng, resolve
+from .base import (
+    Capabilities,
+    Outcome,
+    OutcomePolicy,
+    Result,
+    check_runnable,
+    labelled_values,
+    lo_steps,
+    require_rng,
+    resolve,
+    with_outcomes,
+)
 
 __all__ = ["FockBackend", "FockState"]
 
@@ -35,7 +46,7 @@ _SUPPORTED = (
     "Vacuum", "Coherent", "Squeezed", "Thermal", "Fock",
     "D", "X", "Z", "R", "S", "P", "F", "BS", "S2", "CZ", "CX", "Interferometer", "Symplectic", "Kerr",
     "Loss", "Amplifier", "AdditiveNoise", "PhaseNoise",
-    "Homodyne", "Heterodyne", "PNR", "Threshold",
+    "Homodyne", "HomodyneLO", "Heterodyne", "PNR", "Threshold",
 )  # fmt: skip
 
 
@@ -162,22 +173,22 @@ class FockBackend:
         self._I = np.eye(N, dtype=complex)
 
     @property
-    def supported(self) -> tuple[str, ...]:
-        """Operation names this backend runs."""
-        return _SUPPORTED
+    def capabilities(self) -> Capabilities:
+        """Every operation of the IR; every measurement but heterodyne can be sampled; feed-forward; no
+        limit on the number of modes of its own (memory grows as ``cutoff^{2M}``)."""
+        return Capabilities(frozenset(_SUPPORTED), sampled=frozenset({"Homodyne", "HomodyneLO", "PNR", "Threshold"}))
 
-    def check(self, program: Program) -> None:
-        """Raise ``InputError`` naming the first operation this backend cannot run.
+    def check(self, program: Program, outcomes: OutcomePolicy = None) -> None:
+        """Raise ``InputError`` naming the first thing in ``program`` this backend cannot do.
 
         Parameters
         ----------
         program
             Bound program.
+        outcomes
+            Outcomes chosen at run time (:func:`~qassian.backends.base.with_outcomes`).
         """
-        check_runnable(program, _SUPPORTED, self.name)
-        for k, o in enumerate(program.ops):
-            if o.name == "Heterodyne" and o.params["outcome"] is None:
-                raise InputError(f"{self.name} cannot sample operation {k} (Heterodyne): give its outcome")
+        check_runnable(with_outcomes(program, outcomes), self.capabilities, self.name)
 
     # ------------------------------------------------------------------------- tensors
     def _apply(self, t: np.ndarray, U: np.ndarray, axes: Sequence[int]) -> np.ndarray:
@@ -343,7 +354,7 @@ class FockBackend:
         return seq
 
     # ------------------------------------------------------------------------- run
-    def run(self, program: Program, rng: np.random.Generator | None = None) -> Result:
+    def run(self, program: Program, rng: np.random.Generator | None = None, outcomes: OutcomePolicy = None) -> Result:
         """Execute ``program`` from the vacuum.
 
         Parameters
@@ -352,7 +363,10 @@ class FockBackend:
             Bound program.
         rng
             Generator for sampled homodyne outcomes.
+        outcomes
+            Outcomes chosen at run time (:func:`~qassian.backends.base.with_outcomes`).
         """
+        program = with_outcomes(program, outcomes)
         self.check(program)
         require_rng(program, rng)
         N, M = self.cutoff, program.num_modes
@@ -362,7 +376,7 @@ class FockBackend:
         live: list[int] = []
         for m in range(M):
             t, live = self._add_mode(t, live, vac, m)
-        outcomes: list[Outcome] = []
+        records: list[Outcome] = []
         values: dict[Ref, float] = {}  # labelled outcomes so far, for feed-forward
         warned = False
         for k, o in enumerate(program.ops):
@@ -376,26 +390,34 @@ class FockBackend:
                 t, live = self._add_mode(t, live, self._single(o), m0)
             elif o.kind == "measure":
                 assert t is not None
-                t, value, density = self._measure(t, o, live.index(o.modes[0]), rng)
-                outcomes.append(Outcome(k, o.name, o.modes, value, density, o.params["outcome"] is not None, o.label))
+                detect = o
+                if o.name == "HomodyneLO":  # turn the measured mode to the first of the op's modes
+                    turn, detect = lo_steps(o)
+                    t = self._gates(t, turn, live)
+                t, value, density = self._measure(t, detect, live.index(o.modes[0]), rng)
+                records.append(Outcome(k, o.name, o.modes, value, density, o.params["outcome"] is not None, o.label))
                 values.update(labelled_values(o, value))
                 live = [x for x in live if x != o.modes[0]]
+                for m in o.modes[1:]:  # the rest of the beam is absorbed by the detector
+                    t = None if t is None else self._trace_axis(t, live.index(m))
+                    live = [x for x in live if x != m]
             else:
                 assert t is not None
-                for step in self._gate_sequence(o) if o.name in ("Interferometer", "Symplectic") else [o]:
-                    axes = [live.index(m) for m in step.modes]
-                    t = (
-                        self._channel(t, step, axes[0])
-                        if step.kind == "channel"
-                        else self._apply(t, self._unitary(step), axes)
-                    )
+                t = self._gates(t, o, live)
             if t is not None and not warned:
                 warned = self._check_cutoff(t, k)
         if t is None:
-            return Result(None, (), tuple(outcomes), self.name)
+            return Result(None, (), tuple(records), self.name)
         m = t.ndim // 2
         state = FockState(t.reshape(N**m, N**m), N)
-        return Result(state, tuple(live), tuple(outcomes), self.name)
+        return Result(state, tuple(live), tuple(records), self.name)
+
+    def _gates(self, t: np.ndarray, o: Op, live: list[int]) -> np.ndarray:
+        """A gate or channel; ``Interferometer`` and ``Symplectic`` as sequences of one- and two-mode gates."""
+        for step in self._gate_sequence(o) if o.name in ("Interferometer", "Symplectic") else [o]:
+            axes = [live.index(m) for m in step.modes]
+            t = self._channel(t, step, axes[0]) if step.kind == "channel" else self._apply(t, self._unitary(step), axes)
+        return t
 
     def _check_cutoff(self, t: np.ndarray, k: int) -> bool:
         m = t.ndim // 2

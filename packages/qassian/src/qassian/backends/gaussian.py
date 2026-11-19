@@ -32,14 +32,25 @@ from ..core import conventions as cv
 from ..errors import InputError
 from ..gaussian import GaussianChannel, GaussianState, NoiseLedger, channels, measure, ops
 from ..ir import Op, Program, Ref
-from .base import Outcome, Result, check_runnable, labelled_values, require_rng, resolve
+from .base import (
+    Capabilities,
+    Outcome,
+    OutcomePolicy,
+    Result,
+    check_runnable,
+    labelled_values,
+    lo_steps,
+    require_rng,
+    resolve,
+    with_outcomes,
+)
 
 __all__ = ["GaussianBackend", "op_alpha", "op_symplectic"]
 
 _GATES = ("D", "X", "Z", "R", "S", "P", "F", "BS", "S2", "CZ", "CX", "Interferometer", "Symplectic")
 _PREPARE = ("Vacuum", "Coherent", "Squeezed", "Thermal")
 _CHANNELS = ("Loss", "Amplifier", "AdditiveNoise", "PhaseNoise")
-_MEASURE = ("Homodyne", "Heterodyne")
+_MEASURE = ("Homodyne", "HomodyneLO", "Heterodyne")
 
 
 def op_symplectic(o: Op) -> np.ndarray:
@@ -141,22 +152,26 @@ class GaussianBackend:
                 raise ImportError("engine='qttlind' needs the optional qttlind package (qassian[qttlind])") from err
 
     @property
-    def supported(self) -> tuple[str, ...]:
-        """Operation names this backend runs."""
+    def capabilities(self) -> Capabilities:
+        """Gaussian operations and measurements (without ``PhaseNoise`` on qttlind's engine); every
+        measurement can be sampled; feed-forward; any number of modes."""
         names = _PREPARE + _GATES + _CHANNELS + _MEASURE
-        return tuple(n for n in names if not (self.engine == "qttlind" and n == "PhaseNoise"))
+        operations = frozenset(n for n in names if not (self.engine == "qttlind" and n == "PhaseNoise"))
+        return Capabilities(operations, sampled=frozenset(_MEASURE))
 
-    def check(self, program: Program) -> None:
-        """Raise ``InputError`` naming the first operation this backend cannot run.
+    def check(self, program: Program, outcomes: OutcomePolicy = None) -> None:
+        """Raise ``InputError`` naming the first thing in ``program`` this backend cannot do.
 
         Parameters
         ----------
         program
             Bound program.
+        outcomes
+            Outcomes chosen at run time (:func:`~qassian.backends.base.with_outcomes`).
         """
-        check_runnable(program, self.supported, self.name)
+        check_runnable(with_outcomes(program, outcomes), self.capabilities, self.name)
 
-    def run(self, program: Program, rng: np.random.Generator | None = None) -> Result:
+    def run(self, program: Program, rng: np.random.Generator | None = None, outcomes: OutcomePolicy = None) -> Result:
         """Execute ``program`` from the vacuum.
 
         Parameters
@@ -165,13 +180,16 @@ class GaussianBackend:
             Bound program.
         rng
             Generator for sampled measurement outcomes.
+        outcomes
+            Outcomes chosen at run time (:func:`~qassian.backends.base.with_outcomes`).
         """
+        program = with_outcomes(program, outcomes)
         self.check(program)
         require_rng(program, rng)
         M = program.num_modes
         state: GaussianState | None = GaussianState.vacuum(M)
         live = list(range(M))  # register modes held by `state`, in its order (always sorted)
-        outcomes: list[Outcome] = []
+        records: list[Outcome] = []
         values: dict[Ref, float] = {}  # labelled outcomes so far, for feed-forward
         ledger_ok = all(o.kind != "measure" for o in program.ops)
         seen_other = False
@@ -192,19 +210,29 @@ class GaussianBackend:
             assert state is not None  # a measured mode is only reused after a preparation (IR check)
             local = [live.index(m) for m in o.modes]
             if o.kind == "measure":
-                state, value, density = self._measure(state, o, local[0], rng)
+                detect = o
+                if o.name == "HomodyneLO":  # turn the measured mode to the first of the op's modes
+                    turn, detect = lo_steps(o)
+                    state = self._step(state, turn, local)
+                state, value, density = self._measure(state, detect, local[0], rng)
                 given = o.params.get("outcome") is not None
-                outcomes.append(Outcome(k, o.name, o.modes, value, density, given, o.label))
+                records.append(Outcome(k, o.name, o.modes, value, density, given, o.label))
                 values.update(labelled_values(o, value))
                 live = [x for x in live if x != o.modes[0]]
+                if len(o.modes) > 1:  # the rest of the beam is absorbed by the detector
+                    keep = [x for x in live if x not in o.modes]
+                    state = state.reduce([live.index(x) for x in keep]) if keep and state is not None else None
+                    live = keep
                 continue
-            state = (
-                self._qassian_step(state, o, local) if self.engine == "qassian" else self._qttlind_step(state, o, local)
-            )
+            state = self._step(state, o, local)
         ledger = self._ledger(program) if self.engine == "qassian" and ledger_ok else None
         if state is None:
-            return Result(None, (), tuple(outcomes), self.name, ledger)
-        return Result(state, tuple(live), tuple(outcomes), self.name, ledger)
+            return Result(None, (), tuple(records), self.name, ledger)
+        return Result(state, tuple(live), tuple(records), self.name, ledger)
+
+    def _step(self, state: GaussianState, o: Op, local: list[int]) -> GaussianState:
+        """A gate or channel on the engine of this backend."""
+        return self._qassian_step(state, o, local) if self.engine == "qassian" else self._qttlind_step(state, o, local)
 
     # ------------------------------------------------------------------------- qassian engine
     def _qassian_step(self, state: GaussianState, o: Op, local: list[int]) -> GaussianState:

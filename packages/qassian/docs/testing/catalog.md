@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **516 test functions** in 27 modules,
-**879 cases** with their parametrisations (Hypothesis tests count
+The suite has **542 test functions** in 29 modules,
+**927 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -27,15 +27,16 @@ Columns of the tables:
 | --- | --- | --- | --- | --- |
 | `conventions` | [conventions.md](../guide/conventions.md) | [`test_conventions.py`](#test-conventions), [`contract/test_contract_conventions.py`](#contract-test-contract-conventions) | 58 (95) | 17 (20) |
 | `linalg` | [gates.md](../guide/gates.md) | [`test_linalg.py`](#test-linalg), [`contract/test_contract_thewalrus.py`](#contract-test-contract-thewalrus) | 47 (64) | 6 (10) |
-| `gaussian` | [states.md](../guide/states.md) | [`test_gaussian_states.py`](#test-gaussian-states), [`test_symplectic.py`](#test-symplectic), [`contract/test_contract_states.py`](#contract-test-contract-states), [`contract/test_contract_ops.py`](#contract-test-contract-ops), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 69 (106) | 39 (58) |
+| `gaussian` | [states.md](../guide/states.md) | [`test_gaussian_states.py`](#test-gaussian-states), [`test_symplectic.py`](#test-symplectic), [`contract/test_contract_states.py`](#contract-test-contract-states), [`contract/test_contract_ops.py`](#contract-test-contract-ops), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 71 (111) | 39 (58) |
 | `channels` | [channels.md](../guide/channels.md) | [`test_channels.py`](#test-channels), [`contract/test_contract_channels.py`](#contract-test-contract-channels), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 27 (52) | 32 (51) |
 | `gaussian_measure` | [measurements.md](../guide/measurements.md) | [`test_measure.py`](#test-measure), [`contract/test_contract_measure.py`](#contract-test-contract-measure), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 14 (25) | 23 (42) |
-| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (76) | 0 (0) |
+| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (80) | 0 (0) |
 | `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 15 (26) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 49 (116) | 0 (0) |
+| `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 49 (115) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -96,6 +97,17 @@ Contract: qassian's conventions are qttlind's, number for number (CONVENTIONS.md
 | `test_db_per_neper` | The conversion from squeezing parameter r to decibels equals qttlind's. | qttlind | `tol=EXACT` | 1 |
 | `test_vacuum_variance` | The vacuum covariance is I/2 in both libraries (ħ = 1). | qttlind | `tol=0.0` | 1 |
 | `test_symplectic_eigenvalues` | core.linalg against qttlind.gaussian.phase_space (both via i V^{1/2} Ω V^{1/2}, written independently). | qttlind, property | `tol=1e-10 * c` | 1 |
+
+(contract-test-contract-execution)=
+## `contract/test_contract_execution.py`
+
+Contract: the homodyne with a shaped local oscillator (S13) against MrMustard 0.7.3 (marker `mrmustard`).
+
+1 test functions, 3 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_homodyne_lo_against_its_parts_in_mrmustard` | Mode 2 of S2(0.5) on modes (0, 2), after a HomodyneLO on modes (0, 1): the same state as MrMustard's interferometer, homodyne of mode 0 and trace of mode 1. | MrMustard | `tol=tol` | 3 |
 
 (contract-test-contract-feedforward)=
 ## `contract/test_contract_feedforward.py`
@@ -277,7 +289,7 @@ qassian.backends: the same programs on three engines, Fock-only physics, results
 | `test_measuring_everything_and_preparing_again` | After every mode is measured the result holds no state and two outcomes, flagged as post-selected, on all backends; a later preparation brings the mode back. | — | — | 1 |
 | `test_refusals` | Each backend refuses what it cannot run (non-Gaussian operations, unsupported sampling, a Fock number at the cutoff, free parameters, sampling without rng) with a message naming the operation. | — | — | 7 |
 | `test_invalid_construction_and_options` | An unknown engine, a cutoff of one, an unknown backend name, an unknown option and a non-Program raise InputError; check() does not need a generator. | — | — | 1 |
-| `test_fock_backend_lists_what_it_runs` | The Fock backend runs every IR operation, the non-Gaussian ones included. | — | — | 1 |
+| `test_declared_capabilities` | The Fock backend declares every operation of the IR and samples every measurement but heterodyne; the Gaussian backend declares exactly the operations the registry marks Gaussian and samples every measurement it runs; qttlind's engine declares the same without PhaseNoise. | — | — | 1 |
 | `test_amplifier_of_unit_gain_is_the_identity_on_the_fock_backend` | `G = 1` adds no photon: the coherent state keeps `⟨n⟩ = \|α\|²` and its purity. | — | — | 1 |
 
 (test-channels)=
@@ -384,6 +396,39 @@ The conventions, implemented twice and compared.
 | `TestOracle.test_fock_ket` | The oracle's Fock ket \|1, 2⟩ has one non-zero entry, with mode 0 most significant. | oracle | — | 1 |
 | `TestOracle.test_hermite_functions_are_orthonormal` | The oracle's Hermite functions are orthonormal on a fine grid. | oracle | `atol=1e-10` | 1 |
 | `TestOracle.test_wigner_of_vacuum_and_one_photon` | The oracle's Wigner function is 1/π at the origin for vacuum, −1/π for one photon, and e^{−x²}/π for vacuum. | oracle | `abs=1e-10` | 1 |
+
+(test-execution)=
+## `test_execution.py`
+
+Execution model (S13, decision D12): the backend registry, declared capabilities, the outcome policy chosen at run time, shots, and the homodyne with a shaped local oscillator (`HomodyneLO`).
+
+23 test functions, 37 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `TestRegistry.test_built_in_backends_in_order_of_priority` | gaussian, then qttlind when installed, then fock; available() gives each one's capabilities. | — | — | 1 |
+| `TestRegistry.test_without_qttlind_it_is_not_registered` | In an interpreter where qttlind cannot be imported (a bare installation), the registry holds gaussian and fock only, and a Gaussian program still runs. | — | — | 1 |
+| `TestRegistry.test_choice_follows_priority_and_capabilities` | A Gaussian program goes to the Gaussian backend, one with a Kerr gate to the Fock backend (with its options), and one no backend can run is refused with each backend's reason. | — | — | 1 |
+| `TestRegistry.test_a_registered_backend_is_chosen_when_it_is_first_able` | A backend registered with a higher priority than the built-in ones takes the programs it can run and leaves the others to them; it satisfies the Backend protocol and disappears when unregistered. | — | — | 1 |
+| `TestRegistry.test_options` | create() passes an option to a backend that accepts it and refuses it otherwise; an option no backend accepts is refused when choosing; options cannot accompany a backend instance. | — | — | 1 |
+| `TestRegistry.test_invalid` | A name already registered or empty, an unknown name, and something that is not a program raise InputError naming the problem. | — | — | 5 |
+| `TestCapabilities.test_missing_names_the_first_gap` | Capabilities.missing returns None for a program within them, and otherwise the first gap: too many modes, feed-forward, an operation, or a measurement to sample. | — | — | 1 |
+| `TestOutcomePolicy.test_mapping_equals_outcomes_written_in_the_program` | outcomes={label: value} gives the result of the same program with those outcomes written in it, on every backend, and the outcomes are flagged as post-selected. | — | — | 1 |
+| `TestOutcomePolicy.test_zero_branch_closed_form` | outcomes="zero" sets every outcome to 0: after x = 0 on one half of S2(r) the other half has mean 0 and variances 1/(2 cosh 2r) and cosh(2r)/2. | — | `atol=1e-14`, `atol=1e-15`, `rtol=0` | 1 |
+| `TestOutcomePolicy.test_a_given_heterodyne_outcome_makes_the_fock_backend_eligible` | With a Kerr gate only the Fock backend can run the program; it cannot sample a heterodyne, but can run it when the outcome is given at run time. | — | — | 1 |
+| `TestOutcomePolicy.test_invalid` | An unknown label, an outcome the program already fixes, a policy of the wrong type and a value the measurement does not accept raise InputError naming the problem. | — | — | 6 |
+| `TestShots.test_homodyne_statistics_on_both_backends` | 2000 shots (Gaussian) and 800 shots (Fock) of a homodyne at φ = 0.3 of a squeezed vacuum r = 0.4 have the exact mean 0 and variance (cos²φ e^{−2r} + sin²φ e^{2r})/2 within 5σ. | — | — | 1 |
+| `TestShots.test_heterodyne_values_are_complex` | Heterodyne of the coherent state \|0.4 − 0.3i⟩: 2000 complex outcomes whose real and imaginary parts have means 0.4 and −0.3 and variance 1/2 within 5σ (the Husimi function of a coherent state). | — | — | 1 |
+| `TestShots.test_unit_gain_teleportation_with_feed_forward` | 2000 shots of unit-gain teleportation of a coherent state through S2(0.5), each with its own sampled outcomes and corrections, then a homodyne of x on the output: mean Re(α)√2 and variance 1/2 + e^{−1} within 5σ. | — | — | 1 |
+| `TestShots.test_kept_states_and_reproducibility` | keep_states keeps one state per shot (here all equal to \|tanh(r) α⟩ whatever the outcomes); the same seed gives the same outcomes; log_density is the sum of the log densities of each shot; a measurement can be found by label or by operation index. | — | `rtol=1e-14`, `tol=1e-12` | 1 |
+| `TestShots.test_post_selected_shots_repeat` | A program whose outcomes are all given needs no generator, and its shots are identical. | — | — | 1 |
+| `TestShots.test_invalid` | Shots that are not a positive integer, and keep_states without shots, raise InputError. | — | — | 5 |
+| `TestShots.test_unknown_measurement` | Asking Shots for a measurement the program does not have raises InputError listing the measurements. | — | — | 1 |
+| `TestHomodyneLO.test_equals_general_dyne_with_the_row_written_by_hand` | The outcome density and the state of the other mode equal those of general_dyne with the row of x_{b,φ} derived by hand and the detector noise of a homodyne, on both Gaussian engines (round-off) and, for the ideal detector, on the Fock backend at cutoff 16 (truncation error measured: 4.7e-7 on the moments, 4.7e-8 on the density; 1.5e-7 and 6e-9 at cutoff 18). | — | `atol=1e-06`, `rel=1e-07`, `rel=1e-12`, `rtol=0`, `tol=1e-12` | 2 |
+| `TestHomodyneLO.test_equals_homodyne_lo_on_the_whole_register` | On a two-mode program whose HomodyneLO covers every mode, the density equals measure.homodyne_lo's. | — | `rel=1e-12` | 1 |
+| `TestHomodyneLO.test_a_basis_vector_is_a_plain_homodyne` | With lo = (0, e^{iθ}) the measured mode is b = e^{−iθ} a₁, whose quadrature x_{b,φ} is x_{φ+θ} of mode 1: the measurement is a homodyne of mode 1 at angle φ + θ, and mode 0 is discarded. | — | `rel=1e-12`, `tol=1e-12` | 1 |
+| `TestHomodyneLO.test_sampled_statistics` | 2000 sampled outcomes have the exact mean L d and variance L V Lᵀ of the measured quadrature within 5σ. | — | — | 1 |
+| `TestHomodyneLO.test_angle_from_feed_forward_and_json` | The angle may depend on an earlier outcome (it is evaluated before the measurement), and the program with its complex mode function survives JSON. | — | `rel=1e-14` | 1 |
 
 (test-feedforward)=
 ## `test_feedforward.py`
@@ -499,13 +544,13 @@ Architecture guards: each check is first shown to catch synthetic violations, th
 
 qassian.ir: operations, programs, binding, JSON round trips, validation; expressions of outcomes.
 
-33 test functions, 76 cases.
+33 test functions, 80 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
 | `TestOps.test_defaults_and_order` | An Op fills default parameters in the order of its specification and prints as name(params) on modes. | — | — | 1 |
 | `TestOps.test_every_spec_accepts_its_sample` | Every operation of the registry can be built from a valid sample of its parameters and reports the registered kind. | — | — | 1 |
-| `TestOps.test_validation` | Unknown names and parameters, missing or out-of-range values, wrong types, wrong or repeated modes and wrong matrix sizes raise the stated error with a message naming the cause. | — | — | 18 |
+| `TestOps.test_validation` | Unknown names and parameters, missing or out-of-range values, wrong types, wrong or repeated modes and wrong matrix sizes raise the stated error with a message naming the cause. | — | — | 22 |
 | `TestOps.test_arrays_are_frozen_copies` | An array parameter is copied at construction and cannot be modified afterwards. | — | — | 1 |
 | `TestOps.test_bind_validates` | Binding a free parameter gives the value, and a bound value out of range raises InputError naming the parameter. | — | — | 1 |
 | `TestProgram.test_composition_is_immutable_and_ordered` | program >> op returns a new program and leaves the original unchanged; ops, lists and programs are appended in time order. | — | — | 1 |
@@ -675,7 +720,7 @@ qassian.gaussian.measure.
 
 Package surface: metadata, feature flags, errors and warnings, doctests.
 
-16 test functions, 48 cases.
+16 test functions, 47 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -686,7 +731,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestFeatures.test_require_implemented_features` | require() accepts every implemented feature. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_an_input_error` | A misspelt feature name raises InputError that quotes it. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_still_a_value_error` | The same error can be caught as ValueError. | — | — | 1 |
-| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 25 |
+| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 24 |
 | `TestErrors.test_hierarchy` | Each error class derives from QassianError and from the matching built-in exception. | — | — | 5 |
 | `TestErrors.test_one_except_catches_all` | Every qassian error can be caught as QassianError. | — | — | 1 |
 | `TestErrors.test_builtin_errors_are_not_qassian_errors` | A plain ValueError raised by NumPy must not be mistaken for a deliberate qassian error. | — | — | 1 |
@@ -776,7 +821,7 @@ SPOPO, single-pass waveguide and excess antisqueezing (S11).
 
 qassian.gaussian.symplectic and qassian.gaussian.ops.
 
-25 test functions, 34 cases.
+27 test functions, 39 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -796,6 +841,8 @@ qassian.gaussian.symplectic and qassian.gaussian.ops.
 | `TestPreparation.test_round_trip` | The preparation recipe of a random state rebuilds it; r is descending and non-negative, ν ascending and at least 1/2, both interferometers unitary. | property | `atol=1e-09`, `tol=1e-09 * c` | 1 |
 | `TestPreparation.test_pure_state_needs_no_second_interferometer` | For a pure state every ν is exactly 1/2 and the second interferometer is exactly the identity. | property | `tol=1e-09 * max(1.0, float(np.abs(s.cov).max()))` | 1 |
 | `TestPreparation.test_squeezed_interferometer_output` | Squeezed vacua (0.3, 0.6) sent through an interferometer are recovered as r = (0.6, 0.3). | — | `atol=1e-12` | 1 |
+| `TestCompleteBasis.test_unitary_with_the_given_first_column` | For a random unit vector f the completion is unitary, its first column is exactly f, and change_basis with it makes mode 0 the mode b = Σ conj(f_j) a_j: a coherent state's amplitude there is Σ conj(f_j) α_j. | property | `abs=1e-12`, `atol=1e-12` | 1 |
+| `TestCompleteBasis.test_rejects` | A matrix, an empty vector, a vector that is not normalised and a non-finite one raise the error that names the problem. | — | — | 4 |
 | `TestChangeBasis.test_round_trip_and_invariants` | Changing mode basis with U then with U† returns the state; purity and total photon number are unchanged. | property | `tol=1e-10 * max(1.0, float(np.abs(s.cov).max()))` | 1 |
 | `TestChangeBasis.test_mode_function_convention` | b = (a₀ + a₁)/√2: a coherent state \|α, α⟩ has all its amplitude in b₀ = √2 α. | — | `atol=1e-14` | 1 |
 | `TestChangeBasis.test_supermodes_diagonalise_a_pure_state` | In the supermode basis from Bloch–Messiah, the covariance of a pure state is diag(e^{−2r}, e^{2r})/2. | — | `atol=1e-12` | 1 |

@@ -39,13 +39,14 @@ gate & \code{D}, \code{X}, \code{Z} & \code{alpha}; \code{s}: $x \to x + s$; \co
 channel & \code{Loss}, \code{Amplifier} & \code{eta}, \code{nbar} (0); \code{gain}, \code{nbar} (0) \\
         & \code{AdditiveNoise}, \code{PhaseNoise} & \code{sigma2}; \code{sigma} \\
 measure & \code{Homodyne} & \code{phi} (0), \code{efficiency} (1), \code{electronic} (0), \code{outcome} (none) \\
+        & \code{HomodyneLO} & \code{lo}, \code{phi} (0), \code{efficiency} (1), \code{electronic} (0), \code{outcome}; all its modes (\cref{sec:homodynelo}) \\
         & \code{Heterodyne} & \code{efficiency} (1), \code{electronic} (0), \code{outcome} (none) \\
         & \code{PNR}$^\ast$ & \code{efficiency} (1), \code{dark_counts} (0), \code{outcome} (none) \\
         & \code{Threshold}$^\ast$ & \code{efficiency} (1), \code{dark_prob} (0), \code{outcome} (none) \\
 \bottomrule
 \end{tabularx}
 \caption{The operations of the IR. $^\ast$: not Gaussian. Parameters follow \cref{tab:gates} and
-\cref{ch:channels,ch:measure,ch:photon}. All measurements act on one mode. The real parameters of
+\cref{ch:channels,ch:measure,ch:photon}. Every measurement but \code{HomodyneLO} acts on one mode. The real parameters of
 the gates and the angle of \code{Homodyne} may be expressions of earlier outcomes
 (\cref{sec:feedforward}).}
 \label{tab:specs}
@@ -238,9 +239,8 @@ conventions are mapped (there $S(\eta)$ stretches $q$ by $\eta$); the full conve
 \end{pitfall}
 
 \begin{planned}
-A homodyne with a shaped local oscillator as an IR operation, several shots per run and an outcome
-policy (S13); the Gaussian map of a whole pattern with its noise attributed step by step (S17),
-which will use \code{feedforward_is_affine}.
+The Gaussian map of a whole pattern with its noise attributed step by step (S17), which will use
+\code{feedforward_is_affine}.
 \end{planned}
 
 \booklisting{09_feedforward.py}{Teleportation with feed-forward: the gain $\tanh r$ makes the

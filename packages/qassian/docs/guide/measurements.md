@@ -31,6 +31,8 @@ remaining modes, linearly. This displacement is what feed-forward corrects.
 `outcome=` (post-selection) and `rng=` (sampling) and returns a `MeasurementResult` with the
 outcome, its probability density, the conditional `state` of the unmeasured modes and, for
 `homodyne_lo`, the mode functions of those modes. Measured modes are consumed.
+In a program, the operation `HomodyneLO` measures the same shaped mode but consumes all the
+modes it spans, as one detector does ([programs and backends](programs.md)).
 
 ## Examples
 

@@ -7,6 +7,8 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Changed
 
+- `Backend.supported` is replaced by `Backend.capabilities`; `select_backend` no longer takes an
+  `engine` argument; `cutoff` is refused by backends that do not accept it.
 - The IR refuses a free `Parameter` in place of a matrix (it crashed with `StopIteration`) and
   boolean or non-integer mode indices; parameter names are Python identifiers.
 - The package is renamed from `cvsim` to **`qassian`**: distribution and import name, folder
@@ -23,6 +25,16 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **S13 — execution model** (decision D12). Backends declare `Capabilities` (operations,
+  measurements they can sample, feed-forward, maximum modes) and share one protocol (`name`,
+  `capabilities`, `check`, `run`). A registry (`register`, `registered`, `available`,
+  `unregister`) chooses the first backend, in order of priority, able to run a program — Gaussian,
+  then qttlind, then Fock — and refuses with each one's reason. Outcomes chosen at run time
+  (`outcomes={label: value}` or `"zero"`, `with_outcomes`); shots (`run(..., shots=N)` returns
+  `Shots` with `values`, `densities`, `log_density`, optional `states`). New operation `HomodyneLO`:
+  homodyne of the mode `Σ conj(f_j) a_j` of its modes, consuming all of them;
+  `symplectic.complete_basis`. Verified against `general_dyne` with the measurement row derived by
+  hand, the Fock backend, MrMustard, and exact statistics at 5σ. Tutorial 7, guide book 1.5.
 - **S12 — IR v2 with feed-forward** (decisions D10, D18). A measurement op may carry a `label`;
   `ir.ref(label)` and arithmetic build a `Poly`, a polynomial of earlier outcomes with real
   coefficients, accepted by the real parameters of gates and by the homodyne angle (each operation
