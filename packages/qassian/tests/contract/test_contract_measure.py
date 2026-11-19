@@ -76,6 +76,6 @@ def test_heterodyne(q, s, re, im, data):
     alpha = complex(re, im)
     ours = measure.heterodyne(s, mode, outcome=alpha)
     theirs = qm.heterodyne(qs.GaussianState(s.mean, s.cov), mode=mode, outcome=alpha)
-    assert ours.outcome == pytest.approx(theirs.outcome)
+    assert ours.outcome == pytest.approx(theirs.outcome, rel=1e-12)
     assert math.isclose(ours.density, theirs.density, rel_tol=1e-11, abs_tol=1e-300)
     same_state(ours.state, theirs.state)

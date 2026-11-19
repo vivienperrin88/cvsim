@@ -116,7 +116,7 @@ class TestConstructors:
         alpha = [0.3 - 0.2j, -0.5 + 0.1j]
         s = GaussianState.coherent(alpha)
         d, V = fd.moments(fd.dm(fd.coherent(alpha, N2)), 2, N2)
-        assert np.allclose(s.mean, d, atol=TOL) and np.allclose(s.cov, V, atol=TOL)
+        assert np.allclose(s.mean, d, atol=TOL, rtol=0) and np.allclose(s.cov, V, atol=TOL, rtol=0)
 
     def test_thermal_matches_oracle(self):
         """The moments of a thermal state equal those of the oracle's diagonal Bose–Einstein density matrix; 1e-9 is the
@@ -125,7 +125,7 @@ class TestConstructors:
         p = (nbar / (1 + nbar)) ** np.arange(N1) / (1 + nbar)
         d, V = fd.moments(np.diag(p / p.sum()).astype(complex), 1, N1)
         s = GaussianState.thermal(nbar)
-        assert np.allclose(s.cov, V, atol=1e-9) and np.allclose(s.mean, d, atol=TOL)
+        assert np.allclose(s.cov, V, atol=1e-9, rtol=0) and np.allclose(s.mean, d, atol=TOL, rtol=0)
 
     @pytest.mark.parametrize(("r", "phi"), [(0.4, 0.0), (0.3, 1.2), (0.5, -2.0)])
     def test_squeezed_matches_oracle(self, r, phi):
@@ -133,7 +133,7 @@ class TestConstructors:
         for three (r, φ)."""
         d, V = fd.moments(fd.dm(fd.squeezing(r, phi, 1, N1) @ fd.vacuum(1, N1)), 1, N1)
         s = GaussianState.squeezed(r, phi)
-        assert np.allclose(s.cov, V, atol=TOL) and np.allclose(s.mean, d, atol=TOL)
+        assert np.allclose(s.cov, V, atol=TOL, rtol=0) and np.allclose(s.mean, d, atol=TOL, rtol=0)
 
     def test_multimode_squeezed_is_a_product(self):
         """squeezed with lists of r and φ is the tensor product of the single-mode squeezed states."""
@@ -146,8 +146,8 @@ class TestConstructors:
         r, phi = 0.3, 0.7
         d, V = fd.moments(fd.dm(fd.two_mode_squeezing(r, phi, 2, N2) @ fd.vacuum(2, N2)), 2, N2)
         s = GaussianState.two_mode_squeezed(r, phi)
-        assert np.allclose(s.cov, V, atol=TOL) and np.allclose(s.mean, d, atol=TOL)
-        assert np.allclose(s.mean_photons(), np.sinh(r) ** 2)
+        assert np.allclose(s.cov, V, atol=TOL, rtol=0) and np.allclose(s.mean, d, atol=TOL, rtol=0)
+        assert np.allclose(s.mean_photons(), np.sinh(r) ** 2, rtol=0, atol=1e-12)
 
     def test_from_symplectic_with_thermal_modes(self, rng):
         """A state built as S diag(ν) Sᵀ has those symplectic eigenvalues, the given mean, and purity
@@ -155,8 +155,8 @@ class TestConstructors:
         S = cv.interferometer(np.linalg.qr(rng.normal(size=(2, 2)) + 1j * rng.normal(size=(2, 2)))[0])
         S = S @ cv.embed(cv.squeezing(0.4), [0], 2)
         s = GaussianState.from_symplectic(S, nu=[0.5, 1.5], mean=[0.1, 0.2, 0.3, 0.4])
-        assert np.allclose(s.symplectic_eigenvalues(), [0.5, 1.5])
-        assert np.allclose(s.mean, [0.1, 0.2, 0.3, 0.4])
+        assert np.allclose(s.symplectic_eigenvalues(), [0.5, 1.5], rtol=0, atol=1e-12)
+        assert np.allclose(s.mean, [0.1, 0.2, 0.3, 0.4], rtol=0, atol=1e-12)
         assert math.isclose(s.purity(), 1 / 3, rel_tol=1e-12)
 
     def test_product_ordering_is_xxpp(self):
@@ -164,14 +164,14 @@ class TestConstructors:
         factor."""
         a, b = GaussianState.coherent(0.1 + 0.2j), GaussianState.coherent(-0.3 + 0.4j)
         s = a.tensor(b)
-        assert np.allclose(s.mean, np.sqrt(2) * np.array([0.1, -0.3, 0.2, 0.4]))
+        assert np.allclose(s.mean, np.sqrt(2) * np.array([0.1, -0.3, 0.2, 0.4]), rtol=0, atol=1e-12)
         assert s.reduce([1]).isclose(b) and s.reduce([0]).isclose(a)
 
     def test_hbar_and_xpxp_round_trips(self, rng):
         """Export to ħ = 2 (vacuum variance 1) and to xpxp ordering, then import, returns the same state."""
         s = GaussianState.from_symplectic(cv.two_mode_squeezing(0.3, 0.2), nu=[0.7, 1.0], mean=rng.normal(size=4))
         d2, V2 = s.to_hbar(2.0)
-        assert np.allclose(np.diag(GaussianState.vacuum(2).to_hbar(2.0)[1]), 1.0)
+        assert np.allclose(np.diag(GaussianState.vacuum(2).to_hbar(2.0)[1]), 1.0, rtol=0, atol=1e-12)
         assert GaussianState.from_hbar(d2, V2, hbar=2.0).isclose(s, 1e-13)
         assert GaussianState.from_xpxp(*s.to_xpxp()).isclose(s, 1e-14)
 
@@ -213,8 +213,8 @@ class TestAgainstOracle:
         cov = np.array(
             [[np.trace(rho @ nj @ nk).real - mean[j] * mean[k] for k, nk in enumerate(n)] for j, nj in enumerate(n)]
         )
-        assert np.allclose(s.mean_photons(), mean, atol=TOL)
-        assert np.allclose(s.photon_covariance(), cov, atol=TOL)
+        assert np.allclose(s.mean_photons(), mean, atol=TOL, rtol=0)
+        assert np.allclose(s.photon_covariance(), cov, atol=TOL, rtol=0)
 
     def test_overlap_and_fidelity_mixed(self):
         """For two mixed single-mode states, the overlap equals Tr ρ₁ρ₂ and the fidelity equals the oracle's Uhlmann
@@ -323,8 +323,8 @@ class TestIdentities:
         assert p.reduce(list(range(s.num_modes))).isclose(s, 1e-14)
         assert p.reduce([s.num_modes]).isclose(v, 1e-14)
         C = p.photon_covariance()
-        assert np.allclose(C[-1, :-1], 0) and math.isclose(C[-1, -1], 0.4**2 + 0.4)
-        assert np.allclose(np.diag(s.complex_moments()[1]).real, s.mean_photons())
+        assert np.allclose(C[-1, :-1], 0, rtol=0, atol=1e-12) and math.isclose(C[-1, -1], 0.4**2 + 0.4)
+        assert np.allclose(np.diag(s.complex_moments()[1]).real, s.mean_photons(), rtol=0, atol=1e-12)
 
     @SETTINGS
     @given(s=states())
@@ -339,7 +339,7 @@ class TestIdentities:
         r = 0.7
         s = GaussianState.two_mode_squeezed(r)
         assert math.isclose(s.log_negativity([0]), 2 * r / math.log(2), rel_tol=1e-12)
-        assert s.log_negativity([0]) == pytest.approx(s.log_negativity([1]))
+        assert s.log_negativity([0]) == pytest.approx(s.log_negativity([1]), rel=1e-12)
         assert GaussianState.squeezed([0.5, 0.2]).log_negativity([0]) < 1e-12  # product state
 
     def test_wigner_is_normalised(self):

@@ -100,8 +100,8 @@ class TestGrid:
     def test_centered_is_symmetric(self):
         """A centered grid is symmetric about zero detuning, with the stated step and size."""
         g = jsa.FrequencyGrid.centered(10, 4.5)
-        assert np.allclose(g.detunings + g.detunings[::-1], 0, atol=1e-15)
-        assert g.step == pytest.approx(1.0)
+        assert np.allclose(g.detunings + g.detunings[::-1], 0, atol=1e-15, rtol=0)
+        assert g.step == pytest.approx(1.0, rel=1e-12)
         assert g.size == 10
         assert "n=10" in repr(g)
 
@@ -125,7 +125,7 @@ class TestGrid:
         g = jsa.FrequencyGrid.auto(pump, pm)
         w_plus = min(0.25, pm.half_width_sum)
         assert g.step <= w_plus / 2 * (1 + 1e-12)
-        assert g.detunings[-1] == pytest.approx(4.0 * (w_plus + pm.half_width_difference))
+        assert g.detunings[-1] == pytest.approx(4.0 * (w_plus + pm.half_width_difference), rel=1e-12)
 
     def test_auto_warns_when_coarse(self):
         """A forced number of points too small to resolve the amplitude raises ApproximationWarning
@@ -173,7 +173,7 @@ class TestPumpAndPhaseMatching:
         of the interpolated intensity."""
         p = jsa.Pump.sampled([-1.0, 0.0, 1.0], [0.0, 1.0 + 1.0j, 0.0])
         out = p.amplitude(np.array([-2.0, -0.5, 0.0, 0.5, 2.0]))
-        assert np.allclose(out, [0, 0.5 + 0.5j, 1 + 1j, 0.5 + 0.5j, 0], atol=1e-15)
+        assert np.allclose(out, [0, 0.5 + 0.5j, 1 + 1j, 0.5 + 0.5j, 0], atol=1e-15, rtol=0)
         # HWHM of |α|² on the interpolation: 2(1 − t)² = 1 at t = 1 − 1/√2 (not the sample extent 1)
         assert p.half_width == pytest.approx(1 - 1 / math.sqrt(2), rel=1e-14)
         assert p.resolution_width == p.half_width  # constant phase
@@ -272,7 +272,7 @@ class TestPumpAndPhaseMatching:
         # first zeros along the anti-diagonal and the diagonal
         w0 = pm.half_width_difference
         assert abs(pm.function(np.array([w0]), np.array([-w0]))[0]) < 1e-15
-        assert pm.half_width_difference == pytest.approx(math.sqrt(2 * math.pi / 0.3))
+        assert pm.half_width_difference == pytest.approx(math.sqrt(2 * math.pi / 0.3), rel=1e-12)
         assert pm.half_width_sum <= math.pi / 0.4
 
     @pytest.mark.parametrize(("gvm", "bs", "bp"), [(1.0, 1.0, 1.0), (-1.0, 1.0, 1.0), (0.4, 0.3, 0.1), (0.0, 0.3, 0.5)])
@@ -293,7 +293,7 @@ class TestPumpAndPhaseMatching:
         """The Gaussian phase matching has amplitude exp(−γπ²) at its half-width."""
         pm = jsa.PhaseMatching.gaussian(0.0, 0.3)
         w0 = np.array([pm.half_width_difference])
-        assert abs(pm.function(w0, -w0)[0]) == pytest.approx(math.exp(-jsa.SINC_GAUSSIAN_GAMMA * math.pi**2))
+        assert abs(pm.function(w0, -w0)[0]) == pytest.approx(math.exp(-jsa.SINC_GAUSSIAN_GAMMA * math.pi**2), rel=1e-12)
 
     def test_gaussian_phase_matching_matches_sinc_fwhm(self):
         """The Gaussian approximation with γ = 0.193 has the same amplitude FWHM as the sinc (one half at ΔkL/2 =
@@ -321,8 +321,10 @@ class TestPumpAndPhaseMatching:
         g = jsa.FrequencyGrid.centered(7, 2.0)
         f = jsa.joint_spectral_amplitude(pump, pm, g)
         w = g.detunings
-        assert f[2, 5] == pytest.approx(pump.amplitude(np.array([w[2] + w[5]]))[0] * pm.function(w[2:3], w[5:6])[0])
-        assert np.allclose(f, f.T, atol=0)
+        assert f[2, 5] == pytest.approx(
+            pump.amplitude(np.array([w[2] + w[5]]))[0] * pm.function(w[2:3], w[5:6])[0], rel=1e-12
+        )
+        assert np.allclose(f, f.T, atol=0, rtol=0)
 
 
 # ------------------------------------------------------------------------------- Schmidt decomposition
@@ -335,7 +337,7 @@ class TestGaussianJSA:
         sm = jsa.schmidt_decomposition(f, grid, tol=1e-14)
         mu = (A - B) / (A + B)
         n = np.arange(sm.kept)
-        assert np.allclose(sm.coefficients[: sm.kept], math.sqrt(1 - mu**2) * abs(mu) ** n, atol=1e-12)
+        assert np.allclose(sm.coefficients[: sm.kept], math.sqrt(1 - mu**2) * abs(mu) ** n, atol=1e-12, rtol=0)
         assert sm.schmidt_number == pytest.approx((A**2 + B**2) / (2 * A * B), rel=1e-12)
         assert np.sum(sm.coefficients**2) == pytest.approx(1.0, rel=1e-14)
 
@@ -350,7 +352,7 @@ class TestGaussianJSA:
             expected = hermite_function(k, grid.detunings / w) / math.sqrt(w)
             got = sm.functions[:, k]
             got = got * np.sign(np.real(got @ expected))  # the Takagi gauge fixes signs, not this convention
-            assert np.allclose(got, expected, atol=1e-9 * np.abs(expected).max())
+            assert np.allclose(got, expected, atol=1e-9 * np.abs(expected).max(), rtol=0)
 
     def test_chirped_jsa_has_the_same_schmidt_coefficients(self):
         """A phase e^{iφ(Ω_s) + iφ(Ω_i)} is a local unitary: coefficients unchanged, modes multiplied."""
@@ -358,7 +360,7 @@ class TestGaussianJSA:
         _, f1 = gaussian_jsa(1.0, 0.3, phase=0.7)
         s0 = jsa.schmidt_decomposition(f0, grid).coefficients
         s1 = jsa.schmidt_decomposition(f1, grid).coefficients
-        assert np.allclose(s0[:10], s1[:10], atol=1e-13)
+        assert np.allclose(s0[:10], s1[:10], atol=1e-13, rtol=0)
 
     def test_modes_orthonormal_and_reconstruct(self):
         """The mode matrix is unitary, U diag(s) Uᵀ rebuilds the discretised amplitude, and each mode function has unit
@@ -366,9 +368,9 @@ class TestGaussianJSA:
         grid, f = gaussian_jsa(1.0, 0.2)
         sm = jsa.schmidt_decomposition(f, grid)
         U, s = sm.unitary, sm.coefficients
-        assert np.allclose(U.conj().T @ U, np.eye(grid.size), atol=1e-11)
-        assert np.allclose(U @ np.diag(s) @ U.T, sm.jsa, atol=1e-11)
-        assert np.allclose(np.sum(np.abs(sm.functions) ** 2, axis=0) * grid.step, 1.0, atol=1e-12)
+        assert np.allclose(U.conj().T @ U, np.eye(grid.size), atol=1e-11, rtol=0)
+        assert np.allclose(U @ np.diag(s) @ U.T, sm.jsa, atol=1e-11, rtol=0)
+        assert np.allclose(np.sum(np.abs(sm.functions) ** 2, axis=0) * grid.step, 1.0, atol=1e-12, rtol=0)
 
     def test_truncation(self):
         """With tolerance 1e-6 the number of modes kept and the dropped weight μ^{2k} follow the geometric law;
@@ -389,11 +391,11 @@ class TestGaussianJSA:
         grid, f = gaussian_jsa(1.0, 0.25)
         sm = jsa.schmidt_decomposition(f, grid, max_modes=5)
         r = sm.squeezing(1.2)
-        assert r[0] == pytest.approx(1.2)
-        assert np.allclose(r / r[0], sm.coefficients[:5] / sm.coefficients[0])
+        assert r[0] == pytest.approx(1.2, rel=1e-12)
+        assert np.allclose(r / r[0], sm.coefficients[:5] / sm.coefficients[0], rtol=0, atol=1e-12)
         Z = sm.coupling(1.2)
         assert np.abs(Z).sum() > 0
-        assert np.allclose(Z, Z.T)
+        assert np.allclose(Z, Z.T, rtol=0, atol=1e-12)
         for bad in (-0.1, math.nan):
             with pytest.raises(InputError):
                 sm.squeezing(bad)
@@ -449,12 +451,12 @@ class TestCWLimit:
         w = grid.detunings
         phi = np.abs(pm.function(w, -w))
         expected = np.sort(phi)[::-1] / np.linalg.norm(phi)
-        assert np.allclose(sm.coefficients, expected, atol=1e-14)
+        assert np.allclose(sm.coefficients, expected, atol=1e-14, rtol=0)
         assert all(len(g) % 2 == 0 for g in sm.groups)  # degenerate pairs (Ω, −Ω)
         # each kept pair lives on two sideband pixels ±Ω
         for k in range(0, 6, 2):
             support = np.flatnonzero(np.abs(sm.modes[:, k]) ** 2 + np.abs(sm.modes[:, k + 1]) ** 2 > 1e-20)
-            assert len(support) == 2 and w[support[0]] == pytest.approx(-w[support[1]])
+            assert len(support) == 2 and w[support[0]] == pytest.approx(-w[support[1]], rel=1e-12)
         # K = number of significant sideband pixels, weighted
         assert sm.schmidt_number == pytest.approx(np.sum(phi**2) ** 2 / np.sum(phi**4), rel=1e-12)
 
@@ -485,7 +487,7 @@ def test_oracle_squeezer_matches_fock_oracle():
     """The pixel Hamiltonian ↔ Z convention of the oracle, measured in a truncated Fock space."""
     Z = np.array([[0.25 + 0.1j, 0.15 - 0.05j], [0.15 - 0.05j, -0.1 + 0.2j]])
     S_fock, _ = fd.heisenberg_map_from_generator(two_mode_generator(Z, 30), 2, 30)
-    assert np.allclose(S_fock, ref.multimode_squeezer(Z), atol=1e-9)
+    assert np.allclose(S_fock, ref.multimode_squeezer(Z), atol=1e-9, rtol=0)
 
 
 @FAST
@@ -499,7 +501,7 @@ def test_supermode_state_equals_pixel_squeezer(seed, r0):
     sm = jsa.schmidt_decomposition(X + X.T, grid, tol=0, edge_tol=1.0)  # a random matrix fills the grid
     out = sources.Waveguide(sm, loss_db_per_cm=0.0, r0=r0, output_coupling=1.0).output()
     S = ref.multimode_squeezer(sm.coupling(r0))
-    assert np.allclose(out.in_pixel_basis().cov, S @ S.T / 2, atol=1e-11 * max(1.0, math.exp(2 * r0)))
+    assert np.allclose(out.in_pixel_basis().cov, S @ S.T / 2, atol=1e-11 * max(1.0, math.exp(2 * r0)), rtol=0)
     back = sy.change_basis(out.in_pixel_basis(), sm.unitary)
     assert back.reduce(range(sm.kept)).isclose(out.state, atol=1e-11 * math.exp(2 * r0))
     assert out.state.isclose(GaussianState.squeezed(sm.squeezing(r0)), atol=1e-12 * math.exp(2 * r0))

@@ -55,7 +55,7 @@ def test_gate_matrices(tws):
     assert_same(tws.rotation(0.7), cv.rotation(0.7), 1e-15, "R")
     assert_same(tws.beam_splitter(0.4, 0.9), cv.beamsplitter(0.4, 0.9), 1e-15, "BS")
     assert_same(tws.two_mode_squeezing(0.3, 0.7 + math.pi), cv.two_mode_squeezing(0.3, 0.7), 1e-15, "S2 (φ + π)")
-    assert not np.allclose(tws.two_mode_squeezing(0.3, 0.7), cv.two_mode_squeezing(0.3, 0.7))
+    assert not np.allclose(tws.two_mode_squeezing(0.3, 0.7), cv.two_mode_squeezing(0.3, 0.7), rtol=0, atol=1e-12)
     assert_same(
         tws.squeezing([0.2, 0.4], [0.1, -0.3]),
         sy.embed(cv.squeezing(0.2, 0.1), [0], 2) @ sy.embed(cv.squeezing(0.4, -0.3), [1], 2),
@@ -141,7 +141,7 @@ def test_reduced_gaussian_ignores_the_order_of_a_full_mode_list(tq):
     m, c = to_ref(s.mean, s.cov)
     mr, _ = tq.reduced_gaussian(m, c, [1, 0])
     assert_same(mr / math.sqrt(HBAR_REF), s.mean, 1e-15, "unchanged")
-    assert not np.allclose(s.reduce([1, 0]).mean, s.mean)
+    assert not np.allclose(s.reduce([1, 0]).mean, s.mean, rtol=0, atol=1e-12)
 
 
 def test_validity_checks_agree(tq):

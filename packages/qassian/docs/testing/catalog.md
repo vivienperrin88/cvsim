@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **542 test functions** in 29 modules,
-**927 cases** with their parametrisations (Hypothesis tests count
+The suite has **543 test functions** in 29 modules,
+**928 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -36,7 +36,7 @@ Columns of the tables:
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 49 (115) | 0 (0) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 50 (116) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -130,7 +130,7 @@ Contract: qassian.gaussian.measure against qttlind.gaussian.measure (decision D2
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
 | `test_homodyne` | Post-selected homodyne of a random mode of a random state: same outcome density, same conditional state and same marginal density on a grid as qttlind. | qttlind, property | `tol=1e-12` | 1 |
-| `test_heterodyne` | Post-selected heterodyne on a complex outcome α: same density (per d²α) and same conditional state as qttlind. | qttlind, property | — | 1 |
+| `test_heterodyne` | Post-selected heterodyne on a complex outcome α: same density (per d²α) and same conditional state as qttlind. | qttlind, property | `rel=1e-12` | 1 |
 
 (contract-test-contract-mrmustard)=
 ## `contract/test_contract_mrmustard.py`
@@ -142,7 +142,7 @@ Reference baseline: MrMustard 0.7.3 (marker `mrmustard`), through the bridge of 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
 | `test_gate_matrices` | Symplectic matrices of the one- and two-mode gates equal MrMustard's (they do not depend on ħ); two-mode squeezing with MrMustard's phase shifted by π. | MrMustard | `tol=1e-14` | 7 |
-| `test_two_mode_squeezing_phase_convention` | S2_qassian(r, φ) = S2_MrMustard(r, φ + π): the generators differ by a sign (CONVENTIONS.md). | MrMustard | `tol=1e-14` | 1 |
+| `test_two_mode_squeezing_phase_convention` | S2_qassian(r, φ) = S2_MrMustard(r, φ + π): the generators differ by a sign (CONVENTIONS.md). | MrMustard | `atol=1e-12`, `rtol=0`, `tol=1e-14` | 1 |
 | `test_interferometer` | The symplectic matrix of a random unitary interferometer equals MrMustard's. | MrMustard, property | `tol=1e-14` | 1 |
 | `test_displacement_units` | Dgate(x, y) is α = x + iy: d = √(2ħ)(x, y). | MrMustard | `tol=1e-15` | 1 |
 | `test_states` | Vacuum, coherent, squeezed, two-mode squeezed, thermal and displaced squeezed states: same moments as MrMustard's after the ħ = 2 conversion. | MrMustard | — | 6 |
@@ -258,12 +258,12 @@ Reference baseline: The Walrus 0.22 for the Gaussian core (marker `thewalrus`, �
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
-| `test_gate_matrices` | Squeezing, rotation, beam-splitter and two-mode squeezing matrices equal thewalrus.symplectic's; the two-mode squeezing phases differ by π, and the test shows they differ without it. | The Walrus | `tol=1e-15` | 1 |
+| `test_gate_matrices` | Squeezing, rotation, beam-splitter and two-mode squeezing matrices equal thewalrus.symplectic's; the two-mode squeezing phases differ by π, and the test shows they differ without it. | The Walrus | `atol=1e-12`, `rtol=0`, `tol=1e-15` | 1 |
 | `test_interferometer_and_expand` | Interferometer matrix of a random unitary, and the embedding of a two-mode gate on modes in reversed order, equal The Walrus's. | The Walrus, property | `tol=1e-14`, `tol=1e-15` | 1 |
 | `test_vacuum_and_displacement` | Vacuum covariance and the mean of a coherent state on the second of two modes equal The Walrus's after dividing by ħ = 2 and √ħ. | The Walrus | `tol=0.0`, `tol=1e-15` | 1 |
 | `test_figures_of_merit` | Fidelity, entropy, photon means and covariances, purity flag, vacuum probability and reduction to a subset of modes equal thewalrus.quantum's. | The Walrus, property | `tol=1e-10 * scale`, `tol=1e-11 * scale`, `tol=1e-14` | 1 |
 | `test_log_negativity_in_nats` | Logarithmic negativity with base e equals The Walrus's, which reports nats. | The Walrus, property | — | 1 |
-| `test_reduced_gaussian_ignores_the_order_of_a_full_mode_list` | Documented difference: The Walrus returns the state unchanged when every mode is listed, so `reduced_gaussian(…, [1, 0])` does not swap the modes; qassian's `reduce([1, 0])` does. | The Walrus | `tol=1e-15` | 1 |
+| `test_reduced_gaussian_ignores_the_order_of_a_full_mode_list` | Documented difference: The Walrus returns the state unchanged when every mode is listed, so `reduced_gaussian(…, [1, 0])` does not swap the modes; qassian's `reduce([1, 0])` does. | The Walrus | `atol=1e-12`, `rtol=0`, `tol=1e-15` | 1 |
 | `test_validity_checks_agree` | Both libraries accept a squeezed-vacuum covariance and refuse one that violates the uncertainty relation. | The Walrus | — | 1 |
 | `test_photon_number_after_loss` | Mean and variance of the photon number of a mode after loss equal thewalrus.symplectic.mean_photon_number on the reduced state. | The Walrus, property | — | 1 |
 
@@ -280,13 +280,13 @@ qassian.backends: the same programs on three engines, Fock-only physics, results
 | `test_phase_noise_moments_agree_with_exact_dephasing` | The Gaussian backend's moment-matched phase noise (with its warning) has the moments of the Fock backend's exact dephasing. | — | — | 1 |
 | `test_dispatcher` | run picks the Gaussian backend for a Gaussian program and the Fock backend otherwise, and accepts a backend by name, by instance and with options. | — | — | 1 |
 | `test_hong_ou_mandel` | Two single photons on a balanced beam splitter never leave in different modes: p(1,1) = 0 and p(2,0) = p(0,2) = 1/2. | — | — | 1 |
-| `test_kerr_on_a_coherent_state` | U = exp(iκn²): U†aU = e^{iκ(2n+1)} a, so ⟨a⟩ = α e^{iκ} exp(\|α\|²(e^{2iκ} − 1)). | — | `atol=1e-12` | 1 |
-| `test_fock_state_helpers` | FockState prints its size, reduces to subsets of modes in any order, and refuses repeated modes and a matrix of the wrong size. | — | — | 1 |
+| `test_kerr_on_a_coherent_state` | U = exp(iκn²): U†aU = e^{iκ(2n+1)} a, so ⟨a⟩ = α e^{iκ} exp(\|α\|²(e^{2iκ} − 1)). | — | `atol=1e-12`, `rtol=0` | 1 |
+| `test_fock_state_helpers` | FockState prints its size, reduces to subsets of modes in any order, and refuses repeated modes and a matrix of the wrong size. | — | `atol=1e-12`, `rtol=0` | 1 |
 | `test_cutoff_warning` | A state that does not fit below the cutoff raises CutoffWarning advising to raise it. | — | — | 1 |
-| `test_sampling_is_reproducible_and_distributed_correctly` | The same seed gives the same outcomes on every backend, flagged as sampled; 3000 homodyne samples of a squeezed state from the Fock backend have the exact mean and variance within 5σ; log_density is the log of the outcome density. | — | — | 1 |
-| `test_quadrature_shifts_on_every_engine` | X(s) and Z(t) shift the mean of a squeezed state by exactly (s, t) and leave its covariance unchanged, on the Gaussian engines and on the Fock backend, which builds them from the generators p and x instead of D(α). | — | `atol=1e-09` | 1 |
+| `test_sampling_is_reproducible_and_distributed_correctly` | The same seed gives the same outcomes on every backend, flagged as sampled; 3000 homodyne samples of a squeezed state from the Fock backend have the exact mean and variance within 5σ; log_density is the log of the outcome density. | — | `rel=1e-12` | 1 |
+| `test_quadrature_shifts_on_every_engine` | X(s) and Z(t) shift the mean of a squeezed state by exactly (s, t) and leave its covariance unchanged, on the Gaussian engines and on the Fock backend, which builds them from the generators p and x instead of D(α). | — | `atol=1e-09`, `atol=1e-12`, `rtol=0` | 1 |
 | `test_ledger_and_modes` | A measurement-free program on qassian's engine returns a noise ledger with one entry per channel, in order, consistent with the state; no ledger after a measurement or on qttlind's engine. | — | `tol=1e-12` | 1 |
-| `test_measuring_everything_and_preparing_again` | After every mode is measured the result holds no state and two outcomes, flagged as post-selected, on all backends; a later preparation brings the mode back. | — | — | 1 |
+| `test_measuring_everything_and_preparing_again` | After every mode is measured the result holds no state and two outcomes, flagged as post-selected, on all backends; a later preparation brings the mode back. | — | `atol=1e-12`, `rtol=0` | 1 |
 | `test_refusals` | Each backend refuses what it cannot run (non-Gaussian operations, unsupported sampling, a Fock number at the cutoff, free parameters, sampling without rng) with a message naming the operation. | — | — | 7 |
 | `test_invalid_construction_and_options` | An unknown engine, a cutoff of one, an unknown backend name, an unknown option and a non-Program raise InputError; check() does not need a generator. | — | — | 1 |
 | `test_declared_capabilities` | The Fock backend declares every operation of the IR and samples every measurement but heterodyne; the Gaussian backend declares exactly the operations the registry marks Gaussian and samples every measurement it runs; qttlind's engine declares the same without PhaseNoise. | — | — | 1 |
@@ -306,27 +306,27 @@ qassian.gaussian.channels and qassian.gaussian.ledger.
 | `TestAgainstOracle.test_phase_diffusion_has_the_exact_moments` | The moment-matched phase diffusion has exactly the first and second moments of the oracle's dephased density matrix, and warns that it is an approximation. | oracle | `tol=1e-12` | 3 |
 | `TestAgainstOracle.test_phase_diffusion_cross_correlations` | Two-mode squeezed vacuum, phase noise on mode 1: E[e^{iφ}] = e^{−σ²/2} on the correlations. | oracle | `tol=1e-10` | 1 |
 | `TestAgainstOracle.test_no_diffusion_is_the_identity_without_warning` | With σ = 0 the state is unchanged and no warning is raised. | — | `tol=1e-15` | 1 |
-| `TestIdentities.test_ancilla_constructions` | A beam splitter with a thermal ancilla is the thermal loss channel, a two-mode squeezer with vacuum the amplifier, and a displaced ancilla gives the expected shift. | — | `atol=1e-14` | 1 |
-| `TestIdentities.test_compositions` | Losses multiply, loss 1/G then gain G is additive noise G − 1, and composition is associative. | — | — | 1 |
-| `TestIdentities.test_transfer_matrix` | A diagonal transfer matrix gives noise (1 − η)/2 per mode, a unitary one a unitary channel, and one with gain raises PhysicalityError. | — | — | 1 |
+| `TestIdentities.test_ancilla_constructions` | A beam splitter with a thermal ancilla is the thermal loss channel, a two-mode squeezer with vacuum the amplifier, and a displaced ancilla gives the expected shift. | — | `atol=1e-12`, `atol=1e-14`, `rtol=0` | 1 |
+| `TestIdentities.test_compositions` | Losses multiply, loss 1/G then gain G is additive noise G − 1, and composition is associative. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestIdentities.test_transfer_matrix` | A diagonal transfer matrix gives noise (1 − η)/2 per mode, a unitary one a unitary channel, and one with gain raises PhysicalityError. | — | `atol=1e-12`, `rtol=0` | 1 |
 | `TestIdentities.test_apply_embed_and_tensor` | A tensor product of channels equals applying them one after the other; untouched modes are unchanged; photons after thermal loss are η n + (1 − η) n̄. | property | `tol=1e-12`, `tol=1e-14` | 1 |
 | `TestIdentities.test_unitary_channel_matches_ops` | The channel built from a symplectic matrix acts like the gate. | — | `tol=1e-12` | 1 |
 | `TestValidation.test_not_completely_positive` | Gain without noise, a perfect projection and an amplifier with too little noise raise PhysicalityError naming complete positivity. | — | — | 3 |
 | `TestValidation.test_minimal_amplifier_noise_is_accepted` | An amplifier with exactly the minimum noise (G − 1)/2 is accepted: the bound is not strict. | — | — | 1 |
 | `TestValidation.test_invalid` | Fourteen invalid constructions and calls (shapes, ranges, non-symmetric noise, mismatched modes) raise InputError or ShapeError. | — | — | 14 |
 | `TestValidation.test_read_only` | The matrices of a channel cannot be modified in place; the printed form shows modes and unitarity. | — | — | 1 |
-| `TestLedger.test_exact_decomposition_and_agreement_with_direct_application` | On random chains: the ledger's state equals direct application, signal plus contributions equals the output covariance, every contribution is positive semidefinite, and budget fractions sum to one. | property | `atol=1e-12 * scale`, `tol=1e-11 * scale` | 1 |
-| `TestLedger.test_chain_of_losses_closed_form` | Three losses in a row: contribution k is (1 − η_k)/2 times the later transmissivities, and the signal is the product of η times the input covariance. | — | `atol=1e-15` | 1 |
-| `TestLedger.test_budget_units_grouping_and_what_if` | A 10 dB squeezer with three losses and electronic noise: variances in shot-noise units and ħ = 1 units, grouping by kind, and the decibels recovered by removing one component (not additive). | — | `abs=0.01` | 1 |
+| `TestLedger.test_exact_decomposition_and_agreement_with_direct_application` | On random chains: the ledger's state equals direct application, signal plus contributions equals the output covariance, every contribution is positive semidefinite, and budget fractions sum to one. | property | `atol=1e-12 * scale`, `rtol=0`, `tol=1e-11 * scale` | 1 |
+| `TestLedger.test_chain_of_losses_closed_form` | Three losses in a row: contribution k is (1 − η_k)/2 times the later transmissivities, and the signal is the product of η times the input covariance. | — | `atol=1e-12`, `atol=1e-15`, `rel=1e-12`, `rtol=0` | 1 |
+| `TestLedger.test_budget_units_grouping_and_what_if` | A 10 dB squeezer with three losses and electronic noise: variances in shot-noise units and ħ = 1 units, grouping by kind, and the decibels recovered by removing one component (not additive). | — | `abs=0.01`, `rel=1e-12` | 1 |
 | `TestLedger.test_phase_entries_are_flagged_and_warn` | A phase-diffusion entry is marked approximate, of kind phase, warns when read, and adds noise on p for a real coherent amplitude. | — | — | 1 |
-| `TestLedger.test_gates_move_noise_between_modes` | Noise added on one mode is split equally between two modes by a balanced beam splitter. | — | — | 1 |
+| `TestLedger.test_gates_move_noise_between_modes` | Noise added on one mode is split equally between two modes by a balanced beam splitter. | — | `atol=1e-12`, `rtol=0` | 1 |
 | `TestLedger.test_invalid` | An unknown component, an unknown grouping key, wrong modes, a non-channel, a negative σ and a bad gate raise InputError. | — | — | 6 |
 | `TestLedger.test_start_needs_a_state` | Starting a ledger from something that is not a GaussianState raises InputError. | — | — | 1 |
 | `TestConstructionErrors.test_matrices_must_be_real_and_finite` | `X` and `Y` are real matrices: complex or non-finite input is refused by name. | — | — | 1 |
 | `TestConstructionErrors.test_amplifier_noise_must_be_non_negative` | The idler of an amplifier holds `nbar >= 0` thermal photons. | — | — | 1 |
 | `TestConstructionErrors.test_transfer_matrix_must_be_square` | A lossy linear network maps M modes to M modes. | — | — | 1 |
 | `TestConstructionErrors.test_ancilla_gate_must_be_symplectic` | The gate coupling system and ancilla must be a Gaussian unitary. | — | — | 1 |
-| `TestConstructionErrors.test_apply_channel_is_the_loss_closed_form` | `apply_channel`: loss η takes \|α⟩ to \|√η α⟩, still at the vacuum covariance. | — | `atol=1e-14` | 1 |
+| `TestConstructionErrors.test_apply_channel_is_the_loss_closed_form` | `apply_channel`: loss η takes \|α⟩ to \|√η α⟩, still at the vacuum covariance. | — | `atol=1e-14`, `rtol=0` | 1 |
 | `test_transmissivities_list_only_loss_like_steps` | Additive noise has no transmissivity: only the loss `η = 0.5` is reported. | — | `abs=1e-15` | 1 |
 
 (test-conventions)=
@@ -338,7 +338,7 @@ The conventions, implemented twice and compared.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
-| `TestOrdering.test_omega_matches_the_commutators` | Ω in xxpp ordering equals the matrix of commutators [r_i, r_j]/i computed by the oracle from truncated operators. | oracle | `atol=1e-14` | 3 |
+| `TestOrdering.test_omega_matches_the_commutators` | Ω in xxpp ordering equals the matrix of commutators [r_i, r_j]/i computed by the oracle from truncated operators. | oracle | `atol=1e-14`, `rtol=0` | 3 |
 | `TestOrdering.test_omega_example` | For one mode Ω = [[0, 1], [−1, 0]]: the sign that fixes [x, p] = i. | — | — | 1 |
 | `TestOrdering.test_mode_indices` | Modes (2, 0) of three are the quadratures (x₂, x₀, p₂, p₀) = indices (2, 0, 5, 3). | — | — | 1 |
 | `TestOrdering.test_mode_indices_rejects` | An empty list, a repeated mode and an index out of range raise InputError naming the valid range. | — | — | 4 |
@@ -347,33 +347,33 @@ The conventions, implemented twice and compared.
 | `TestOrdering.test_xpxp_round_trip` | Converting moments to xpxp ordering and back returns them unchanged, bit for bit. | property | — | 1 |
 | `TestOrdering.test_xpxp_puts_each_mode_together` | In xpxp ordering the mean reads (x₁, p₁, x₂, p₂). | — | — | 1 |
 | `TestOrdering.test_moment_shapes_are_validated` | Odd dimensions, a mean and covariance of different sizes, and empty moments raise ShapeError. | — | — | 3 |
-| `TestOrdering.test_complex_basis_maps_quadratures_to_ladder_operators` | W applied to the oracle's quadrature operators gives its a and a†, and W is unitary. | oracle | `atol=1e-14` | 2 |
-| `TestUnits.test_vacuum_moments` | The oracle's vacuum has zero mean and covariance I/2, and ħ = 2 × the vacuum variance. | oracle | `atol=1e-14` | 1 |
-| `TestUnits.test_hbar_two_vacuum_is_identity` | Converted to ħ = 2, the vacuum covariance I/2 becomes the identity. | — | — | 1 |
+| `TestOrdering.test_complex_basis_maps_quadratures_to_ladder_operators` | W applied to the oracle's quadrature operators gives its a and a†, and W is unitary. | oracle | `atol=1e-14`, `rtol=0` | 2 |
+| `TestUnits.test_vacuum_moments` | The oracle's vacuum has zero mean and covariance I/2, and ħ = 2 × the vacuum variance. | oracle | `atol=1e-14`, `rtol=0` | 1 |
+| `TestUnits.test_hbar_two_vacuum_is_identity` | Converted to ħ = 2, the vacuum covariance I/2 becomes the identity. | — | `atol=1e-12`, `rtol=0` | 1 |
 | `TestUnits.test_hbar_round_trip_and_scaling` | Changing ħ multiplies covariances by the ratio and means by its square root; converting back restores the input. | property | `rtol=1e-12` | 1 |
 | `TestUnits.test_hbar_must_be_positive` | Zero, negative and NaN values of ħ raise InputError. | — | — | 3 |
 | `TestUnits.test_snu` | Shot-noise units: the vacuum variance 1/2 is 1 SNU, in both directions. | — | — | 1 |
-| `TestUnits.test_db_examples` | Half the vacuum variance is −3.01 dB, r = 1 is 8.686 dB, and the constant is 20/ln 10. | — | — | 1 |
-| `TestUnits.test_db_of_a_pure_squeezed_vacuum` | The squeezed variance e^{-2r}/2 is -db_from_r(r) dB below the vacuum. | property | `abs=1e-12`, `abs=1e-14` | 1 |
+| `TestUnits.test_db_examples` | Half the vacuum variance is −3.01 dB, r = 1 is 8.686 dB, and the constant is 20/ln 10. | — | `rel=1e-12`, `rel=1e-15` | 1 |
+| `TestUnits.test_db_of_a_pure_squeezed_vacuum` | The squeezed variance e^{-2r}/2 is -db_from_r(r) dB below the vacuum. | property | `abs=1e-12`, `abs=1e-14`, `rel=1e-12` | 1 |
 | `TestUnits.test_db_needs_positive_variance` | Zero, negative and NaN variances raise InputError when converted to decibels. | — | — | 3 |
 | `TestGates.test_rotation` | The rotation matrix equals the Heisenberg action of the oracle's unitary, measured on a truncated Fock space. | oracle, property | — | 1 |
-| `TestGates.test_rotation_turns_the_mean_counter_clockwise` | R(π/2) sends the mean (1, 0) to (0, 1): positive angles turn x towards p. | — | — | 1 |
+| `TestGates.test_rotation_turns_the_mean_counter_clockwise` | R(π/2) sends the mean (1, 0) to (0, 1): positive angles turn x towards p. | — | `atol=1e-12`, `rtol=0` | 1 |
 | `TestGates.test_squeezing` | The squeezing matrix S(r, φ) equals the Heisenberg action of the oracle's unitary, measured on a truncated Fock space. | oracle, property | — | 1 |
-| `TestGates.test_squeezing_example` | S(r, 0) = diag(e^{−r}, e^{r}): positive r squeezes x. | — | — | 1 |
+| `TestGates.test_squeezing_example` | S(r, 0) = diag(e^{−r}, e^{r}): positive r squeezes x. | — | `atol=1e-12`, `rtol=0` | 1 |
 | `TestGates.test_beamsplitter` | The beam-splitter matrix BS(θ, φ) equals the Heisenberg action of the oracle's unitary, measured on a truncated Fock space. | oracle, property | — | 1 |
-| `TestGates.test_beamsplitter_transmissivity` | The transmissivity of BS(θ) is cos²θ. | — | — | 1 |
+| `TestGates.test_beamsplitter_transmissivity` | The transmissivity of BS(θ) is cos²θ. | — | `rel=1e-12` | 1 |
 | `TestGates.test_two_mode_squeezing` | The two-mode squeezing matrix S2(r, φ) equals the Heisenberg action of the oracle's unitary, measured on a truncated Fock space. | oracle, property | — | 1 |
 | `TestGates.test_interferometer` | The matrix of U = e^{iH} equals the Heisenberg action of exp(i a†Ha) built by the oracle, for a random Hermitian H. | oracle, property | — | 1 |
-| `TestGates.test_cz_graph` | The CZ matrix of a random weighted graph on two or three modes equals the oracle's Heisenberg map of exp(i Σ A_jk x_j x_k / 2), with no displacement; 1e-8 is the accuracy of expm_multiply. | oracle, property | `atol=1e-08` | 1 |
-| `TestGates.test_dense_and_generator_routes_agree` | The oracle's two ways to measure a Heisenberg map, from the dense unitary and from its generator, agree: a check of the oracle itself. | oracle | `atol=1e-08` | 1 |
+| `TestGates.test_cz_graph` | The CZ matrix of a random weighted graph on two or three modes equals the oracle's Heisenberg map of exp(i Σ A_jk x_j x_k / 2), with no displacement; 1e-7 bounds the oracle's error at these cutoffs (truncation and expm_multiply, measured up to 1.6e-8 over the Hypothesis examples). | oracle, property | `atol=1e-07`, `atol=1e-08`, `rtol=0` | 1 |
+| `TestGates.test_dense_and_generator_routes_agree` | The oracle's two ways to measure a Heisenberg map, from the dense unitary and from its generator, agree: a check of the oracle itself. | oracle | `atol=1e-08`, `rtol=0` | 1 |
 | `TestGates.test_cz_two_modes_is_exp_i_g_xa_xb` | CZ(g) on two modes adds g x_b to p_a and g x_a to p_b, and equals exp(i g x_a x_b) in the oracle. | oracle | — | 1 |
 | `TestGates.test_cx` | The CX matrix equals the Heisenberg action of the oracle's unitary, measured on a truncated Fock space. | oracle, property | — | 1 |
 | `TestGates.test_shear` | The shear (quadratic phase) matrix equals the Heisenberg action of the oracle's unitary, measured on a truncated Fock space. | oracle, property | — | 1 |
-| `TestGates.test_fourier_is_rotation_by_plus_pi_over_two` | The Fourier gate is R(+π/2): x goes to −p and p to x in the Heisenberg picture, as in the oracle. | oracle | `atol=1e-15` | 1 |
-| `TestGates.test_displacement` | D(α) leaves the quadratures' linear part unchanged and shifts them by √2 (Re α, Im α), as measured on the oracle's displacement operator. | oracle, property | `atol=ORACLE_ATOL` | 1 |
-| `TestGates.test_displacement_of_several_modes` | The displacement vector of (1, 2i) is √2 (1, 0, 0, 2) in xxpp ordering. | — | — | 1 |
-| `TestGates.test_quadrature_shifts_match_the_oracle` | X(s) = exp(−i s p) and Z(t) = exp(i t x), built by the oracle from its quadrature operators, shift (x, p) by (s, t); D(alpha_from_shift(s, t)) has the same displacement vector. | oracle, property | `atol=1e-15`, `atol=ORACLE_ATOL` | 1 |
-| `TestGates.test_shift_and_alpha_are_inverse` | shift_from_alpha inverts alpha_from_shift: α = (dx + i dp)/√2, and a heterodyne outcome α = 1 has quadratures (√2, 0). | — | — | 1 |
+| `TestGates.test_fourier_is_rotation_by_plus_pi_over_two` | The Fourier gate is R(+π/2): x goes to −p and p to x in the Heisenberg picture, as in the oracle. | oracle | `atol=1e-15`, `rtol=0` | 1 |
+| `TestGates.test_displacement` | D(α) leaves the quadratures' linear part unchanged and shifts them by √2 (Re α, Im α), as measured on the oracle's displacement operator. | oracle, property | `atol=ORACLE_ATOL`, `rtol=0` | 1 |
+| `TestGates.test_displacement_of_several_modes` | The displacement vector of (1, 2i) is √2 (1, 0, 0, 2) in xxpp ordering. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestGates.test_quadrature_shifts_match_the_oracle` | X(s) = exp(−i s p) and Z(t) = exp(i t x), built by the oracle from its quadrature operators, shift (x, p) by (s, t); D(alpha_from_shift(s, t)) has the same displacement vector. | oracle, property | `atol=1e-15`, `atol=ORACLE_ATOL`, `rtol=0` | 1 |
+| `TestGates.test_shift_and_alpha_are_inverse` | shift_from_alpha inverts alpha_from_shift: α = (dx + i dp)/√2, and a heterodyne outcome α = 1 has quadratures (√2, 0). | — | `rel=1e-12` | 1 |
 | `TestGates.test_shift_conversions_reject_non_finite` | Non-finite or non-numeric shifts and amplitudes raise InputError. | — | — | 3 |
 | `TestGates.test_heisenberg_map_rejects_non_gaussian_gates` | The oracle refuses to return a symplectic matrix for a Kerr gate and for a cubic phase gate: their action is not linear. | oracle | — | 1 |
 | `TestGates.test_a_too_small_cutoff_is_detected` | The oracle reports a cutoff too small for the squeezing instead of returning a wrong matrix. | oracle | — | 1 |
@@ -381,21 +381,21 @@ The conventions, implemented twice and compared.
 | `TestGates.test_parameters_must_be_finite` | Infinite, NaN, non-numeric and wrongly shaped gate parameters are refused by every gate constructor. | — | — | 9 |
 | `TestGates.test_cz_needs_real_symmetric_finite` | A non-symmetric, complex, non-square or infinite adjacency matrix raises InputError. | — | — | 4 |
 | `TestGates.test_interferometer_needs_unitary` | A matrix that is not unitary raises InputError naming the requirement. | — | — | 1 |
-| `TestGates.test_interferometers_are_symplectic_and_orthogonal` | The matrix of a random interferometer is symplectic and orthogonal: passive optics conserve photon number. | property | `atol=1e-12` | 1 |
+| `TestGates.test_interferometers_are_symplectic_and_orthogonal` | The matrix of a random interferometer is symplectic and orthogonal: passive optics conserve photon number. | property | `atol=1e-12`, `rtol=0` | 1 |
 | `TestGates.test_is_symplectic_negative_cases` | Odd-sized, three-dimensional, empty and non-symplectic matrices are reported as not symplectic. | — | — | 4 |
-| `TestGates.test_embed` | Embedding a gate on chosen modes: the right entries are filled, the rest is the identity, the result is symplectic, and a size mismatch raises ShapeError. | — | — | 1 |
-| `TestSqueezedVacuum.test_covariance_and_squeezed_axis` | The oracle's squeezed vacuum has covariance S Sᵀ/2, and the variance e^{−2r}/2 lies along the quadrature at angle φ/2. | oracle, property | `abs=ORACLE_ATOL`, `atol=ORACLE_ATOL` | 1 |
-| `TestHomodyne.test_density_of_x_phi` | The oracle density of x_φ is Gaussian with mean u·μ and variance uᵀVu, u = homodyne_vector(φ). | oracle, property | `atol=1e-08` | 1 |
-| `TestHomodyne.test_x_phi_is_x_after_rotating_by_minus_phi` | In the oracle, the density of x_φ equals the density of x after rotating the state by −φ. | oracle | — | 1 |
-| `TestHomodyne.test_x_at_pi_over_two_is_p` | The homodyne quadrature at φ = π/2 is p. | — | `atol=1e-16` | 1 |
-| `TestLoss.test_pure_loss_matches_kraus` | The (X, Y) pair of pure loss reproduces the moments of the oracle's Kraus map applied to a displaced squeezed state. | oracle, property | `atol=ORACLE_ATOL` | 1 |
-| `TestLoss.test_lindblad_loss_is_the_channel_with_eta_exp_minus_kappa_t` | In the oracle, integrating the Lindblad equation of loss for a time t equals the Kraus map with η = e^{−κt}. | oracle | `atol=1e-10` | 1 |
-| `TestLoss.test_thermal_loss_is_a_beamsplitter_with_a_thermal_environment` | Thermal loss equals a beam splitter with a thermal state on the other port, traced out in the oracle; 1e-6 is the truncation of the thermal tail. | oracle | `atol=1e-06` | 3 |
+| `TestGates.test_embed` | Embedding a gate on chosen modes: the right entries are filled, the rest is the identity, the result is symplectic, and a size mismatch raises ShapeError. | — | `rel=1e-12` | 1 |
+| `TestSqueezedVacuum.test_covariance_and_squeezed_axis` | The oracle's squeezed vacuum has covariance S Sᵀ/2, and the variance e^{−2r}/2 lies along the quadrature at angle φ/2. | oracle, property | `abs=ORACLE_ATOL`, `atol=ORACLE_ATOL`, `rtol=0` | 1 |
+| `TestHomodyne.test_density_of_x_phi` | The oracle density of x_φ is Gaussian with mean u·μ and variance uᵀVu, u = homodyne_vector(φ); the truncation error at cutoff 60 is below 1e-10 (measured: 2.4e-7 at 40, 3.2e-9 at 50, 2.5e-11 at 60). | oracle, property | `atol=1e-08`, `rtol=0` | 1 |
+| `TestHomodyne.test_x_phi_is_x_after_rotating_by_minus_phi` | In the oracle, the density of x_φ equals the density of x after rotating the state by −φ. | oracle | `atol=1e-12`, `rtol=0` | 1 |
+| `TestHomodyne.test_x_at_pi_over_two_is_p` | The homodyne quadrature at φ = π/2 is p. | — | `atol=1e-16`, `rtol=0` | 1 |
+| `TestLoss.test_pure_loss_matches_kraus` | The (X, Y) pair of pure loss reproduces the moments of the oracle's Kraus map applied to a displaced squeezed state. | oracle, property | `atol=ORACLE_ATOL`, `rtol=0` | 1 |
+| `TestLoss.test_lindblad_loss_is_the_channel_with_eta_exp_minus_kappa_t` | In the oracle, integrating the Lindblad equation of loss for a time t equals the Kraus map with η = e^{−κt}. | oracle | `atol=1e-10`, `rtol=0` | 1 |
+| `TestLoss.test_thermal_loss_is_a_beamsplitter_with_a_thermal_environment` | Thermal loss equals a beam splitter with a thermal state on the other port, traced out in the oracle; 1e-6 bounds the truncation (measured at n̄ = 1.5: 5.8e-6 at cutoff 30, 4.6e-8 at 40, 3.4e-10 at 50). | oracle | `atol=1e-06`, `rtol=0` | 3 |
 | `TestLoss.test_rejects` | A transmissivity outside [0, 1], a negative thermal occupation and NaN raise InputError. | — | — | 4 |
-| `TestOracle.test_coherent_ket_two_ways` | The oracle's coherent ket from its series equals its displacement operator applied to vacuum. | oracle | `atol=1e-10` | 1 |
+| `TestOracle.test_coherent_ket_two_ways` | The oracle's coherent ket from its series equals its displacement operator applied to vacuum. | oracle | `atol=1e-10`, `rtol=0` | 1 |
 | `TestOracle.test_fock_ket` | The oracle's Fock ket \|1, 2⟩ has one non-zero entry, with mode 0 most significant. | oracle | — | 1 |
-| `TestOracle.test_hermite_functions_are_orthonormal` | The oracle's Hermite functions are orthonormal on a fine grid. | oracle | `atol=1e-10` | 1 |
-| `TestOracle.test_wigner_of_vacuum_and_one_photon` | The oracle's Wigner function is 1/π at the origin for vacuum, −1/π for one photon, and e^{−x²}/π for vacuum. | oracle | `abs=1e-10` | 1 |
+| `TestOracle.test_hermite_functions_are_orthonormal` | The oracle's Hermite functions are orthonormal on a fine grid. | oracle | `atol=1e-10`, `atol=1e-12`, `rtol=0` | 1 |
+| `TestOracle.test_wigner_of_vacuum_and_one_photon` | The oracle's Wigner function is 1/π at the origin for vacuum, −1/π for one photon, and e^{−x²}/π for vacuum. | oracle | `abs=1e-10`, `rel=1e-12` | 1 |
 
 (test-execution)=
 ## `test_execution.py`
@@ -440,14 +440,14 @@ Feed-forward (IR v2, decisions D10 and D18): programs whose parameters depend on
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
 | `TestTeleportation.test_gain_tanh_r_gives_an_attenuated_coherent_state` | With gain tanh r, the output conditioned on the outcomes (u, v) is the coherent state \|tanh(r) α⟩, whatever the outcomes, on both Gaussian engines (round-off). | — | `tol=1e-12` | 3 |
-| `TestTeleportation.test_gain_tanh_r_on_the_fock_backend` | The Fock backend, which builds the gates from their generators and projects on quadrature eigenstates, gives the same coherent state \|tanh(r) α⟩ for two pairs of outcomes, to its truncation error (1e-8). | — | `atol=1e-08` | 2 |
+| `TestTeleportation.test_gain_tanh_r_on_the_fock_backend` | The Fock backend, which builds the gates from their generators and projects on quadrature eigenstates, gives the same coherent state \|tanh(r) α⟩ for two pairs of outcomes, to its truncation error (1e-8). | — | `atol=1e-08`, `rtol=0` | 2 |
 | `TestTeleportation.test_sampled_outcomes_give_the_same_state` | With sampled outcomes the conditioned output is still \|tanh(r) α⟩: feed-forward uses the values that were actually drawn, which differ from run to run. | — | `tol=1e-12` | 1 |
 | `TestTeleportation.test_unit_gain_tends_to_the_input` | With gain 1 the output tends to a squeezed, displaced input as the resource squeezing grows; the error falls by e² for each unit of r (within 5 %), the e^{−2r} law. | — | `rel=0.05` | 1 |
 | `TestTeleportation.test_unit_gain_averaged_over_outcomes_adds_e_minus_2r` | Averaged over sampled outcomes, unit-gain teleportation is the input plus noise of variance e^{−2r} on each quadrature (Braunstein–Kimble): the mean and variance of a final homodyne of x and of p on the output agree within 5σ (1000 runs each). | — | — | 1 |
 | `TestCZWire.test_ideal_limit_is_squeezed_fourier` | After the correction X(−m/w) the ancilla holds S(ln w) F applied to the input as r → ∞, for any outcome; the error falls by e² for each unit of r (within 5 %). | — | `rel=0.05` | 2 |
-| `TestCZWire.test_fock_backend_agrees` | The Fock backend gives the same corrected state as the Gaussian engine for a coherent input at moderate squeezing, to its truncation error at cutoff 24. | — | `atol=1e-08` | 1 |
+| `TestCZWire.test_fock_backend_agrees` | The Fock backend gives the same corrected state as the Gaussian engine for a coherent input at moderate squeezing, to its truncation error at cutoff 24. | — | `atol=1e-08`, `rtol=0` | 1 |
 | `TestEvaluation.test_adaptive_angle_with_a_quadratic_dependence` | A homodyne whose angle is 0.2 + 0.4 m − 0.3 m² of an earlier outcome m has the density and leaves the state that measure.homodyne gives at that angle computed by hand, on every engine. | — | `rel=1e-12`, `rel=5e-09`, `tol=1e-12` | 1 |
-| `TestEvaluation.test_heterodyne_quadratures` | X(h.x) and Z(h.p) after a heterodyne with outcome α shift the other mode by (√2 Re α, √2 Im α). | — | `atol=1e-10`, `tol=1e-14` | 1 |
+| `TestEvaluation.test_heterodyne_quadratures` | X(h.x) and Z(h.p) after a heterodyne with outcome α shift the other mode by (√2 Re α, √2 Im α). | — | `atol=1e-10`, `rtol=0`, `tol=1e-14` | 1 |
 | `TestEvaluation.test_photon_count_controls_a_shift` | A count n = 1 heralded on one half of a two-mode squeezed vacuum, fed to X(0.5 n), leaves the displaced single photon D(0.5/√2)\|1⟩: mean x = 0.5 and ⟨n⟩ = 1 + 0.5²/2. | — | `abs=1e-10`, `rel=1e-10` | 1 |
 | `TestEvaluation.test_outcomes_carry_their_labels` | Result.outcome finds a measurement by its label; an unknown label raises InputError listing the labels. | — | — | 1 |
 | `TestEvaluation.test_invalid_value_at_run_time` | A feed-forward value that is not finite stops the run with an InputError naming the operation. | — | — | 1 |
@@ -463,19 +463,19 @@ qassian.gaussian.states: GaussianState against the Fock-space oracle and its own
 | --- | --- | --- | --- | --- |
 | `test_oracle_truncation_is_negligible` | Every reference density matrix of this module has trace one to 1e-12: the Fock cutoffs are large enough for the tolerances below. | — | — | 1 |
 | `TestConstructors.test_vacuum` | The vacuum of three modes has zero mean and covariance I/2 exactly. | — | — | 1 |
-| `TestConstructors.test_coherent_matches_oracle` | The moments of a two-mode coherent state equal those of the oracle's coherent ket. | oracle | `atol=TOL` | 1 |
-| `TestConstructors.test_thermal_matches_oracle` | The moments of a thermal state equal those of the oracle's diagonal Bose–Einstein density matrix; 1e-9 is the truncated tail. | oracle | `atol=1e-09`, `atol=TOL` | 1 |
-| `TestConstructors.test_squeezed_matches_oracle` | The moments of a squeezed vacuum equal those of the oracle's squeezing operator on vacuum, for three (r, φ). | oracle | `atol=TOL` | 3 |
+| `TestConstructors.test_coherent_matches_oracle` | The moments of a two-mode coherent state equal those of the oracle's coherent ket. | oracle | `atol=TOL`, `rtol=0` | 1 |
+| `TestConstructors.test_thermal_matches_oracle` | The moments of a thermal state equal those of the oracle's diagonal Bose–Einstein density matrix; 1e-9 is the truncated tail. | oracle | `atol=1e-09`, `atol=TOL`, `rtol=0` | 1 |
+| `TestConstructors.test_squeezed_matches_oracle` | The moments of a squeezed vacuum equal those of the oracle's squeezing operator on vacuum, for three (r, φ). | oracle | `atol=TOL`, `rtol=0` | 3 |
 | `TestConstructors.test_multimode_squeezed_is_a_product` | squeezed with lists of r and φ is the tensor product of the single-mode squeezed states. | — | `tol=1e-14` | 1 |
-| `TestConstructors.test_two_mode_squeezed_matches_oracle` | The moments of a two-mode squeezed vacuum equal the oracle's, and each mode holds sinh² r photons. | oracle | `atol=TOL` | 1 |
-| `TestConstructors.test_from_symplectic_with_thermal_modes` | A state built as S diag(ν) Sᵀ has those symplectic eigenvalues, the given mean, and purity 1/Π 2ν = 1/3. | — | — | 1 |
-| `TestConstructors.test_product_ordering_is_xxpp` | The mean of a product of two coherent states reads (x₀, x₁, p₀, p₁), and reducing to either mode returns the factor. | — | — | 1 |
-| `TestConstructors.test_hbar_and_xpxp_round_trips` | Export to ħ = 2 (vacuum variance 1) and to xpxp ordering, then import, returns the same state. | — | `tol=1e-13`, `tol=1e-14` | 1 |
+| `TestConstructors.test_two_mode_squeezed_matches_oracle` | The moments of a two-mode squeezed vacuum equal the oracle's, and each mode holds sinh² r photons. | oracle | `atol=1e-12`, `atol=TOL`, `rtol=0` | 1 |
+| `TestConstructors.test_from_symplectic_with_thermal_modes` | A state built as S diag(ν) Sᵀ has those symplectic eigenvalues, the given mean, and purity 1/Π 2ν = 1/3. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestConstructors.test_product_ordering_is_xxpp` | The mean of a product of two coherent states reads (x₀, x₁, p₀, p₁), and reducing to either mode returns the factor. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestConstructors.test_hbar_and_xpxp_round_trips` | Export to ħ = 2 (vacuum variance 1) and to xpxp ordering, then import, returns the same state. | — | `atol=1e-12`, `rtol=0`, `tol=1e-13`, `tol=1e-14` | 1 |
 | `TestAgainstOracle.test_purity_and_entropy` | Purity equals Tr ρ² and the entropy equals −Tr ρ ln ρ of the oracle's density matrix, in nats and in bits, for each single-mode reference state. | — | `TOL`, `TOL_LOG` | 3 |
 | `TestAgainstOracle.test_wigner` | The Wigner function at three phase-space points equals the oracle's, computed from the density matrix. | oracle | `TOL` | 3 |
 | `TestAgainstOracle.test_two_mode_purity_and_entropy` | Purity and entropy of each two-mode reference state equal the oracle's Tr ρ² and −Tr ρ ln ρ. | — | `TOL`, `TOL_LOG` | 2 |
 | `TestAgainstOracle.test_complex_moments` | The complex moments ⟨a⟩, ⟨a†_j a_k⟩ and ⟨a_j a_k⟩ equal the oracle's traces. | oracle | `TOL` | 2 |
-| `TestAgainstOracle.test_photon_moments` | Mean photon numbers and the photon-number covariance matrix equal the oracle's traces with the number operators. | oracle | `atol=TOL` | 2 |
+| `TestAgainstOracle.test_photon_moments` | Mean photon numbers and the photon-number covariance matrix equal the oracle's traces with the number operators. | oracle | `atol=TOL`, `rtol=0` | 2 |
 | `TestAgainstOracle.test_vacuum_probability` | The vacuum probability of all modes equals ρ₀₀, and that of one mode the vacuum element of the oracle's reduced density matrix. | — | `TOL` | 2 |
 | `TestAgainstOracle.test_log_negativity` | The logarithmic negativity equals log of the trace norm of the oracle's partially transposed density matrix, in bits and in nats, from either side of the cut. | — | `TOL_LOG` | 2 |
 | `TestAgainstOracle.test_overlap_and_fidelity_mixed` | For two mixed single-mode states, the overlap equals Tr ρ₁ρ₂ and the fidelity equals the oracle's Uhlmann fidelity, symmetric in its arguments. | oracle | `TOL`, `TOL_FID_ORACLE` | 1 |
@@ -483,9 +483,9 @@ qassian.gaussian.states: GaussianState against the Fock-space oracle and its own
 | `TestAgainstOracle.test_fidelity_pure_and_mixed` | With one pure state the fidelity equals ⟨ψ\|ρ\|ψ⟩ computed from the oracle's ket, and the oracle's Uhlmann fidelity. | oracle | `TOL`, `TOL_FID_ORACLE` | 1 |
 | `TestIdentities.test_purity_entropy_and_eigenvalues` | On random states: purity is Π 1/(2ν), the entropy is non-negative, and it vanishes exactly when the state is pure. | property | — | 1 |
 | `TestIdentities.test_fidelity_properties` | On random pairs: fidelity lies in [0, 1], is symmetric, is one for identical states, and is invariant under a common symplectic map and displacement. | property | — | 1 |
-| `TestIdentities.test_product_reduce_and_photons` | Tensoring a thermal mode and reducing returns each factor; the added mode is uncorrelated with variance n̄² + n̄; the diagonal of ⟨a†a⟩ is the mean photon number. | property | `tol=1e-14` | 1 |
+| `TestIdentities.test_product_reduce_and_photons` | Tensoring a thermal mode and reducing returns each factor; the added mode is uncorrelated with variance n̄² + n̄; the diagonal of ⟨a†a⟩ is the mean photon number. | property | `atol=1e-12`, `rtol=0`, `tol=1e-14` | 1 |
 | `TestIdentities.test_overlap_is_fidelity_for_a_pure_partner` | When one state is pure, the fidelity equals the overlap Tr ρσ. | property | — | 1 |
-| `TestIdentities.test_tms_log_negativity_closed_form` | The logarithmic negativity of a two-mode squeezed vacuum is 2r/ln 2 bits from either side, and zero for a product state. | — | — | 1 |
+| `TestIdentities.test_tms_log_negativity_closed_form` | The logarithmic negativity of a two-mode squeezed vacuum is 2r/ln 2 bits from either side, and zero for a product state. | — | `rel=1e-12` | 1 |
 | `TestIdentities.test_wigner_is_normalised` | The Wigner function of a displaced squeezed thermal state integrates to one on a wide grid. | — | — | 1 |
 | `TestIdentities.test_multimode_wigner_factorises` | The Wigner function of a product state is the product of the single-mode Wigner functions, with the point read in xxpp ordering. | — | — | 1 |
 | `TestFidelity.test_thermal_closed_form` | The fidelity of two thermal states equals the closed form 1/(√((n₁+1)(n₂+1)) − √(n₁n₂))². | — | — | 3 |
@@ -594,16 +594,16 @@ Units of the hardware layer and the JSA → Schmidt supermodes pipeline (S11).
 | `TestUnits.test_round_trips` | Each unit conversion followed by its inverse returns the input: wavelength and angular frequency, bandwidths, hertz, dB/cm and attenuation, FWHM and amplitude width. | — | `rel=1e-15` | 1 |
 | `TestUnits.test_values` | Known values: 0.2 dB/cm over 10 cm transmits 10^{−0.2}; the intensity is one half at FWHM/2; Δω/ω = Δλ/λ to first order. | — | `rel=1e-14` | 1 |
 | `TestUnits.test_invalid` | Zero, negative, infinite and NaN arguments of the unit conversions raise InputError. | — | — | 10 |
-| `TestGrid.test_centered_is_symmetric` | A centered grid is symmetric about zero detuning, with the stated step and size. | — | `atol=1e-15` | 1 |
+| `TestGrid.test_centered_is_symmetric` | A centered grid is symmetric about zero detuning, with the stated step and size. | — | `atol=1e-15`, `rel=1e-12`, `rtol=0` | 1 |
 | `TestGrid.test_invalid_detunings` | A single point, uneven spacing, decreasing values and NaN raise InputError. | — | — | 4 |
 | `TestGrid.test_invalid_centered` | Fewer than two points, a non-integer count, and a zero or infinite half-width raise InputError. | — | — | 4 |
-| `TestGrid.test_auto_resolves_and_contains` | The automatic grid has at least two points per narrowest width and extends to four times the sum of the pump and phase-matching widths. | — | — | 1 |
+| `TestGrid.test_auto_resolves_and_contains` | The automatic grid has at least two points per narrowest width and extends to four times the sum of the pump and phase-matching widths. | — | `rel=1e-12` | 1 |
 | `TestGrid.test_auto_warns_when_coarse` | A forced number of points too small to resolve the amplitude raises ApproximationWarning that says so. | — | — | 1 |
 | `TestGrid.test_auto_validates_its_parameters` | Invalid points_per_width, max_points and extent raise InputError. | — | — | 5 |
 | `TestGrid.test_auto_resolves_the_anti_diagonal` | When the phase matching is narrower across the anti-diagonal than the pump along the diagonal, the step follows the phase-matching width. | — | — | 1 |
 | `TestGrid.test_auto_needs_signal_gvd` | Without signal dispersion the anti-diagonal is unbounded and the automatic grid refuses, naming gvd_signal; a zero extent is refused. | — | — | 1 |
 | `TestPumpAndPhaseMatching.test_gaussian_pump_fwhm_and_chirp` | A Gaussian pump of FWHM 2 has intensity one half at detuning 1, phase chirp × Ω²/2 there, and half-width 1. | — | `rel=1e-14` | 1 |
-| `TestPumpAndPhaseMatching.test_sampled_pump_interpolates_and_vanishes_outside` | A sampled pump is interpolated linearly, is zero outside its samples, and its half-width is the half maximum of the interpolated intensity. | — | `atol=1e-15`, `rel=1e-14` | 1 |
+| `TestPumpAndPhaseMatching.test_sampled_pump_interpolates_and_vanishes_outside` | A sampled pump is interpolated linearly, is zero outside its samples, and its half-width is the half maximum of the interpolated intensity. | — | `atol=1e-15`, `rel=1e-14`, `rtol=0` | 1 |
 | `TestPumpAndPhaseMatching.test_sampled_pump_half_width_is_the_hwhm` | Review S11: `half_width` was the sample extent, 100x too wide for a narrow pump. | — | `rel=0.001` | 1 |
 | `TestPumpAndPhaseMatching.test_sampled_pump_edges_and_several_peaks` | A peak at the end of the samples is bounded by them; with two peaks the span covers both and the resolution width follows the narrower one. | — | `abs=1e-06`, `rel=0.001`, `rel=1e-06`, `rel=1e-14` | 1 |
 | `TestPumpAndPhaseMatching.test_off_centre_pump_stays_on_the_grid` | Review of the fix: a HWHM alone lost where the peak is; `center` shifts the span. | — | `abs=1e-09`, `abs=2 * sm.grid.step` | 1 |
@@ -611,25 +611,25 @@ Units of the hardware layer and the JSA → Schmidt supermodes pipeline (S11).
 | `TestPumpAndPhaseMatching.test_chirp_shortens_the_resolution_width` | A chirp leaves the half-width and the grid span unchanged and shortens the resolution width to that of the phase oscillation, analytic and sampled alike. | — | `rel=0.001`, `rel=1e-14` | 1 |
 | `TestPumpAndPhaseMatching.test_pump_widths_validated` | Zero, negative, NaN and non-numeric widths and an infinite centre raise InputError. | — | — | 6 |
 | `TestPumpAndPhaseMatching.test_sampled_pump_invalid` | One sample, mismatched lengths, decreasing frequencies and a zero amplitude raise InputError. | — | — | 4 |
-| `TestPumpAndPhaseMatching.test_sinc_phase_matching` | The sinc phase matching equals sinc(ΔkL/2) e^{iΔkL/2} with ΔkL written out from the dispersion terms, vanishes at its first zero, and has the stated widths. | — | `rel=1e-14` | 1 |
+| `TestPumpAndPhaseMatching.test_sinc_phase_matching` | The sinc phase matching equals sinc(ΔkL/2) e^{iΔkL/2} with ΔkL written out from the dispersion terms, vanishes at its first zero, and has the stated widths. | — | `rel=1e-12`, `rel=1e-14` | 1 |
 | `TestPumpAndPhaseMatching.test_half_width_sum_is_the_closest_zero` | Review S11: min(π/\|τ\|, √(2π/\|b\|)) missed the closer zero when both terms are present. | — | `rel=1e-14` | 4 |
-| `TestPumpAndPhaseMatching.test_gaussian_level_at_the_half_widths` | The Gaussian phase matching has amplitude exp(−γπ²) at its half-width. | — | — | 1 |
+| `TestPumpAndPhaseMatching.test_gaussian_level_at_the_half_widths` | The Gaussian phase matching has amplitude exp(−γπ²) at its half-width. | — | `rel=1e-12` | 1 |
 | `TestPumpAndPhaseMatching.test_gaussian_phase_matching_matches_sinc_fwhm` | The Gaussian approximation with γ = 0.193 has the same amplitude FWHM as the sinc (one half at ΔkL/2 = 1.89549). | — | `abs=1e-05`, `rel=0.001` | 1 |
 | `TestPumpAndPhaseMatching.test_invalid_dispersion` | A NaN dispersion coefficient raises InputError. | — | — | 1 |
-| `TestPumpAndPhaseMatching.test_jsa_is_pump_times_phase_matching` | The joint spectral amplitude is α(Ω_s + Ω_i) Φ(Ω_s, Ω_i) entry by entry, and is symmetric for type-0. | — | `atol=0` | 1 |
-| `TestGaussianJSA.test_schmidt_coefficients_and_number` | For a double-Gaussian amplitude the Schmidt coefficients are √(1 − μ²) μⁿ with μ = (A − B)/(A + B), the Schmidt number is (A² + B²)/(2AB), and the weights sum to one. | — | `atol=1e-12`, `rel=1e-12`, `rel=1e-14`, `tol=1e-14` | 3 |
-| `TestGaussianJSA.test_supermodes_are_hermite_gauss` | The first four supermodes of a double-Gaussian amplitude are the Hermite–Gauss functions of width √(AB/2), up to a sign. | — | `atol=1e-09 * np.abs(expected).max()` | 1 |
-| `TestGaussianJSA.test_chirped_jsa_has_the_same_schmidt_coefficients` | A phase e^{iφ(Ω_s) + iφ(Ω_i)} is a local unitary: coefficients unchanged, modes multiplied. | — | `atol=1e-13` | 1 |
-| `TestGaussianJSA.test_modes_orthonormal_and_reconstruct` | The mode matrix is unitary, U diag(s) Uᵀ rebuilds the discretised amplitude, and each mode function has unit norm on the grid. | — | `atol=1e-11`, `atol=1e-12` | 1 |
+| `TestPumpAndPhaseMatching.test_jsa_is_pump_times_phase_matching` | The joint spectral amplitude is α(Ω_s + Ω_i) Φ(Ω_s, Ω_i) entry by entry, and is symmetric for type-0. | — | `atol=0`, `rel=1e-12`, `rtol=0` | 1 |
+| `TestGaussianJSA.test_schmidt_coefficients_and_number` | For a double-Gaussian amplitude the Schmidt coefficients are √(1 − μ²) μⁿ with μ = (A − B)/(A + B), the Schmidt number is (A² + B²)/(2AB), and the weights sum to one. | — | `atol=1e-12`, `rel=1e-12`, `rel=1e-14`, `rtol=0`, `tol=1e-14` | 3 |
+| `TestGaussianJSA.test_supermodes_are_hermite_gauss` | The first four supermodes of a double-Gaussian amplitude are the Hermite–Gauss functions of width √(AB/2), up to a sign. | — | `atol=1e-09 * np.abs(expected).max()`, `rtol=0` | 1 |
+| `TestGaussianJSA.test_chirped_jsa_has_the_same_schmidt_coefficients` | A phase e^{iφ(Ω_s) + iφ(Ω_i)} is a local unitary: coefficients unchanged, modes multiplied. | — | `atol=1e-13`, `rtol=0` | 1 |
+| `TestGaussianJSA.test_modes_orthonormal_and_reconstruct` | The mode matrix is unitary, U diag(s) Uᵀ rebuilds the discretised amplitude, and each mode function has unit norm on the grid. | — | `atol=1e-11`, `atol=1e-12`, `rtol=0` | 1 |
 | `TestGaussianJSA.test_truncation` | With tolerance 1e-6 the number of modes kept and the dropped weight μ^{2k} follow the geometric law; max_modes and tol = 0 are obeyed. | — | `rel=1e-09`, `tol=0`, `tol=1e-06` | 1 |
-| `TestGaussianJSA.test_squeezing_and_coupling` | The squeezing parameters are proportional to the Schmidt coefficients with the first equal to the given value, the coupling matrix is symmetric, and negative or NaN values raise InputError. | — | — | 1 |
+| `TestGaussianJSA.test_squeezing_and_coupling` | The squeezing parameters are proportional to the Schmidt coefficients with the first equal to the given value, the coupling matrix is symmetric, and negative or NaN values raise InputError. | — | `atol=1e-12`, `rel=1e-12`, `rtol=0` | 1 |
 | `TestSchmidtValidation.test_type_ii_is_refused` | An amplitude that is not symmetric (type-II) raises InputError that names the case. | — | — | 1 |
 | `TestSchmidtValidation.test_other_errors` | A size mismatch, a zero or non-finite amplitude and invalid tol, max_modes and edge_tol raise InputError naming the argument. | — | `tol=1.0` | 1 |
 | `TestSchmidtValidation.test_jsa_reaching_the_boundary_warns` | An amplitude that has not decayed at the edge of the grid raises ApproximationWarning naming the boundary. | — | — | 1 |
-| `TestCWLimit.test_narrow_pump_gives_sideband_pairs` | A monochromatic pump couples Ω only with −Ω: J is anti-diagonal and the supermodes are degenerate pairs on (Ω, −Ω), with Schmidt coefficients ∝ \|φ(Ω, −Ω)\|. | — | `atol=1e-14`, `rel=1e-12`, `tol=0` | 1 |
+| `TestCWLimit.test_narrow_pump_gives_sideband_pairs` | A monochromatic pump couples Ω only with −Ω: J is anti-diagonal and the supermodes are degenerate pairs on (Ω, −Ω), with Schmidt coefficients ∝ \|φ(Ω, −Ω)\|. | — | `atol=1e-14`, `rel=1e-12`, `rtol=0`, `tol=0` | 1 |
 | `TestCWLimit.test_schmidt_number_grows_as_the_pump_narrows` | Towards the continuous-wave limit, a narrower pump gives a larger Schmidt number. | — | — | 1 |
-| `test_oracle_squeezer_matches_fock_oracle` | The pixel Hamiltonian ↔ Z convention of the oracle, measured in a truncated Fock space. | oracle | `atol=1e-09` | 1 |
-| `test_supermode_state_equals_pixel_squeezer` | Takagi route (supermodes squeezed in x, then the change of basis) = pixel-basis squeezer. | oracle, property | `atol=1e-11 * math.exp(2 * r0)`, `atol=1e-11 * max(1.0, math.exp(2 * r0))`, `atol=1e-12 * math.exp(2 * r0)`, `tol=0` | 1 |
+| `test_oracle_squeezer_matches_fock_oracle` | The pixel Hamiltonian ↔ Z convention of the oracle, measured in a truncated Fock space. | oracle | `atol=1e-09`, `rtol=0` | 1 |
+| `test_supermode_state_equals_pixel_squeezer` | Takagi route (supermodes squeezed in x, then the change of basis) = pixel-basis squeezer. | oracle, property | `atol=1e-11 * math.exp(2 * r0)`, `atol=1e-11 * max(1.0, math.exp(2 * r0))`, `atol=1e-12 * math.exp(2 * r0)`, `rtol=0`, `tol=0` | 1 |
 | `test_supermodes_of_a_physical_spopo_crystal` | Default-like SPOPO crystal (2 nm pump at 397.5 nm, τ = 400 fs, β_s = 300 fs², β_p = 400 fs²): K is finite and converged under grid refinement, and the automatic grid agrees. | — | `rel=0.001`, `rel=1e-05` | 1 |
 | `test_supermodes_helper_uses_auto_grid` | supermodes() builds the automatic grid itself, with the step set by the pump width, and keeps the requested number of modes. | — | — | 1 |
 | `test_supermodes_compare_and_hash_by_identity` | Review S11: the generated `__eq__` compared arrays and raised; sources inherited it. | — | — | 1 |
@@ -643,51 +643,51 @@ qassian.core.linalg: the LAPACK seam and the symplectic decompositions.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
-| `TestKernels.test_eigh` | Hermitian eigendecomposition: ascending eigenvalues, the factors rebuild the matrix, and eigvalsh returns the same values. | — | `atol=1e-12` | 1 |
-| `TestKernels.test_eigvals_general` | Eigenvalues of a general real matrix: complex type, product equal to the determinant, same values as NumPy's; a non-square input raises ShapeError. | — | — | 1 |
+| `TestKernels.test_eigh` | Hermitian eigendecomposition: ascending eigenvalues, the factors rebuild the matrix, and eigvalsh returns the same values. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestKernels.test_eigvals_general` | Eigenvalues of a general real matrix: complex type, product equal to the determinant, same values as NumPy's; a non-square input raises ShapeError. | — | `atol=1e-12`, `rtol=0` | 1 |
 | `TestKernels.test_eigh_validates` | A non-Hermitian matrix and NaN raise InputError; non-square and one-dimensional inputs raise ShapeError. | — | — | 4 |
-| `TestKernels.test_svd` | Singular value decomposition: the factors rebuild the matrix, values descending; full_matrices returns square factors. | — | — | 1 |
-| `TestKernels.test_svd_falls_back_to_gesvd` | When LAPACK's gesdd fails to converge (simulated), svd retries with gesvd and still returns a correct factorisation. | — | — | 1 |
+| `TestKernels.test_svd` | Singular value decomposition: the factors rebuild the matrix, values descending; full_matrices returns square factors. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestKernels.test_svd_falls_back_to_gesvd` | When LAPACK's gesdd fails to converge (simulated), svd retries with gesvd and still returns a correct factorisation. | — | `atol=1e-12`, `rtol=0` | 1 |
 | `TestKernels.test_svd_reports_double_failure` | When both LAPACK drivers fail, svd raises ConvergenceError naming them. | — | — | 1 |
 | `TestKernels.test_svd_validates` | A one-dimensional input raises ShapeError, an infinite entry InputError. | — | — | 2 |
-| `TestKernels.test_solve_and_inv` | solve and inv satisfy A x = b and A⁻¹ A = I; a singular matrix raises InputError that says so. | — | — | 1 |
-| `TestKernels.test_cholesky_and_logdet` | The Cholesky factor rebuilds the matrix, logdet_pd equals NumPy's slogdet, and a matrix that is not positive definite raises InputError. | — | `rel=1e-12` | 1 |
-| `TestKernels.test_logdet_does_not_overflow` | The log-determinant of a 400 × 400 matrix whose determinant overflows a float equals 400 ln 10³. | — | — | 1 |
-| `TestKernels.test_sqrtm_psd` | The square root of a rank-deficient positive semidefinite matrix squares back to it and is symmetric; a negative eigenvalue raises InputError. | — | `atol=1e-12` | 1 |
-| `TestKernels.test_expm` | The exponential of the generator of a plane rotation is the rotation matrix. | — | — | 1 |
-| `TestKernels.test_qr` | QR of a tall matrix: Q R rebuilds it and Q has orthonormal columns; a one-dimensional input raises ShapeError. | — | — | 1 |
-| `TestKernels.test_polar` | Polar decomposition on either side: unitary factor, positive semidefinite factor, and their product in the stated order rebuilds the matrix. | — | — | 2 |
+| `TestKernels.test_solve_and_inv` | solve and inv satisfy A x = b and A⁻¹ A = I; a singular matrix raises InputError that says so. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestKernels.test_cholesky_and_logdet` | The Cholesky factor rebuilds the matrix, logdet_pd equals NumPy's slogdet, and a matrix that is not positive definite raises InputError. | — | `atol=1e-12`, `rel=1e-12`, `rtol=0` | 1 |
+| `TestKernels.test_logdet_does_not_overflow` | The log-determinant of a 400 × 400 matrix whose determinant overflows a float equals 400 ln 10³. | — | `rel=1e-12` | 1 |
+| `TestKernels.test_sqrtm_psd` | The square root of a rank-deficient positive semidefinite matrix squares back to it and is symmetric; a negative eigenvalue raises InputError. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestKernels.test_expm` | The exponential of the generator of a plane rotation is the rotation matrix. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestKernels.test_qr` | QR of a tall matrix: Q R rebuilds it and Q has orthonormal columns; a one-dimensional input raises ShapeError. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestKernels.test_polar` | Polar decomposition on either side: unitary factor, positive semidefinite factor, and their product in the stated order rebuilds the matrix. | — | `atol=1e-12`, `rtol=0` | 2 |
 | `TestKernels.test_polar_side_is_validated` | A side other than left or right raises InputError. | — | — | 1 |
 | `TestKernels.test_timed_counts_kernels_and_nests` | The timed() context counts LAPACK calls by kernel, and nested contexts each count the calls made inside them. | — | — | 1 |
 | `TestKernels.test_degenerate_groups` | Sorted values are grouped when they differ by less than rtol × max(1, values): the written-out examples, a custom rtol and the empty list. | — | `rtol=0.001` | 1 |
-| `TestWilliamson.test_identities` | Williamson on covariances built from known ν and a random symplectic matrix, with and without degenerate pure modes: ν recovered, V = S D Sᵀ, S symplectic, groups cover all modes. | property | `atol=1e-10 * c` | 1 |
-| `TestWilliamson.test_thermal_state_is_already_normal` | Identity reference: an equal-ν (degenerate) diagonal covariance gives S = I exactly. | — | `atol=1e-12` | 1 |
-| `TestWilliamson.test_distinct_thermal_modes_are_sorted` | For a diagonal covariance of three thermal modes, ν is ascending and S is the permutation of the modes with positive signs. | — | — | 1 |
-| `TestWilliamson.test_gauge_does_not_depend_on_lapack_basis` | A perturbation of 1e-13, which changes the basis LAPACK returns inside a degenerate group, changes S by less than 1e-9. | — | `atol=1e-09` | 1 |
-| `TestWilliamson.test_factor_is_invariant_under_hbar_rescaling` | V → 2V (ħ = 1 → 2) doubles ν and leaves S unchanged (CONVENTIONS.md, comparison). | — | `atol=1e-09` | 2 |
-| `TestWilliamson.test_factor_is_covariant_under_mode_relabelling` | Non-degenerate ν: relabelling the modes permutes the rows of S, nothing else. | — | `atol=1e-09` | 1 |
-| `TestWilliamson.test_reference_tracks_a_previous_result` | With reference set to a previous S on a fully degenerate covariance, the same S is returned. | — | `atol=1e-10` | 1 |
+| `TestWilliamson.test_identities` | Williamson on covariances built from known ν and a random symplectic matrix, with and without degenerate pure modes: ν recovered, V = S D Sᵀ, S symplectic, groups cover all modes. | property | `atol=1e-10 * c`, `rtol=0` | 1 |
+| `TestWilliamson.test_thermal_state_is_already_normal` | Identity reference: an equal-ν (degenerate) diagonal covariance gives S = I exactly. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestWilliamson.test_distinct_thermal_modes_are_sorted` | For a diagonal covariance of three thermal modes, ν is ascending and S is the permutation of the modes with positive signs. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestWilliamson.test_gauge_does_not_depend_on_lapack_basis` | A perturbation of 1e-13, which changes the basis LAPACK returns inside a degenerate group, changes S by less than 1e-9. | — | `atol=1e-09`, `rtol=0` | 1 |
+| `TestWilliamson.test_factor_is_invariant_under_hbar_rescaling` | V → 2V (ħ = 1 → 2) doubles ν and leaves S unchanged (CONVENTIONS.md, comparison). | — | `atol=1e-09`, `atol=1e-12`, `rtol=0` | 2 |
+| `TestWilliamson.test_factor_is_covariant_under_mode_relabelling` | Non-degenerate ν: relabelling the modes permutes the rows of S, nothing else. | — | `atol=1e-09`, `rtol=0` | 1 |
+| `TestWilliamson.test_reference_tracks_a_previous_result` | With reference set to a previous S on a fully degenerate covariance, the same S is returned. | — | `atol=1e-10`, `rtol=0` | 1 |
 | `TestWilliamson.test_rejects` | A covariance that is not positive definite, not of even size or not real symmetric raises InputError, from williamson and from symplectic_eigenvalues. | — | — | 4 |
-| `TestWilliamson.test_complex_input_with_zero_imaginary_part_is_accepted` | A complex-typed array with zero imaginary part is treated as real. | — | — | 1 |
+| `TestWilliamson.test_complex_input_with_zero_imaginary_part_is_accepted` | A complex-typed array with zero imaginary part is treated as real. | — | `atol=1e-12`, `rtol=0` | 1 |
 | `TestWilliamson.test_reference_shape_is_checked` | A reference of the wrong size raises ShapeError naming the argument. | — | — | 1 |
-| `TestTakagi.test_identities` | Takagi on generic, degenerate and rank-deficient complex symmetric matrices: A = U diag(s) Uᵀ, U unitary, s descending and non-negative. | property | `atol=1e-11 * max(1, np.abs(A).max())`, `atol=1e-12` | 1 |
-| `TestTakagi.test_identity_reference_on_a_diagonal_matrix` | For a real diagonal matrix with a degenerate pair, the gauge fixing returns U = I. | — | `atol=1e-12` | 1 |
-| `TestTakagi.test_gauge_is_stable` | A symmetric perturbation of 1e-13 on a matrix with a triple value and a zero changes U by less than 1e-9. | — | `atol=1e-09` | 1 |
+| `TestTakagi.test_identities` | Takagi on generic, degenerate and rank-deficient complex symmetric matrices: A = U diag(s) Uᵀ, U unitary, s descending and non-negative. | property | `atol=1e-11 * max(1, np.abs(A).max())`, `atol=1e-12`, `rtol=0` | 1 |
+| `TestTakagi.test_identity_reference_on_a_diagonal_matrix` | For a real diagonal matrix with a degenerate pair, the gauge fixing returns U = I. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestTakagi.test_gauge_is_stable` | A symmetric perturbation of 1e-13 on a matrix with a triple value and a zero changes U by less than 1e-9. | — | `atol=1e-09`, `rtol=0` | 1 |
 | `TestTakagi.test_rejects_non_symmetric` | A matrix that is not symmetric raises InputError that says so. | — | — | 1 |
-| `TestBlochMessiah.test_identities_generic` | Bloch–Messiah on random symplectic matrices up to r = 3: S = O₁ D O₂, both orthogonal factors symplectic, r descending and non-negative. | property | `atol=1e-11 * c + 3 * la.DEGENERACY_RTOL` | 1 |
-| `TestBlochMessiah.test_tiny_squeezing` | Regression (found by Hypothesis): tiny r once left O2 non-orthogonal by ~1e-9. | — | `atol=3 * la.DEGENERACY_RTOL` | 5 |
-| `TestBlochMessiah.test_identities_degenerate` | Bloch–Messiah with repeated and zero squeezings: the prescribed r recovered, reconstruction exact, and group sizes equal to the multiplicities. | property | `atol=1e-10`, `atol=1e-11 * c` | 1 |
-| `TestBlochMessiah.test_passive_matrix_has_identity_supermodes` | r = 0 everywhere: one U(M) group, aligned with the input modes, so O1 = I and O2 = S. | — | `atol=1e-12` | 1 |
-| `TestBlochMessiah.test_squeezing_one_mode` | A squeezer on mode 2 of three: r = (0.8, 0, 0) and the first supermode is mode 2. | — | `atol=1e-12` | 1 |
-| `TestBlochMessiah.test_user_reference_basis` | Equal squeezing of the modes of a reference basis R: the supermodes come back as R. | — | `atol=1e-10` | 1 |
-| `TestBlochMessiah.test_gauge_does_not_depend_on_lapack_basis` | The ε-split experiment of the S03 check-in: supermodes no longer jump. | — | `atol=1e-09` | 1 |
-| `TestBlochMessiah.test_sweep_through_near_degeneracy_with_reference` | A sweep that splits a triple squeezing by ε: with the previous O₁ as reference and rtol = 1e-4, the supermodes stay continuous and the reconstruction error is of order ε. | — | `atol=10 * eps`, `atol=1e-09`, `rtol=0.0001` | 1 |
+| `TestBlochMessiah.test_identities_generic` | Bloch–Messiah on random symplectic matrices up to r = 3: S = O₁ D O₂, both orthogonal factors symplectic, r descending and non-negative. | property | `atol=1e-11 * c + 3 * la.DEGENERACY_RTOL`, `rtol=0` | 1 |
+| `TestBlochMessiah.test_tiny_squeezing` | Regression (found by Hypothesis): tiny r once left O2 non-orthogonal by ~1e-9. | — | `atol=3 * la.DEGENERACY_RTOL`, `rtol=0` | 5 |
+| `TestBlochMessiah.test_identities_degenerate` | Bloch–Messiah with repeated and zero squeezings: the prescribed r recovered, reconstruction exact, and group sizes equal to the multiplicities. | property | `atol=1e-10`, `atol=1e-11 * c`, `rtol=0` | 1 |
+| `TestBlochMessiah.test_passive_matrix_has_identity_supermodes` | r = 0 everywhere: one U(M) group, aligned with the input modes, so O1 = I and O2 = S. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestBlochMessiah.test_squeezing_one_mode` | A squeezer on mode 2 of three: r = (0.8, 0, 0) and the first supermode is mode 2. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestBlochMessiah.test_user_reference_basis` | Equal squeezing of the modes of a reference basis R: the supermodes come back as R. | — | `atol=1e-10`, `rtol=0` | 1 |
+| `TestBlochMessiah.test_gauge_does_not_depend_on_lapack_basis` | The ε-split experiment of the S03 check-in: supermodes no longer jump. | — | `atol=1e-09`, `rtol=0` | 1 |
+| `TestBlochMessiah.test_sweep_through_near_degeneracy_with_reference` | A sweep that splits a triple squeezing by ε: with the previous O₁ as reference and rtol = 1e-4, the supermodes stay continuous and the reconstruction error is of order ε. | — | `atol=10 * eps`, `atol=1e-09`, `rtol=0`, `rtol=0.0001` | 1 |
 | `TestBlochMessiah.test_rejects` | A matrix that is not symplectic raises InputError, one of odd size ShapeError. | — | — | 2 |
-| `test_lagrangian_basis_skips_dependent_candidates` | Candidates already spanned (here: the partner Ωᵀw of the first one) are skipped. | — | — | 1 |
+| `test_lagrangian_basis_skips_dependent_candidates` | Candidates already spanned (here: the partner Ωᵀw of the first one) are skipped. | — | `atol=1e-12`, `rtol=0` | 1 |
 | `TestNearestPhysical.test_physical_input_is_unchanged` | A physical covariance is returned unchanged, bit for bit, apart from symmetrisation. | — | — | 1 |
 | `TestNearestPhysical.test_pure_modes_survive_williamson_round_off` | A pure mode (ν = ½ exactly) may come out of Williamson as ½ − O(ε‖V‖): still unchanged. | property | — | 1 |
 | `TestNearestPhysical.test_tolerance_does_not_hide_real_violations` | A symplectic eigenvalue 1e-6 below 1/2 is corrected, not ignored as round-off. | — | — | 1 |
-| `TestNearestPhysical.test_lifts_and_only_adds_noise` | On unphysical covariances the result has every ν ≥ 1/2 and differs from the input by a positive semidefinite matrix; a physical input is unchanged. | property | — | 1 |
+| `TestNearestPhysical.test_lifts_and_only_adds_noise` | On unphysical covariances the result has every ν ≥ 1/2 and differs from the input by a positive semidefinite matrix; a physical input is unchanged. | property | `atol=1e-12`, `rtol=0` | 1 |
 | `TestNearestPhysical.test_atol_validated` | Review S11: a negative atol projected physical inputs, nan projected everything. | — | `atol=atol` | 4 |
 | `TestNearestPhysical.test_not_even_positive_definite` | A covariance with a negative eigenvalue is repaired to a physical one. | — | — | 1 |
 
@@ -706,12 +706,12 @@ qassian.gaussian.measure.
 | `TestDetectorModel.test_heterodyne_is_the_eight_port_detector` | Heterodyne with an imperfect detector equals a balanced beam splitter with vacuum and two imperfect homodynes of x and p; the densities differ by the Jacobian η. | property | `tol=1e-10` | 1 |
 | `TestDetectorModel.test_noise_values` | The added noise is 0 for ideal homodyne, 1/2 for ideal heterodyne, (1 − η + v)/(2η) and 1/2 + (1 − η + v)/η with an imperfect detector. | — | — | 1 |
 | `TestBehaviour.test_general_dyne_reduces_to_homodyne_and_heterodyne` | general_dyne with one row (cos φ, sin φ) is homodyne; with L = I and noise I/2 it is heterodyne, whose density per d²α is twice the density per d²y. | property | `tol=1e-12` | 1 |
-| `TestBehaviour.test_conditional_covariance_does_not_depend_on_the_outcome` | Two outcomes give the same conditional covariance and different means, and conditioning a pure state leaves a pure state. | — | — | 1 |
+| `TestBehaviour.test_conditional_covariance_does_not_depend_on_the_outcome` | Two outcomes give the same conditional covariance and different means, and conditioning a pure state leaves a pure state. | — | `atol=1e-12`, `rtol=0` | 1 |
 | `TestBehaviour.test_last_mode_leaves_no_state` | Measuring the only mode returns no state, and the predicted mean of x is √2 Re α. | — | — | 1 |
 | `TestBehaviour.test_sampling_statistics` | Sampled outcomes follow the predicted Gaussian: means and covariances within 5σ. | — | — | 1 |
 | `TestBehaviour.test_heterodyne_sampling_returns_alpha` | Heterodyne outcomes of `\|α⟩` follow its Husimi function: mean `α`, variance ½ per quadrature of `α` (5σ on the mean of 2000 draws). | — | — | 1 |
-| `TestLocalOscillator.test_lo_on_an_input_mode_is_plain_homodyne` | A local oscillator equal to one basis mode gives the density of plain homodyne, and the same conditional state expressed in the returned basis. | — | `tol=1e-12` | 1 |
-| `TestLocalOscillator.test_lo_in_a_superposition_mode` | With the local oscillator in (1, 1)/√2 of two equal coherent states, the measured mode has amplitude √2 α and the orthogonal mode is empty. | — | `atol=1e-14` | 1 |
+| `TestLocalOscillator.test_lo_on_an_input_mode_is_plain_homodyne` | A local oscillator equal to one basis mode gives the density of plain homodyne, and the same conditional state expressed in the returned basis. | — | `atol=1e-12`, `rtol=0`, `tol=1e-12` | 1 |
+| `TestLocalOscillator.test_lo_in_a_superposition_mode` | With the local oscillator in (1, 1)/√2 of two equal coherent states, the measured mode has amplitude √2 α and the orthogonal mode is empty. | — | `atol=1e-14`, `rtol=0` | 1 |
 | `TestLocalOscillator.test_lo_validation` | A local oscillator that is not normalised raises InputError naming the unit norm; one of the wrong length ShapeError. | — | — | 1 |
 | `TestValidation.test_invalid` | Neither or both of outcome and rng, zero efficiency, negative electronic noise, bad L or noise shapes, zero shots and a mode out of range raise InputError. | — | — | 10 |
 
@@ -759,9 +759,9 @@ Photon counting: matrix functions (qassian.core.hafnian) and statistics (qassian
 | `TestMatrixFunctions.test_trivial_sizes` | Empty matrices give 1 for the permanent, hafnian and loop hafnian; the hafnian of an odd- sized matrix is 0. | — | — | 1 |
 | `TestClosedForms.test_thermal_coherent_squeezed` | Photon-number probabilities up to n = 5: Bose–Einstein for a thermal state, Poisson for a coherent state, and the even-only law of a squeezed vacuum. | — | — | 1 |
 | `TestClosedForms.test_two_mode_squeezed_heralds_fock_states` | Counting n photons on one half of a two-mode squeezed vacuum has probability tanh²ⁿ r / cosh² r and leaves the Fock state \|n⟩. | — | — | 1 |
-| `TestClosedForms.test_detector_models_on_a_coherent_state` | Efficiency η and Poissonian dark counts ν keep a coherent state Poissonian: mean η\|α\|² + ν. | — | `atol=1e-12` | 1 |
-| `TestConsistency.test_density_matrix_patterns_and_clicks` | On random two-mode states the Fock density matrix is Hermitian, its diagonal equals the pattern probabilities and the vacuum probability, and the click distribution sums to one. | property | `atol=1e-12`, `atol=1e-14` | 1 |
-| `TestConsistency.test_heralding_against_the_fock_backend` | PNR outcome 1 on one arm of a squeezed beam split: exact elements vs the dense backend. | — | `atol=1e-10` | 1 |
+| `TestClosedForms.test_detector_models_on_a_coherent_state` | Efficiency η and Poissonian dark counts ν keep a coherent state Poissonian: mean η\|α\|² + ν. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestConsistency.test_density_matrix_patterns_and_clicks` | On random two-mode states the Fock density matrix is Hermitian, its diagonal equals the pattern probabilities and the vacuum probability, and the click distribution sums to one. | property | `atol=1e-12`, `atol=1e-14`, `rtol=0` | 1 |
+| `TestConsistency.test_heralding_against_the_fock_backend` | PNR outcome 1 on one arm of a squeezed beam split: exact elements vs the dense backend. | — | `atol=1e-10`, `rtol=0` | 1 |
 | `TestConsistency.test_threshold_against_the_fock_backend` | The click probability with efficiency and dark counts equals the Fock backend's Threshold outcome probability on the same state. | — | — | 1 |
 | `TestConsistency.test_fock_backend_pnr_sampling` | Sampled photon counts of a coherent state behind a 50 % detector have the Poisson mean within 5σ (4000 draws); sampled clicks have frequency 1 − e⁻¹ within 5σ (2000 draws). | — | — | 1 |
 | `TestValidation.test_invalid` | Patterns of the wrong length or sign, click values other than 0 and 1, bad detector parameters, a count at the cutoff and heralding on every mode raise InputError. | — | — | 11 |
@@ -777,28 +777,28 @@ SPOPO, single-pass waveguide and excess antisqueezing (S11).
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
 | `TestSPOPO.test_spectrum_matches_input_output_theory` | The squeezing and antisqueezing spectra of every supermode equal the reference input-output formula of a degenerate OPO below threshold, with pump parameter σ s_k/s₀. | oracle, property | `abs=1e-12 * max(1.0, spk[0])`, `abs=1e-12 * max(1.0, spp[0])`, `abs=1e-13` | 1 |
-| `TestSPOPO.test_ledger_state_equals_the_spectrum` | The output state at one analysis frequency has, in shot-noise units, the variances of the spectrum, and no correlation between supermodes. | property | `atol=0`, `atol=1e-13`, `rtol=1e-12` | 1 |
+| `TestSPOPO.test_ledger_state_equals_the_spectrum` | The output state at one analysis frequency has, in shot-noise units, the variances of the spectrum, and no correlation between supermodes. | property | `atol=0`, `atol=1e-13`, `rtol=0`, `rtol=1e-12` | 1 |
 | `TestSPOPO.test_escape_what_if_gives_the_ideal_squeezing` | Removing the escape loss in the ledger recovers exactly the difference between the measured squeezing and the intracavity one. | — | `rel=1e-12` | 1 |
-| `TestSPOPO.test_pure_when_lossless_and_threshold_limit` | With unit escape efficiency the output is pure; at threshold and zero frequency the squeezed variance tends to 1 − η; far outside the cavity bandwidth the output is vacuum. | — | `abs=1e-08`, `atol=1e-11` | 1 |
-| `TestSPOPO.test_cw_limit_single_mode` | One supermode (separable JSA): the CW OPO, whose squeezing at Ω = 0 is e^{−2r} = ((1 − σ)/(1 + σ))², i.e. r = artanh-like ln((1 + σ)/(1 − σ)). | — | `rel=1e-14` | 1 |
-| `TestSPOPO.test_from_cavity` | From the default cavity (20 % coupler, 1 % loss, 76 MHz): escape efficiency 0.20/0.21, linewidth 1.27 MHz, pump at a quarter of threshold power, and one ledger entry. | — | `abs=0.001` | 1 |
+| `TestSPOPO.test_pure_when_lossless_and_threshold_limit` | With unit escape efficiency the output is pure; at threshold and zero frequency the squeezed variance tends to 1 − η; far outside the cavity bandwidth the output is vacuum. | — | `abs=1e-08`, `atol=1e-11`, `rtol=0` | 1 |
+| `TestSPOPO.test_cw_limit_single_mode` | One supermode (separable JSA): the CW OPO, whose squeezing at Ω = 0 is e^{−2r} = ((1 − σ)/(1 + σ))², i.e. r = artanh-like ln((1 + σ)/(1 − σ)). | — | `rel=1e-12`, `rel=1e-14` | 1 |
+| `TestSPOPO.test_from_cavity` | From the default cavity (20 % coupler, 1 % loss, 76 MHz): escape efficiency 0.20/0.21, linewidth 1.27 MHz, pump at a quarter of threshold power, and one ledger entry. | — | `abs=0.001`, `rel=1e-12` | 1 |
 | `TestSPOPO.test_invalid` | An escape efficiency outside (0, 1], a zero linewidth, and a pump parameter at threshold or negative raise InputError. | — | — | 5 |
 | `TestSPOPO.test_invalid_cavity_and_frequencies` | A pump above threshold (named in the message), wrong mode object, invalid cavity parameters, a NaN frequency and a two-dimensional frequency array raise InputError. | — | — | 1 |
-| `TestWaveguide.test_closed_form_equals_pixel_lyapunov` | The closed-form lossy waveguide, taken to the pixel basis, equals the reference solution of the multimode equations of motion with distributed loss, over random squeezing, loss and length. | oracle, property | `atol=1e-11 * math.exp(2 * r0)` | 1 |
+| `TestWaveguide.test_closed_form_equals_pixel_lyapunov` | The closed-form lossy waveguide, taken to the pixel basis, equals the reference solution of the multimode equations of motion with distributed loss, over random squeezing, loss and length. | oracle, property | `atol=1e-11 * math.exp(2 * r0)`, `rtol=0` | 1 |
 | `TestWaveguide.test_slices_converge_quadratically` | A waveguide cut into n slices of squeezing between losses converges to the closed form as 1/n²: error below 1e-4 at n = 100 and a ratio 4 from 50 to 100. | — | `rel=0.02` | 1 |
-| `TestWaveguide.test_lossless_limit_and_zero_squeezing` | Without loss the output is the pure squeezed state with effective transmissivity one; without squeezing it is vacuum and the effective transmissivity is undefined (NaN). | — | `atol=1e-14`, `atol=1e-15` | 1 |
+| `TestWaveguide.test_lossless_limit_and_zero_squeezing` | Without loss the output is the pure squeezed state with effective transmissivity one; without squeezing it is vacuum and the effective transmissivity is undefined (NaN). | — | `atol=1e-14`, `atol=1e-15`, `rtol=0` | 1 |
 | `TestWaveguide.test_propagation_closed_form_at_2r_equal_kl` | The antisqueezed rate vanishes (2r = κℓ): Y_p → κℓ/2, continuous. | — | `rel=1e-09`, `rel=1e-14`, `rel=1e-15` | 1 |
-| `TestWaveguide.test_distributed_loss_costs_less_than_lumped` | The effective transmissivity lies between the propagation transmissivity and one, and reproduces the squeezed variance when used as a lumped loss. | — | `atol=1e-14` | 1 |
-| `TestWaveguide.test_ledger` | The ledger names propagation loss and output coupling with their transmissivities, sums to the output covariance, and its what-if for the output coupling equals a waveguide built without it. | — | `atol=1e-15`, `rel=1e-12` | 1 |
+| `TestWaveguide.test_distributed_loss_costs_less_than_lumped` | The effective transmissivity lies between the propagation transmissivity and one, and reproduces the squeezed variance when used as a lumped loss. | — | `atol=1e-14`, `rtol=0` | 1 |
+| `TestWaveguide.test_ledger` | The ledger names propagation loss and output coupling with their transmissivities, sums to the output covariance, and its what-if for the output coupling equals a waveguide built without it. | — | `atol=1e-15`, `rel=1e-12`, `rtol=0` | 1 |
 | `TestWaveguide.test_invalid` | A zero length, negative loss or squeezing, an output coupling outside (0, 1] and a wrong mode object raise InputError. | — | — | 5 |
 | `TestSourceOutput.test_pixel_basis_round_trip_and_truncated_modes_in_vacuum` | The pixel-basis state has one mode per grid point and the same purity; back in the supermode basis the kept modes are the output and the others are vacuum. | — | `atol=1e-12`, `rel=1e-12` | 1 |
 | `TestSourceOutput.test_pixel_basis_when_every_mode_is_kept` | When no supermode is truncated the pixel basis has as many modes as supermodes. | — | — | 1 |
 | `TestSourceOutput.test_quadrature_db` | A lossless OPO at σ = 1/2 and zero frequency squeezes by e^{−2r} = 1/9 (9.54 dB), with the same antisqueezing. | — | `rel=1e-12` | 1 |
-| `TestExcessAntisqueezing.test_adds_the_requested_db_to_supermode_0` | Excess antisqueezing raises the antisqueezing of supermode 0 by the requested decibels, leaves the squeezing untouched, scales with r_k on the other modes, and appears in the ledger. | — | `atol=1e-14`, `rel=1e-12`, `rtol=1e-12` | 3 |
+| `TestExcessAntisqueezing.test_adds_the_requested_db_to_supermode_0` | Excess antisqueezing raises the antisqueezing of supermode 0 by the requested decibels, leaves the squeezing untouched, scales with r_k on the other modes, and appears in the ledger. | — | `atol=1e-14`, `rel=1e-12`, `rtol=0`, `rtol=1e-12` | 3 |
 | `TestExcessAntisqueezing.test_constant_scaling` | With constant scaling every supermode receives the same excess noise. | — | `rtol=1e-14` | 1 |
 | `TestExcessAntisqueezing.test_proportional_with_no_squeezing_adds_nothing` | Proportional excess noise is zero when there is no squeezing; mismatched array lengths raise InputError. | — | — | 1 |
 | `TestExcessAntisqueezing.test_settings_validation` | ExcessNoise is inactive by default, active with a gain fluctuation, and refuses negative decibels, NaN and an unknown scaling. | — | — | 1 |
-| `TestGainFluctuations.test_noise_is_the_exact_mixture_moment` | The noise of a fluctuating gain equals the average of e^{±2r} over a normal r: the closed form e^{±2r̄ + 2σ²}, and a Monte Carlo of 200 000 draws within 0.5 %. | — | `rtol=0.005` | 1 |
+| `TestGainFluctuations.test_noise_is_the_exact_mixture_moment` | The noise of a fluctuating gain equals the average of e^{±2r} over a normal r: the closed form e^{±2r̄ + 2σ²}, and a Monte Carlo of 200 000 draws within 0.5 %. | — | `atol=1e-12`, `rtol=0`, `rtol=0.005` | 1 |
 | `TestGainFluctuations.test_gauss_hermite_average` | The Gauss–Hermite average of e^{2r} over the gain distribution equals its closed form to 1e-14. | — | `rtol=1e-14` | 1 |
 | `TestGainFluctuations.test_spopo_with_gain_fluctuations` | An OPO with gain fluctuations warns that the output is a Gaussian mixture, and its x variance is the averaged squeezing sent through the escape loss. | — | `rtol=1e-13` | 1 |
 | `TestGainFluctuations.test_waveguide_with_gain_fluctuations_is_the_average_output` | Exact second moments: E_r[V_out(r)] by brute-force quadrature over r of the closed form. | — | `rtol=1e-10` | 1 |
@@ -825,32 +825,32 @@ qassian.gaussian.symplectic and qassian.gaussian.ops.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
-| `TestFromHamiltonian.test_rotation_and_squeezing_closed_forms` | exp(−iθH) of the quadratic Hamiltonians of a rotation and of a squeezer gives the convention matrices R(θ) and S(r). | — | `atol=1e-14` | 1 |
-| `TestFromHamiltonian.test_against_fock_oracle` | Two modes, random quadratic H: the oracle measures U† r U of U = exp(−i t Ĥ). | oracle | `atol=1e-09`, `atol=1e-10` | 1 |
-| `TestFromHamiltonian.test_group_property` | For a random quadratic Hamiltonian the matrices are symplectic, S(t₂) S(t₁) = S(t₁ + t₂) and S(−t) is the inverse. | property | `atol=1e-09 * np.abs(S12).max() ** 2`, `atol=1e-10 * np.abs(S12).max()` | 1 |
+| `TestFromHamiltonian.test_rotation_and_squeezing_closed_forms` | exp(−iθH) of the quadratic Hamiltonians of a rotation and of a squeezer gives the convention matrices R(θ) and S(r). | — | `atol=1e-14`, `rtol=0` | 1 |
+| `TestFromHamiltonian.test_against_fock_oracle` | Two modes, random quadratic H: the oracle measures U† r U of U = exp(−i t Ĥ). | oracle | `atol=1e-09`, `atol=1e-10`, `rtol=0` | 1 |
+| `TestFromHamiltonian.test_group_property` | For a random quadratic Hamiltonian the matrices are symplectic, S(t₂) S(t₁) = S(t₁ + t₂) and S(−t) is the inverse. | property | `atol=1e-09 * np.abs(S12).max() ** 2`, `atol=1e-10 * np.abs(S12).max()`, `rtol=0` | 1 |
 | `TestFromHamiltonian.test_rejects` | A Hamiltonian matrix of odd size raises ShapeError; a non-symmetric or infinite one InputError. | — | — | 3 |
-| `TestPassive.test_random_interferometer_round_trip` | A random interferometer is unitary, its symplectic matrix is passive, and unitary_from_passive recovers U. | property | `atol=1e-12`, `atol=1e-14` | 1 |
+| `TestPassive.test_random_interferometer_round_trip` | A random interferometer is unitary, its symplectic matrix is passive, and unitary_from_passive recovers U. | property | `atol=1e-12`, `atol=1e-14`, `rtol=0` | 1 |
 | `TestPassive.test_active_is_not_passive` | A symplectic matrix with squeezing is not passive, has no unitary (InputError), and a matrix of odd size is not passive. | — | — | 1 |
 | `TestPassive.test_random_interferometer_rejects_zero_modes` | Zero modes raise InputError. | — | — | 1 |
 | `TestClements.test_haar_random` | Clements meshes of random unitaries up to ten modes pass the checks of _check_mesh: the cells and phases rebuild U. | property | — | 1 |
 | `TestClements.test_degenerate_unitaries` | Zero entries make nulling angles undefined: identity, permutations, phases, DFT. | — | — | 4 |
 | `TestClements.test_full_mesh_depth_is_n` | The mesh of a generic six-mode unitary has depth six. | — | — | 1 |
 | `TestClements.test_gate_list_reproduces_the_interferometer` | Applying the mesh's list of physical gates to a random state gives the same state as the interferometer itself. | — | `tol=1e-10` | 1 |
-| `TestClements.test_mzi_cell_is_bs_after_phase` | One cell T(θ, φ) is a phase on the first mode followed by a beam splitter, in the gate conventions. | — | `atol=1e-15` | 1 |
+| `TestClements.test_mzi_cell_is_bs_after_phase` | One cell T(θ, φ) is a phase on the first mode followed by a beam splitter, in the gate conventions. | — | `atol=1e-15`, `rtol=0` | 1 |
 | `TestClements.test_rejects` | A non-unitary, non-square or empty matrix raises InputError. | — | — | 3 |
-| `TestPreparation.test_round_trip` | The preparation recipe of a random state rebuilds it; r is descending and non-negative, ν ascending and at least 1/2, both interferometers unitary. | property | `atol=1e-09`, `tol=1e-09 * c` | 1 |
+| `TestPreparation.test_round_trip` | The preparation recipe of a random state rebuilds it; r is descending and non-negative, ν ascending and at least 1/2, both interferometers unitary. | property | `atol=1e-09`, `rtol=0`, `tol=1e-09 * c` | 1 |
 | `TestPreparation.test_pure_state_needs_no_second_interferometer` | For a pure state every ν is exactly 1/2 and the second interferometer is exactly the identity. | property | `tol=1e-09 * max(1.0, float(np.abs(s.cov).max()))` | 1 |
-| `TestPreparation.test_squeezed_interferometer_output` | Squeezed vacua (0.3, 0.6) sent through an interferometer are recovered as r = (0.6, 0.3). | — | `atol=1e-12` | 1 |
-| `TestCompleteBasis.test_unitary_with_the_given_first_column` | For a random unit vector f the completion is unitary, its first column is exactly f, and change_basis with it makes mode 0 the mode b = Σ conj(f_j) a_j: a coherent state's amplitude there is Σ conj(f_j) α_j. | property | `abs=1e-12`, `atol=1e-12` | 1 |
+| `TestPreparation.test_squeezed_interferometer_output` | Squeezed vacua (0.3, 0.6) sent through an interferometer are recovered as r = (0.6, 0.3). | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestCompleteBasis.test_unitary_with_the_given_first_column` | For a random unit vector f the completion is unitary, its first column is exactly f, and change_basis with it makes mode 0 the mode b = Σ conj(f_j) a_j: a coherent state's amplitude there is Σ conj(f_j) α_j. | property | `abs=1e-12`, `atol=1e-12`, `rtol=0` | 1 |
 | `TestCompleteBasis.test_rejects` | A matrix, an empty vector, a vector that is not normalised and a non-finite one raise the error that names the problem. | — | — | 4 |
 | `TestChangeBasis.test_round_trip_and_invariants` | Changing mode basis with U then with U† returns the state; purity and total photon number are unchanged. | property | `tol=1e-10 * max(1.0, float(np.abs(s.cov).max()))` | 1 |
-| `TestChangeBasis.test_mode_function_convention` | b = (a₀ + a₁)/√2: a coherent state \|α, α⟩ has all its amplitude in b₀ = √2 α. | — | `atol=1e-14` | 1 |
-| `TestChangeBasis.test_supermodes_diagonalise_a_pure_state` | In the supermode basis from Bloch–Messiah, the covariance of a pure state is diag(e^{−2r}, e^{2r})/2. | — | `atol=1e-12` | 1 |
-| `TestChangeBasis.test_subset_of_modes` | Swapping modes 0 and 2 of a three-mode coherent state exchanges their amplitudes and leaves mode 1. | — | — | 1 |
-| `TestOps.test_gates_on_states_match_the_fock_oracle` | Squeeze, displace, beam splitter, rotation applied to a density matrix and to the moments. | oracle | `atol=1e-10` | 1 |
+| `TestChangeBasis.test_mode_function_convention` | b = (a₀ + a₁)/√2: a coherent state \|α, α⟩ has all its amplitude in b₀ = √2 α. | — | `atol=1e-14`, `rtol=0` | 1 |
+| `TestChangeBasis.test_supermodes_diagonalise_a_pure_state` | In the supermode basis from Bloch–Messiah, the covariance of a pure state is diag(e^{−2r}, e^{2r})/2. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestChangeBasis.test_subset_of_modes` | Swapping modes 0 and 2 of a three-mode coherent state exchanges their amplitudes and leaves mode 1. | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestOps.test_gates_on_states_match_the_fock_oracle` | Squeeze, displace, beam splitter, rotation applied to a density matrix and to the moments. | oracle | `atol=1e-10`, `rtol=0` | 1 |
 | `TestOps.test_every_gate_is_its_matrix` | Each gate function applied to a random three-mode state equals the embedded convention matrix acting on the moments. | — | `tol=1e-12` | 1 |
 | `TestOps.test_composition_order` | Applying S₁ then S₂ equals applying the product S₂ S₁. | — | `tol=1e-14` | 1 |
-| `TestOps.test_displace_several_modes` | Displacing modes (2, 0) by (0.1i, 0.2) puts each amplitude on the named mode. | — | — | 1 |
+| `TestOps.test_displace_several_modes` | Displacing modes (2, 0) by (0.1i, 0.2) puts each amplitude on the named mode. | — | `atol=1e-12`, `rtol=0` | 1 |
 | `TestOps.test_rejects` | A non-symplectic matrix, a list of amplitudes longer than the modes, and a mode out of range raise InputError. | — | — | 3 |
 
 (test-tooling)=
@@ -858,7 +858,7 @@ qassian.gaussian.symplectic and qassian.gaussian.ops.
 
 The project's own tooling: version, licence, workspace wiring, test documentation.
 
-10 test functions, 10 cases.
+11 test functions, 11 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -872,3 +872,4 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 | `test_every_test_module_says_what_it_compares_with` | A module docstring is the first thing the catalogue shows: it names the references used. | — | — | 1 |
 | `test_every_test_has_a_docstring` | Each test says what it verifies and against what: the docstring is its entry in the catalogue. | — | — | 1 |
 | `test_catalogue_is_up_to_date` | `docs/testing/catalog.md` is what `tools/build_test_catalog.py` generates from this suite. | — | — | 1 |
+| `test_every_tolerance_is_explicit` | No comparison relies on a default tolerance: NumPy's allclose and isclose add rtol=1e-5 to the atol a test states, and pytest.approx uses rel=1e-6 when given none, so a tolerance written in a test could be much looser than it reads. Every such call in the package, the tests, the tools, the book listings and the examples of the guide states its tolerance. The check is first shown to flag both kinds and to accept explicit ones. | — | — | 1 |

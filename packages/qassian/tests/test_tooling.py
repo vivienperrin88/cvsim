@@ -2,6 +2,7 @@
 
 import ast
 import os
+import re
 import subprocess
 import sys
 import tomllib
@@ -108,3 +109,49 @@ def test_catalogue_is_up_to_date():
     tool = Path(REPO_ROOT) / "tools" / "build_test_catalog.py"
     res = subprocess.run([sys.executable, str(tool), "--check"], capture_output=True, text=True, check=False)
     assert res.returncode == 0, res.stdout + res.stderr
+
+
+# ------------------------------------------------------------------------------- explicit tolerances
+def _call_name(func: ast.expr) -> str:
+    if isinstance(func, ast.Attribute):
+        inner = _call_name(func.value)
+        return f"{inner}.{func.attr}" if inner else func.attr
+    return func.id if isinstance(func, ast.Name) else ""
+
+
+_NUMPY_COMPARISONS = ("np.allclose", "np.isclose", "numpy.allclose", "numpy.isclose")
+
+
+def _hidden_tolerances(source: str) -> list[int]:
+    """Lines of the comparisons whose tolerance is a library default: np.allclose or np.isclose without rtol (NumPy
+    adds rtol=1e-5), pytest.approx without rel or abs (pytest uses rel=1e-6)."""
+    lines = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Call):
+            continue
+        name, keywords = _call_name(node.func), {k.arg for k in node.keywords}
+        numpy_default = name in _NUMPY_COMPARISONS and "rtol" not in keywords
+        pytest_default = name in ("pytest.approx", "approx") and not keywords & {"rel", "abs"}
+        if numpy_default or pytest_default:
+            lines.append(node.lineno)
+    return lines
+
+
+def test_every_tolerance_is_explicit():
+    """No comparison relies on a default tolerance: NumPy's allclose and isclose add rtol=1e-5 to the atol a test
+    states, and pytest.approx uses rel=1e-6 when given none, so a tolerance written in a test could be much looser
+    than it reads. Every such call in the package, the tests, the tools, the book listings and the examples of the guide
+    states its tolerance. The check is first shown to flag both kinds and to accept explicit ones."""
+    assert _hidden_tolerances("np.allclose(a, b, atol=1e-8)\npytest.approx(1.0)\n") == [1, 2]
+    assert _hidden_tolerances("np.allclose(a, b, rtol=0, atol=1e-8)\npytest.approx(1.0, abs=1e-9)\n") == []
+    root = Path(REPO_ROOT)
+    sources = {
+        str(p.relative_to(root)): p.read_text(encoding="utf-8")
+        for d in ("src", "tests", "tools", "docs/book/listings")
+        for p in (root / d).rglob("*.py")
+    }
+    for page in sorted((root / "docs" / "guide").glob("*.md")):
+        for k, block in enumerate(re.findall(r"```python\n(.*?)```", page.read_text(encoding="utf-8"), re.S)):
+            sources[f"{page.relative_to(root)}[{k}]"] = block
+    found = {where: lines for where, text in sources.items() if (lines := _hidden_tolerances(text))}
+    assert found == {}

@@ -83,9 +83,9 @@ class TestSPOPO:
         sp = opo.spectrum([x])
         V = out.state.cov
         M = out.num_modes
-        assert np.allclose(cv.to_snu(np.diag(V)[:M]), sp.squeezed[:, 0], atol=1e-13)
+        assert np.allclose(cv.to_snu(np.diag(V)[:M]), sp.squeezed[:, 0], atol=1e-13, rtol=0)
         assert np.allclose(cv.to_snu(np.diag(V)[M:]), sp.antisqueezed[:, 0], rtol=1e-12)
-        assert np.allclose(V - np.diag(np.diag(V)), 0, atol=0)  # supermodes are independent, x squeezed
+        assert np.allclose(V - np.diag(np.diag(V)), 0, atol=0, rtol=0)  # supermodes are independent, x squeezed
 
     def test_escape_what_if_gives_the_ideal_squeezing(self, sm4):
         """Removing the escape loss in the ledger recovers exactly the difference between the measured squeezing and the
@@ -105,7 +105,7 @@ class TestSPOPO:
         assert near.squeezed[0, 0] == pytest.approx(1 - eta, abs=1e-8)
         # far outside the cavity bandwidth: vacuum
         far = sources.SPOPO(sm4, eta, 1.0, pump=0.5).spectrum([1e6])
-        assert np.allclose([far.squeezed, far.antisqueezed], 1.0, atol=1e-11)
+        assert np.allclose([far.squeezed, far.antisqueezed], 1.0, atol=1e-11, rtol=0)
 
     def test_cw_limit_single_mode(self):
         """One supermode (separable JSA): the CW OPO, whose squeezing at Ω = 0 is
@@ -113,7 +113,7 @@ class TestSPOPO:
         grid = jsa.FrequencyGrid.centered(5, 1.0)
         f = np.outer([1e-3, 0.5, 1.0, 0.5, 1e-3], [1e-3, 0.5, 1.0, 0.5, 1e-3])
         one = jsa.schmidt_decomposition(f, grid)
-        assert one.kept == 1 and one.schmidt_number == pytest.approx(1.0)
+        assert one.kept == 1 and one.schmidt_number == pytest.approx(1.0, rel=1e-12)
         opo = sources.SPOPO(one, 1.0, 1.0, pump=0.5)
         assert opo.squeezing_parameters(0.0)[0] == pytest.approx(math.log(3.0), rel=1e-14)
 
@@ -121,11 +121,11 @@ class TestSPOPO:
         """From the default cavity (20 % coupler, 1 % loss, 76 MHz): escape efficiency 0.20/0.21, linewidth 1.27 MHz,
         pump at a quarter of threshold power, and one ledger entry."""
         opo = sources.SPOPO.from_cavity(sm4)
-        assert opo.escape_efficiency == pytest.approx(0.20 / 0.21)
-        assert opo.linewidth == pytest.approx(76e6 * 0.21 / 2)
+        assert opo.escape_efficiency == pytest.approx(0.20 / 0.21, rel=1e-12)
+        assert opo.linewidth == pytest.approx(76e6 * 0.21 / 2, rel=1e-12)
         assert u.hertz(opo.linewidth) / 1e6 == pytest.approx(1.270, abs=1e-3)
-        assert opo.threshold_power_ratio == pytest.approx(0.25)
-        assert opo.output().ledger.transmissivities() == {"OPO escape": pytest.approx(0.20 / 0.21)}
+        assert opo.threshold_power_ratio == pytest.approx(0.25, rel=1e-12)
+        assert opo.output().ledger.transmissivities() == {"OPO escape": pytest.approx(0.20 / 0.21, rel=1e-12)}
 
     @pytest.mark.parametrize(
         "kwargs",
@@ -184,7 +184,7 @@ class TestWaveguide:
         wg = sources.Waveguide(sm, length=length, loss_db_per_cm=db, r0=r0, output_coupling=1.0)
         pix = wg.output().in_pixel_basis().cov
         V = ref.lossy_multimode_squeezer(sm.coupling(r0), wg.attenuation_length)
-        assert np.allclose(pix, V, atol=1e-11 * math.exp(2 * r0))
+        assert np.allclose(pix, V, atol=1e-11 * math.exp(2 * r0), rtol=0)
 
     def test_slices_converge_quadratically(self, sm4):
         """A waveguide cut into n slices of squeezing between losses converges to the closed form as 1/n²: error below
@@ -205,7 +205,7 @@ class TestWaveguide:
         out = wg.output()
         assert out.state.isclose(GaussianState.squeezed(wg.squeezing_parameters()), atol=1e-14)
         assert lossless(out.state)
-        assert np.allclose(wg.effective_transmissivity(), 1.0, atol=1e-14)
+        assert np.allclose(wg.effective_transmissivity(), 1.0, atol=1e-14, rtol=0)
         flat = sources.Waveguide(sm4, loss_db_per_cm=1.0, r0=0.0).output().state
         assert flat.isclose(GaussianState.vacuum(4), atol=1e-15)
         assert np.all(np.isnan(sources.Waveguide(sm4, r0=0.0).effective_transmissivity()))
@@ -228,7 +228,7 @@ class TestWaveguide:
         out = wg.output()
         r = wg.squeezing_parameters()
         lumped = 0.5 * (eff * np.exp(-2 * r) + 1 - eff)
-        assert np.allclose(np.diag(out.state.cov)[:4], lumped, atol=1e-14)
+        assert np.allclose(np.diag(out.state.cov)[:4], lumped, atol=1e-14, rtol=0)
 
     def test_ledger(self, sm4):
         """The ledger names propagation loss and output coupling with their transmissivities, sums to the output
@@ -236,11 +236,11 @@ class TestWaveguide:
         wg = sources.Waveguide(sm4)
         out = wg.output()
         assert out.ledger.transmissivities() == {
-            "waveguide propagation loss": pytest.approx(10 ** (-0.2 * 1.0 / 10)),
-            "waveguide output coupling": pytest.approx(0.9),
+            "waveguide propagation loss": pytest.approx(10 ** (-0.2 * 1.0 / 10), rel=1e-12),
+            "waveguide output coupling": pytest.approx(0.9, rel=1e-12),
         }
         total = out.ledger.signal + out.ledger.added_noise()
-        assert np.allclose(total, out.state.cov, atol=1e-15)
+        assert np.allclose(total, out.state.cov, atol=1e-15, rtol=0)
         assert [c.component for c in out.ledger.contributions] == [
             "waveguide propagation loss",
             "waveguide output coupling",
@@ -306,12 +306,12 @@ class TestExcessAntisqueezing:
         _, a0 = base.quadrature_db()
         s1, a1 = noisy.quadrature_db()
         assert a1[0] - a0[0] == pytest.approx(db, rel=1e-12)
-        assert np.allclose(s1, base.quadrature_db()[0], atol=1e-14)  # squeezing untouched
+        assert np.allclose(s1, base.quadrature_db()[0], atol=1e-14, rtol=0)  # squeezing untouched
         C = noisy.ledger.by("component")["excess antisqueezing"]
         eps = np.diag(C)[4:]
         r = noisy.squeezing
         assert np.allclose(eps / eps[0], r / r[0], rtol=1e-12)  # proportional scaling
-        assert noisy.ledger.by("kind")["excess"].trace() == pytest.approx(eps.sum())
+        assert noisy.ledger.by("kind")["excess"].trace() == pytest.approx(eps.sum(), rel=1e-12)
 
     def test_constant_scaling(self, sm4):
         """With constant scaling every supermode receives the same excess noise."""
@@ -350,7 +350,12 @@ class TestGainFluctuations:
         assert np.allclose(nominal + Y, mc, rtol=5e-3)
         # the closed form ⟨e^{±2r}⟩ = e^{±2r̄ + 2σ²}
         sig = g * r
-        assert np.allclose(nominal + Y, 0.5 * np.concatenate([np.exp(-2 * r + 2 * sig**2), np.exp(2 * r + 2 * sig**2)]))
+        assert np.allclose(
+            nominal + Y,
+            0.5 * np.concatenate([np.exp(-2 * r + 2 * sig**2), np.exp(2 * r + 2 * sig**2)]),
+            rtol=0,
+            atol=1e-12,
+        )
 
     def test_gauss_hermite_average(self):
         """The Gauss–Hermite average of e^{2r} over the gain distribution equals its closed form to 1e-14."""

@@ -7,6 +7,13 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Changed
 
+- **Explicit tolerances.** 238 comparisons in the tests, tools, book listings and guide examples, and
+  four in the package (symmetry checks of `cz` and of the hafnians, loss detection of the ledger, a
+  doctest), relied on NumPy's hidden `rtol=1e-5` or pytest's default `rel=1e-6`; each now states
+  its tolerance, and a guard test prevents the default from coming back. Four tests had been
+  passing only thanks to the hidden slack: two now use a larger Fock cutoff (their measured
+  truncation error is below the stated tolerance), one compares with a literal written to full
+  precision, and one states the measured error of its oracle (1e-7).
 - `Backend.supported` is replaced by `Backend.capabilities`; `select_backend` no longer takes an
   `engine` argument; `cutoff` is refused by backends that do not accept it.
 - The IR refuses a free `Parameter` in place of a matrix (it crashed with `StopIteration`) and

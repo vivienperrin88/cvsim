@@ -90,7 +90,7 @@ class TestTeleportation:
         program = with_input([op("Coherent", 0, alpha=alpha)], teleportation(r, math.tanh(r), u, v))
         mean, cov = FockBackend(12).run(program).state.moments()
         expected = GaussianState.coherent(math.tanh(r) * alpha)
-        assert np.allclose(mean, expected.mean, atol=1e-8) and np.allclose(cov, expected.cov, atol=1e-8)
+        assert np.allclose(mean, expected.mean, atol=1e-8, rtol=0) and np.allclose(cov, expected.cov, atol=1e-8, rtol=0)
 
     def test_sampled_outcomes_give_the_same_state(self, rng):
         """With sampled outcomes the conditioned output is still |tanh(r) α⟩: feed-forward uses the values that were
@@ -163,7 +163,7 @@ class TestCZWire:
         program = self.wire(0.3, 0.8, 0.5, [op("Coherent", 0, alpha=0.2)])
         gauss = GaussianBackend().run(program).state
         mean, cov = FockBackend(24).run(program).state.moments()
-        assert np.allclose(mean, gauss.mean, atol=1e-8) and np.allclose(cov, gauss.cov, atol=1e-8)
+        assert np.allclose(mean, gauss.mean, atol=1e-8, rtol=0) and np.allclose(cov, gauss.cov, atol=1e-8, rtol=0)
 
 
 # ------------------------------------------------------------------------------- expressions in the backends
@@ -210,7 +210,7 @@ class TestEvaluation:
         for backend in gaussian_backends():
             assert backend.run(program).state.isclose(expected, 1e-14)
         mean, _ = FockBackend(16).run(program).state.moments()
-        assert np.allclose(mean, expected.mean, atol=1e-10)
+        assert np.allclose(mean, expected.mean, atol=1e-10, rtol=0)
 
     def test_photon_count_controls_a_shift(self):
         """A count n = 1 heralded on one half of a two-mode squeezed vacuum, fed to X(0.5 n), leaves the displaced
