@@ -70,7 +70,9 @@ def test_gate_matrices(name, params, ours):
 def test_two_mode_squeezing_phase_convention():
     """S2_qassian(r, φ) = S2_MrMustard(r, φ + π): the generators differ by a sign (CONVENTIONS.md)."""
     mm = mrmustard()
-    assert not np.allclose(mm("gate", name="two_mode_squeezing", r=0.3, phi=0.0), cv.two_mode_squeezing(0.3, 0.0))
+    assert not np.allclose(
+        mm("gate", name="two_mode_squeezing", r=0.3, phi=0.0), cv.two_mode_squeezing(0.3, 0.0), rtol=0, atol=1e-12
+    )
     assert_same(mm("gate", name="two_mode_squeezing", r=0.3, phi=math.pi), cv.two_mode_squeezing(0.3, 0.0), 1e-14, "S2")
 
 

@@ -36,10 +36,12 @@ class TestFromHamiltonian:
         """exp(−iθH) of the quadratic Hamiltonians of a rotation and of a squeezer gives the convention matrices R(θ)
         and S(r)."""
         theta = 0.7
-        assert np.allclose(sy.from_hamiltonian(-np.eye(2), theta), cv.rotation(theta), atol=1e-14)
+        assert np.allclose(sy.from_hamiltonian(-np.eye(2), theta), cv.rotation(theta), atol=1e-14, rtol=0)
         # S(r, 0) = exp(r(a² − a†²)/2) = exp(i r (xp + px)/2) = exp(−i r H), H = ½ rᵀ [[0, −1], [−1, 0]] r
         r = 0.4
-        assert np.allclose(sy.from_hamiltonian(-np.array([[0.0, 1.0], [1.0, 0.0]]), r), cv.squeezing(r), atol=1e-14)
+        assert np.allclose(
+            sy.from_hamiltonian(-np.array([[0.0, 1.0], [1.0, 0.0]]), r), cv.squeezing(r), atol=1e-14, rtol=0
+        )
 
     def test_against_fock_oracle(self, rng):
         """Two modes, random quadratic H: the oracle measures U† r U of U = exp(−i t Ĥ)."""
@@ -49,8 +51,8 @@ class TestFromHamiltonian:
         r = fd.quadratures(M, N)
         Hop = sum(0.5 * H[a, b] * (r[a] @ r[b]) for a in range(4) for b in range(4))
         S_oracle, c = fd.heisenberg_map_from_generator(-1j * t * Hop, M, N)
-        assert np.allclose(sy.from_hamiltonian(H, t), S_oracle, atol=1e-9)
-        assert np.allclose(c, 0, atol=1e-10)
+        assert np.allclose(sy.from_hamiltonian(H, t), S_oracle, atol=1e-9, rtol=0)
+        assert np.allclose(c, 0, atol=1e-10, rtol=0)
 
     @SETTINGS
     @given(seed=seeds, M=st.integers(1, 4))
@@ -62,8 +64,10 @@ class TestFromHamiltonian:
         H = H + H.T
         S1, S2, S12 = sy.from_hamiltonian(H, 0.2), sy.from_hamiltonian(H, 0.3), sy.from_hamiltonian(H, 0.5)
         assert cv.is_symplectic(S12, 1e-9)
-        assert np.allclose(S2 @ S1, S12, atol=1e-10 * np.abs(S12).max())
-        assert np.allclose(sy.from_hamiltonian(H, -0.5) @ S12, np.eye(2 * M), atol=1e-9 * np.abs(S12).max() ** 2)
+        assert np.allclose(S2 @ S1, S12, atol=1e-10 * np.abs(S12).max(), rtol=0)
+        assert np.allclose(
+            sy.from_hamiltonian(H, -0.5) @ S12, np.eye(2 * M), atol=1e-9 * np.abs(S12).max() ** 2, rtol=0
+        )
 
     @pytest.mark.parametrize(
         ("H", "exc"),
@@ -88,10 +92,10 @@ class TestPassive:
         unitary_from_passive recovers U."""
         rng = np.random.default_rng(seed)
         U = sy.random_interferometer(rng, M)
-        assert np.allclose(U.conj().T @ U, np.eye(M), atol=1e-12)
+        assert np.allclose(U.conj().T @ U, np.eye(M), atol=1e-12, rtol=0)
         S = sy.interferometer(U)
         assert sy.is_passive(S)
-        assert np.allclose(sy.unitary_from_passive(S), U, atol=1e-14)
+        assert np.allclose(sy.unitary_from_passive(S), U, atol=1e-14, rtol=0)
 
     def test_active_is_not_passive(self, rng):
         """A symplectic matrix with squeezing is not passive, has no unitary (InputError), and a matrix of odd size is
@@ -124,7 +128,7 @@ def _check_mesh(U: np.ndarray) -> None:
     c = sy.clements(U)
     assert len(c.cells) == N * (N - 1) // 2
     assert c.depth() <= N
-    assert np.allclose(np.abs(c.phases), 1.0, atol=1e-14)
+    assert np.allclose(np.abs(c.phases), 1.0, atol=1e-14, rtol=0)
     assert np.abs(c.unitary() - U).max() < 1e-12
     for m, theta, phi in c.cells:
         assert 0 <= m < N - 1 and 0 <= theta <= math.pi / 2 + 1e-15 and abs(phi) <= math.pi + 1e-15
@@ -166,7 +170,7 @@ class TestClements:
         """One cell T(θ, φ) is a phase on the first mode followed by a beam splitter, in the gate conventions."""
         theta, phi = 0.4, 1.1
         expected = cv.beamsplitter(theta, 0.0) @ cv.embed(cv.rotation(phi), [0], 2)
-        assert np.allclose(cv.interferometer(sy.mzi(theta, phi)), expected, atol=1e-15)
+        assert np.allclose(cv.interferometer(sy.mzi(theta, phi)), expected, atol=1e-15, rtol=0)
 
     @pytest.mark.parametrize("U", [np.array([[1.0, 1.0], [0.0, 1.0]]), np.ones((2, 3)), np.zeros((0, 0))])
     def test_rejects(self, U):
@@ -197,7 +201,7 @@ class TestPreparation:
         assert np.all(np.diff(p.r) <= 1e-12) and np.all(p.r >= 0)
         assert np.all(np.diff(p.nu) >= -1e-12) and np.all(p.nu >= 0.5 - 1e-12)
         for U in (p.U1, p.U2):
-            assert np.allclose(U.conj().T @ U, np.eye(s.num_modes), atol=1e-9)
+            assert np.allclose(U.conj().T @ U, np.eye(s.num_modes), atol=1e-9, rtol=0)
 
     @SETTINGS
     @given(s=states(pure=True))
@@ -210,7 +214,7 @@ class TestPreparation:
     def test_squeezed_interferometer_output(self, rng):
         """Squeezed vacua (0.3, 0.6) sent through an interferometer are recovered as r = (0.6, 0.3)."""
         s = ops.interferometer(GaussianState.squeezed([0.3, 0.6]), sy.random_interferometer(rng, 2))
-        assert np.allclose(sy.preparation(s).r, [0.6, 0.3], atol=1e-12)
+        assert np.allclose(sy.preparation(s).r, [0.6, 0.3], atol=1e-12, rtol=0)
 
 
 class TestCompleteBasis:
@@ -223,7 +227,7 @@ class TestCompleteBasis:
         f = rng.normal(size=M) + 1j * rng.normal(size=M)
         f /= np.linalg.norm(f)
         U = sy.complete_basis(f)
-        assert np.allclose(U.conj().T @ U, np.eye(M), atol=1e-12) and np.array_equal(U[:, 0], f)
+        assert np.allclose(U.conj().T @ U, np.eye(M), atol=1e-12, rtol=0) and np.array_equal(U[:, 0], f)
         alphas = rng.normal(size=M) + 1j * rng.normal(size=M)
         moved = sy.change_basis(GaussianState.coherent(alphas), U)
         assert moved.complex_moments()[0][0] == pytest.approx(np.sum(f.conj() * alphas), abs=1e-12)
@@ -262,7 +266,7 @@ class TestChangeBasis:
         alpha = 0.3 + 0.2j
         U = np.array([[1, 1], [1, -1]]) / np.sqrt(2)  # column k = mode function of b_k
         t = sy.change_basis(GaussianState.coherent([alpha, alpha]), U)
-        assert np.allclose(t.complex_moments()[0], [math.sqrt(2) * alpha, 0], atol=1e-14)
+        assert np.allclose(t.complex_moments()[0], [math.sqrt(2) * alpha, 0], atol=1e-14, rtol=0)
 
     def test_supermodes_diagonalise_a_pure_state(self, rng):
         """In the supermode basis from Bloch–Messiah, the covariance of a pure state is diag(e^{−2r},
@@ -273,14 +277,14 @@ class TestChangeBasis:
         bm = la.bloch_messiah(la.williamson(s.cov).S)
         t = sy.change_basis(s, sy.unitary_from_passive(bm.O1))
         expected = np.diag(np.concatenate([np.exp(-2 * bm.r), np.exp(2 * bm.r)]) / 2)
-        assert np.allclose(t.cov, expected, atol=1e-12)
+        assert np.allclose(t.cov, expected, atol=1e-12, rtol=0)
 
     def test_subset_of_modes(self):
         """Swapping modes 0 and 2 of a three-mode coherent state exchanges their amplitudes and leaves mode 1."""
         s = GaussianState.coherent([0.1, 0.2, 0.3])
         U = np.array([[0, 1], [1, 0]], dtype=complex)
         t = sy.change_basis(s, U, modes=[0, 2])
-        assert np.allclose(t.complex_moments()[0], [0.3, 0.2, 0.1])
+        assert np.allclose(t.complex_moments()[0], [0.3, 0.2, 0.1], rtol=0, atol=1e-12)
 
 
 # ------------------------------------------------------------------------------- ops
@@ -299,7 +303,7 @@ class TestOps:
         s = ops.displace(s, 0.2 - 0.1j, modes=1)
         s = ops.beamsplitter(s, 0.6, 0.3, modes=(0, 1))
         s = ops.rotate(s, 0.9, mode=1)
-        assert np.allclose(s.mean, d, atol=1e-10) and np.allclose(s.cov, V, atol=1e-10)
+        assert np.allclose(s.mean, d, atol=1e-10, rtol=0) and np.allclose(s.cov, V, atol=1e-10, rtol=0)
 
     def test_every_gate_is_its_matrix(self, rng):
         """Each gate function applied to a random three-mode state equals the embedded convention matrix acting on the
@@ -329,7 +333,7 @@ class TestOps:
     def test_displace_several_modes(self):
         """Displacing modes (2, 0) by (0.1i, 0.2) puts each amplitude on the named mode."""
         s = ops.displace(GaussianState.vacuum(3), [0.1j, 0.2], modes=[2, 0])
-        assert np.allclose(s.complex_moments()[0], [0.2, 0, 0.1j])
+        assert np.allclose(s.complex_moments()[0], [0.2, 0, 0.1j], rtol=0, atol=1e-12)
 
     @pytest.mark.parametrize(
         "call",

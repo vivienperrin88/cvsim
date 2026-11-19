@@ -484,7 +484,7 @@ def fig_teleport() -> None:
     tanh_exact = [
         backends.run(teleportation(float(r), math.tanh(r), alpha, u=0.0, v=0.0)).state.fidelity(inp) for r in rs
     ]
-    assert np.allclose(tanh_exact, np.exp(-(abs(alpha) ** 2) * (1 - np.tanh(rs)) ** 2), atol=1e-12)
+    assert np.allclose(tanh_exact, np.exp(-(abs(alpha) ** 2) * (1 - np.tanh(rs)) ** 2), atol=1e-12, rtol=0)
     fig, ax = plt.subplots(figsize=(4.6, 2.6))
     ax.plot(fine, 1 / (1 + np.exp(-2 * fine)), color=BLUE)
     ax.errorbar(rs, means, yerr=5 * np.array(errs), fmt="o", color=BLUE, ms=3, capsize=2)

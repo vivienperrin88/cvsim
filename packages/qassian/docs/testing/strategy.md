@@ -60,6 +60,13 @@ Every tolerance states the precision that is guaranteed, and why.
 | discretisation of a spectrum or of an integral | the measured convergence with the grid | joint spectral amplitude |
 | sampling | 5σ of the estimator, at a fixed seed and sample size | homodyne samples |
 
+Every tolerance is written out. NumPy's `allclose` and `isclose` add a relative tolerance of
+`1e-5` to the absolute one unless `rtol` is given, and `pytest.approx` uses a relative `1e-6` when
+given nothing, so a test stating `atol=1e-8` on values near one would accept errors of `1e-5`. Every
+such call passes `rtol` (usually `rtol=0`) or `rel`/`abs`; a guard test (`test_tooling.py`) scans the
+package, the tests, the tools, the book listings and the guide's examples. `math.isclose` keeps its
+default only when that default, a relative `1e-9`, is the intended tolerance.
+
 A tolerance is never loosened to make a test pass. A test that needs a larger one records the
 measured error in its docstring.
 

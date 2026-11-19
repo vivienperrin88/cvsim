@@ -138,7 +138,7 @@ class TestBehaviour:
         s = GaussianState.two_mode_squeezed(0.8)
         a = measure.homodyne(s, 0, 0.0, outcome=-1.0).state
         b = measure.homodyne(s, 0, 0.0, outcome=2.0).state
-        assert np.allclose(a.cov, b.cov) and not np.allclose(a.mean, b.mean)
+        assert np.allclose(a.cov, b.cov, rtol=0, atol=1e-12) and not np.allclose(a.mean, b.mean, rtol=0, atol=1e-12)
         # conditioning a pure state on a projective homodyne outcome leaves a pure state
         assert a.is_pure(1e-10)
 
@@ -191,7 +191,7 @@ class TestLocalOscillator:
         a = measure.homodyne_lo(s, lo, 0.3, outcome=0.2)
         b = measure.homodyne(s, 0, 0.3, outcome=0.2)
         W = a.basis[1:, :]  # the remaining mode functions, on modes 1, 2
-        assert np.allclose(a.basis[0], 0) and math.isclose(a.density, b.density, rel_tol=1e-12)
+        assert np.allclose(a.basis[0], 0, rtol=0, atol=1e-12) and math.isclose(a.density, b.density, rel_tol=1e-12)
         assert a.state.isclose(sy.change_basis(b.state, W), 1e-12)
 
     def test_lo_in_a_superposition_mode(self):
@@ -201,7 +201,7 @@ class TestLocalOscillator:
         s = GaussianState.coherent([alpha, alpha])
         res = measure.homodyne_lo(s, np.array([1, 1]) / math.sqrt(2), 0.0, outcome=0.0)
         assert math.isclose(res.mean[0], 2 * alpha.real, abs_tol=1e-14)  # b = √2 α, x_b = √2 Re b
-        assert np.allclose(res.state.complex_moments()[0], 0, atol=1e-14)  # the orthogonal mode is empty
+        assert np.allclose(res.state.complex_moments()[0], 0, atol=1e-14, rtol=0)  # the orthogonal mode is empty
 
     def test_lo_validation(self):
         """A local oscillator that is not normalised raises InputError naming the unit norm; one of the wrong length

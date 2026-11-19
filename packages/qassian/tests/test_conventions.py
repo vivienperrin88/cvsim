@@ -47,7 +47,7 @@ class TestOrdering:
     def test_omega_matches_the_commutators(self, M):
         """Ω in xxpp ordering equals the matrix of commutators [r_i, r_j]/i computed by the oracle from truncated
         operators."""
-        assert np.allclose(cv.omega(M), fd.omega_from_commutators(M, 3), atol=1e-14)
+        assert np.allclose(cv.omega(M), fd.omega_from_commutators(M, 3), atol=1e-14, rtol=0)
 
     def test_omega_example(self):
         """For one mode Ω = [[0, 1], [−1, 0]]: the sign that fixes [x, p] = i."""
@@ -104,9 +104,9 @@ class TestOrdering:
         W = cv.complex_basis(M)
         a = fd.mode_operators(M, N)
         for i in range(M):
-            assert np.allclose(sum(W[i, j] * r[j] for j in range(2 * M)), a[i], atol=1e-14)
-            assert np.allclose(sum(W[M + i, j] * r[j] for j in range(2 * M)), a[i].conj().T, atol=1e-14)
-        assert np.allclose(W.conj().T @ W, np.eye(2 * M), atol=1e-14)
+            assert np.allclose(sum(W[i, j] * r[j] for j in range(2 * M)), a[i], atol=1e-14, rtol=0)
+            assert np.allclose(sum(W[M + i, j] * r[j] for j in range(2 * M)), a[i].conj().T, atol=1e-14, rtol=0)
+        assert np.allclose(W.conj().T @ W, np.eye(2 * M), atol=1e-14, rtol=0)
 
 
 # ------------------------------------------------------------------------------- vacuum and units
@@ -114,14 +114,14 @@ class TestUnits:
     def test_vacuum_moments(self):
         """The oracle's vacuum has zero mean and covariance I/2, and ħ = 2 × the vacuum variance."""
         mean, cov = fd.moments(fd.dm(fd.vacuum(2, 6)), 2, 6)
-        assert np.allclose(mean, 0, atol=1e-14)
-        assert np.allclose(cov, cv.VACUUM_VARIANCE * np.eye(4), atol=1e-14)
+        assert np.allclose(mean, 0, atol=1e-14, rtol=0)
+        assert np.allclose(cov, cv.VACUUM_VARIANCE * np.eye(4), atol=1e-14, rtol=0)
         assert cv.HBAR == 2 * cv.VACUUM_VARIANCE
 
     def test_hbar_two_vacuum_is_identity(self):
         """Converted to ħ = 2, the vacuum covariance I/2 becomes the identity."""
         _, V = cv.convert_hbar(np.zeros(2), np.eye(2) / 2, 1, 2)
-        assert np.allclose(V, np.eye(2))
+        assert np.allclose(V, np.eye(2), rtol=0, atol=1e-12)
 
     @LIGHT
     @given(h1=st.floats(0.1, 4), h2=st.floats(0.1, 4), seed=st.integers(0, 2**32 - 1))
@@ -148,9 +148,9 @@ class TestUnits:
 
     def test_db_examples(self):
         """Half the vacuum variance is −3.01 dB, r = 1 is 8.686 dB, and the constant is 20/ln 10."""
-        assert cv.db_from_variance(0.25) == pytest.approx(-10 * math.log10(2))  # half the vacuum noise
-        assert cv.db_from_r(1.0) == pytest.approx(8.685889638)
-        assert pytest.approx(20 / math.log(10)) == cv.DB_PER_NEPER
+        assert cv.db_from_variance(0.25) == pytest.approx(-10 * math.log10(2), rel=1e-12)  # half the vacuum noise
+        assert cv.db_from_r(1.0) == pytest.approx(8.6858896380650366, rel=1e-15)  # 20/ln 10
+        assert pytest.approx(20 / math.log(10), rel=1e-12) == cv.DB_PER_NEPER
 
     @LIGHT
     @given(r=st.floats(-3, 3))
@@ -158,7 +158,9 @@ class TestUnits:
         """The squeezed variance e^{-2r}/2 is -db_from_r(r) dB below the vacuum."""
         assert cv.db_from_variance(math.exp(-2 * r) / 2) == pytest.approx(-cv.db_from_r(r), abs=1e-12)
         assert cv.r_from_db(cv.db_from_r(r)) == pytest.approx(r, abs=1e-14)
-        assert cv.variance_from_db(cv.db_from_variance(math.exp(2 * r) / 2)) == pytest.approx(math.exp(2 * r) / 2)
+        assert cv.variance_from_db(cv.db_from_variance(math.exp(2 * r) / 2)) == pytest.approx(
+            math.exp(2 * r) / 2, rel=1e-12
+        )
 
     @pytest.mark.parametrize("v", [0.0, -1.0, math.nan])
     def test_db_needs_positive_variance(self, v):
@@ -170,8 +172,8 @@ class TestUnits:
 # ------------------------------------------------------------------------------- gates: conventions vs oracle
 def _check_gate(S, U, M, N, atol=ORACLE_ATOL):
     S_oracle, c = fd.heisenberg_map(U, M, N)
-    assert np.allclose(S, S_oracle, atol=atol), np.abs(S - S_oracle).max()
-    assert np.allclose(c, 0, atol=atol)
+    assert np.allclose(S, S_oracle, atol=atol, rtol=0), np.abs(S - S_oracle).max()
+    assert np.allclose(c, 0, atol=atol, rtol=0)
     assert cv.is_symplectic(S)
 
 
@@ -185,7 +187,7 @@ class TestGates:
 
     def test_rotation_turns_the_mean_counter_clockwise(self):
         """R(π/2) sends the mean (1, 0) to (0, 1): positive angles turn x towards p."""
-        assert np.allclose(cv.rotation(math.pi / 2) @ [1.0, 0.0], [0.0, 1.0])
+        assert np.allclose(cv.rotation(math.pi / 2) @ [1.0, 0.0], [0.0, 1.0], rtol=0, atol=1e-12)
 
     @HEAVY
     @given(r=small, phi=angles)
@@ -196,7 +198,7 @@ class TestGates:
 
     def test_squeezing_example(self):
         """S(r, 0) = diag(e^{−r}, e^{r}): positive r squeezes x."""
-        assert np.allclose(cv.squeezing(0.5), np.diag([math.exp(-0.5), math.exp(0.5)]))
+        assert np.allclose(cv.squeezing(0.5), np.diag([math.exp(-0.5), math.exp(0.5)]), rtol=0, atol=1e-12)
 
     @HEAVY
     @given(theta=angles, phi=angles)
@@ -208,7 +210,7 @@ class TestGates:
     def test_beamsplitter_transmissivity(self):
         """The transmissivity of BS(θ) is cos²θ."""
         S = cv.beamsplitter(0.3)
-        assert S[0, 0] ** 2 == pytest.approx(math.cos(0.3) ** 2)
+        assert S[0, 0] ** 2 == pytest.approx(math.cos(0.3) ** 2, rel=1e-12)
 
     @HEAVY
     @given(r=st.floats(-0.4, 0.4), phi=angles)
@@ -234,16 +236,16 @@ class TestGates:
     @given(seed=st.integers(0, 2**32 - 1), M=st.integers(2, 3))
     def test_cz_graph(self, seed, M):
         """The CZ matrix of a random weighted graph on two or three modes equals the oracle's Heisenberg map of exp(i Σ
-        A_jk x_j x_k / 2), with no displacement; 1e-8 is the accuracy of expm_multiply."""
+        A_jk x_j x_k / 2), with no displacement; 1e-7 bounds the oracle's error at these cutoffs (truncation and
+        expm_multiply, measured up to 1.6e-8 over the Hypothesis examples)."""
         rng = np.random.default_rng(seed)
         A = rng.uniform(-0.5, 0.5, size=(M, M))
         A = (A + A.T) / 2
-        # three modes need a large cutoff: U is applied to 1 + 2M vectors only (expm_multiply, whose
-        # own accuracy is ~1e-9 here, hence the looser tolerance)
+        # three modes need a large cutoff: U is applied to 1 + 2M vectors only (expm_multiply)
         N = 20 if M == 2 else 14
         S_oracle, c = fd.heisenberg_map_from_generator(fd.cz_generator(A, N), M, N)
-        assert np.allclose(cv.cz(A), S_oracle, atol=1e-8), np.abs(cv.cz(A) - S_oracle).max()
-        assert np.allclose(c, 0, atol=1e-8)
+        assert np.allclose(cv.cz(A), S_oracle, atol=1e-7, rtol=0), np.abs(cv.cz(A) - S_oracle).max()
+        assert np.allclose(c, 0, atol=1e-8, rtol=0)
 
     def test_dense_and_generator_routes_agree(self):
         """The oracle's two ways to measure a Heisenberg map, from the dense unitary and from its generator, agree: a
@@ -251,7 +253,7 @@ class TestGates:
         A = np.array([[0.1, 0.4], [0.4, -0.2]])
         S1, _ = fd.heisenberg_map(fd.cz(A, 16), 2, 16)
         S2, _ = fd.heisenberg_map_from_generator(fd.cz_generator(A, 16), 2, 16)
-        assert np.allclose(S1, S2, atol=1e-8)
+        assert np.allclose(S1, S2, atol=1e-8, rtol=0)
 
     def test_cz_two_modes_is_exp_i_g_xa_xb(self):
         """CZ(g) on two modes adds g x_b to p_a and g x_a to p_b, and equals exp(i g x_a x_b) in the oracle."""
@@ -278,7 +280,7 @@ class TestGates:
     def test_fourier_is_rotation_by_plus_pi_over_two(self):
         """The Fourier gate is R(+π/2): x goes to −p and p to x in the Heisenberg picture, as in the oracle."""
         F = cv.fourier()
-        assert np.allclose(F, cv.rotation(math.pi / 2), atol=1e-15)
+        assert np.allclose(F, cv.rotation(math.pi / 2), atol=1e-15, rtol=0)
         _check_gate(F, fd.rotation(math.pi / 2, 1, 10), 1, 10)
         # Heisenberg picture: U† x U = −p (row 0 of S), U† p U = x
         assert np.array_equal(F[0], [0.0, -1.0]) and np.array_equal(F[1], [1.0, 0.0])
@@ -290,12 +292,12 @@ class TestGates:
         oracle's displacement operator."""
         alpha = complex(re, im)
         S, c = fd.heisenberg_map(fd.displacement(alpha, 1, 40), 1, 40)
-        assert np.allclose(S, np.eye(2), atol=ORACLE_ATOL)
-        assert np.allclose(c, cv.displacement_vector(alpha), atol=ORACLE_ATOL)
+        assert np.allclose(S, np.eye(2), atol=ORACLE_ATOL, rtol=0)
+        assert np.allclose(c, cv.displacement_vector(alpha), atol=ORACLE_ATOL, rtol=0)
 
     def test_displacement_of_several_modes(self):
         """The displacement vector of (1, 2i) is √2 (1, 0, 0, 2) in xxpp ordering."""
-        assert np.allclose(cv.displacement_vector([1, 2j]), math.sqrt(2) * np.array([1, 0, 0, 2]))
+        assert np.allclose(cv.displacement_vector([1, 2j]), math.sqrt(2) * np.array([1, 0, 0, 2]), rtol=0, atol=1e-12)
 
     @HEAVY
     @given(s=st.floats(-1, 1), t=st.floats(-1, 1))
@@ -305,16 +307,16 @@ class TestGates:
         N = 40
         x, p = fd.quadratures(1, N)
         S, c = fd.heisenberg_map(sla.expm(-1j * s * p) @ sla.expm(1j * t * x), 1, N)
-        assert np.allclose(S, np.eye(2), atol=ORACLE_ATOL)
-        assert np.allclose(c, [s, t], atol=ORACLE_ATOL)
-        assert np.allclose(cv.displacement_vector(cv.alpha_from_shift(s, t)), [s, t], atol=1e-15)
+        assert np.allclose(S, np.eye(2), atol=ORACLE_ATOL, rtol=0)
+        assert np.allclose(c, [s, t], atol=ORACLE_ATOL, rtol=0)
+        assert np.allclose(cv.displacement_vector(cv.alpha_from_shift(s, t)), [s, t], atol=1e-15, rtol=0)
 
     def test_shift_and_alpha_are_inverse(self):
         """shift_from_alpha inverts alpha_from_shift: α = (dx + i dp)/√2, and a heterodyne outcome α = 1 has
         quadratures (√2, 0)."""
-        assert cv.alpha_from_shift(1.0, -2.0) == pytest.approx((1 - 2j) / math.sqrt(2))
-        assert cv.shift_from_alpha(cv.alpha_from_shift(0.3, -0.7)) == pytest.approx((0.3, -0.7))
-        assert cv.shift_from_alpha(1.0) == pytest.approx((math.sqrt(2), 0.0))
+        assert cv.alpha_from_shift(1.0, -2.0) == pytest.approx((1 - 2j) / math.sqrt(2), rel=1e-12)
+        assert cv.shift_from_alpha(cv.alpha_from_shift(0.3, -0.7)) == pytest.approx((0.3, -0.7), rel=1e-12)
+        assert cv.shift_from_alpha(1.0) == pytest.approx((math.sqrt(2), 0.0), rel=1e-12)
 
     @pytest.mark.parametrize(
         "call",
@@ -388,7 +390,7 @@ class TestGates:
         """The matrix of a random interferometer is symplectic and orthogonal: passive optics conserve
         photon number."""
         S = cv.interferometer(_random_unitary(np.random.default_rng(seed), n))
-        assert cv.is_symplectic(S) and np.allclose(S @ S.T, np.eye(2 * n), atol=1e-12)
+        assert cv.is_symplectic(S) and np.allclose(S @ S.T, np.eye(2 * n), atol=1e-12, rtol=0)
 
     @pytest.mark.parametrize("bad", [np.eye(3), np.ones((2, 2, 2)), np.zeros((0, 0)), 2 * np.eye(2)])
     def test_is_symplectic_negative_cases(self, bad):
@@ -399,7 +401,7 @@ class TestGates:
         """Embedding a gate on chosen modes: the right entries are filled, the rest is the identity, the result is
         symplectic, and a size mismatch raises ShapeError."""
         S = cv.embed(cv.squeezing(0.3), [1], 3)
-        assert S.shape == (6, 6) and S[1, 1] == pytest.approx(math.exp(-0.3)) and S[0, 0] == 1
+        assert S.shape == (6, 6) and S[1, 1] == pytest.approx(math.exp(-0.3), rel=1e-12) and S[0, 0] == 1
         assert cv.is_symplectic(cv.embed(cv.beamsplitter(0.4, 0.2), [2, 0], 3))
         with pytest.raises(ShapeError):
             cv.embed(np.eye(4), [0], 2)
@@ -415,7 +417,7 @@ class TestSqueezedVacuum:
         N = 60
         _, V = fd.moments(fd.dm(fd.squeezing(r, phi, 1, N) @ fd.vacuum(1, N)), 1, N)
         S = cv.squeezing(r, phi)
-        assert np.allclose(V, S @ S.T / 2, atol=ORACLE_ATOL)
+        assert np.allclose(V, S @ S.T / 2, atol=ORACLE_ATOL, rtol=0)
         u = cv.homodyne_vector(phi / 2)
         assert u @ V @ u == pytest.approx(math.exp(-2 * r) / 2, abs=ORACLE_ATOL)
 
@@ -424,8 +426,9 @@ class TestHomodyne:
     @HEAVY
     @given(phi=angles, re=st.floats(-1, 1), im=st.floats(-1, 1))
     def test_density_of_x_phi(self, phi, re, im):
-        """The oracle density of x_φ is Gaussian with mean u·μ and variance uᵀVu, u = homodyne_vector(φ)."""
-        N = 40
+        """The oracle density of x_φ is Gaussian with mean u·μ and variance uᵀVu, u = homodyne_vector(φ); the truncation
+        error at cutoff 60 is below 1e-10 (measured: 2.4e-7 at 40, 3.2e-9 at 50, 2.5e-11 at 60)."""
+        N = 60
         state = fd.squeezing(0.3, 0.7, 1, N) @ fd.coherent([complex(re, im)], N)
         rho = fd.dm(state)
         mean, V = fd.moments(rho, 1, N)
@@ -433,7 +436,7 @@ class TestHomodyne:
         q = np.linspace(-4, 4, 9)
         mu, var = u @ mean, u @ V @ u
         expected = np.exp(-((q - mu) ** 2) / (2 * var)) / np.sqrt(2 * np.pi * var)
-        assert np.allclose(fd.homodyne_density(rho, phi, q, N), expected, atol=1e-8)
+        assert np.allclose(fd.homodyne_density(rho, phi, q, N), expected, atol=1e-8, rtol=0)
 
     def test_x_phi_is_x_after_rotating_by_minus_phi(self):
         """In the oracle, the density of x_φ equals the density of x after rotating the state by −φ."""
@@ -441,11 +444,13 @@ class TestHomodyne:
         rho = fd.dm(fd.coherent([0.4 + 0.8j], N))
         R = fd.rotation(-phi, 1, N)
         q = np.linspace(-3, 3, 7)
-        assert np.allclose(fd.homodyne_density(rho, phi, q, N), fd.homodyne_density(R @ rho @ R.conj().T, 0, q, N))
+        assert np.allclose(
+            fd.homodyne_density(rho, phi, q, N), fd.homodyne_density(R @ rho @ R.conj().T, 0, q, N), rtol=0, atol=1e-12
+        )
 
     def test_x_at_pi_over_two_is_p(self):
         """The homodyne quadrature at φ = π/2 is p."""
-        assert np.allclose(cv.homodyne_vector(math.pi / 2), [0, 1], atol=1e-16)
+        assert np.allclose(cv.homodyne_vector(math.pi / 2), [0, 1], atol=1e-16, rtol=0)
 
 
 class TestLoss:
@@ -459,8 +464,8 @@ class TestLoss:
         mean, V = fd.moments(rho, 1, N)
         m2, V2 = fd.moments(fd.apply_kraus(rho, fd.loss_kraus(eta, N), 1, N), 1, N)
         X, Y = cv.loss_xy(eta)
-        assert np.allclose(m2, X @ mean, atol=ORACLE_ATOL)
-        assert np.allclose(V2, X @ V @ X.T + Y, atol=ORACLE_ATOL)
+        assert np.allclose(m2, X @ mean, atol=ORACLE_ATOL, rtol=0)
+        assert np.allclose(V2, X @ V @ X.T + Y, atol=ORACLE_ATOL, rtol=0)
 
     def test_lindblad_loss_is_the_channel_with_eta_exp_minus_kappa_t(self):
         """In the oracle, integrating the Lindblad equation of loss for a time t equals the Kraus map
@@ -468,13 +473,13 @@ class TestLoss:
         N, kappa, t = 14, 0.8, 0.9
         rho = fd.dm(fd.coherent([0.7 + 0.3j], N))
         out = fd.lindblad_loss(rho, kappa, t, N)
-        assert np.allclose(out, fd.apply_kraus(rho, fd.loss_kraus(math.exp(-kappa * t), N), 1, N), atol=1e-10)
+        assert np.allclose(out, fd.apply_kraus(rho, fd.loss_kraus(math.exp(-kappa * t), N), 1, N), atol=1e-10, rtol=0)
 
     @pytest.mark.parametrize(("eta", "nbar"), [(0.7, 0.3), (0.2, 1.5), (1.0, 2.0)])
     def test_thermal_loss_is_a_beamsplitter_with_a_thermal_environment(self, eta, nbar):
-        """Thermal loss equals a beam splitter with a thermal state on the other port, traced out in the oracle; 1e-6 is
-        the truncation of the thermal tail."""
-        N = 30  # the thermal tail (n̄/(1+n̄))^N and the beam splitter's cutoff stay below 1e-6
+        """Thermal loss equals a beam splitter with a thermal state on the other port, traced out in the oracle; 1e-6
+        bounds the truncation (measured at n̄ = 1.5: 5.8e-6 at cutoff 30, 4.6e-8 at 40, 3.4e-10 at 50)."""
+        N = 40
         sys = fd.dm(fd.coherent([0.5], N))
         p = (nbar / (1 + nbar)) ** np.arange(N) / (1 + nbar)
         env = np.diag(p / p.sum()).astype(complex)
@@ -484,8 +489,8 @@ class TestLoss:
         mean, V = fd.moments(reduced, 1, N)
         X, Y = cv.loss_xy(eta, nbar)
         m0, V0 = fd.moments(sys, 1, N)
-        assert np.allclose(mean, X @ m0, atol=1e-6)
-        assert np.allclose(V, X @ V0 @ X.T + Y, atol=1e-6)
+        assert np.allclose(mean, X @ m0, atol=1e-6, rtol=0)
+        assert np.allclose(V, X @ V0 @ X.T + Y, atol=1e-6, rtol=0)
 
     @pytest.mark.parametrize(("eta", "nbar"), [(-0.1, 0), (1.1, 0), (0.5, -1), (math.nan, 0)])
     def test_rejects(self, eta, nbar):
@@ -500,7 +505,7 @@ class TestOracle:
         """The oracle's coherent ket from its series equals its displacement operator applied to vacuum."""
         N = 30
         assert np.allclose(
-            fd.coherent([0.5 - 0.3j], N), fd.displacement(0.5 - 0.3j, 1, N) @ fd.vacuum(1, N), atol=1e-10
+            fd.coherent([0.5 - 0.3j], N), fd.displacement(0.5 - 0.3j, 1, N) @ fd.vacuum(1, N), atol=1e-10, rtol=0
         )
 
     def test_fock_ket(self):
@@ -513,14 +518,14 @@ class TestOracle:
         q = np.linspace(-12, 12, 4001)
         psi = fd.hermite_functions(8, q)
         G = psi @ psi.T * (q[1] - q[0])
-        assert np.allclose(G, np.eye(8), atol=1e-10)
-        assert np.allclose(fd.hermite_functions(1, q), psi[:1])
+        assert np.allclose(G, np.eye(8), atol=1e-10, rtol=0)
+        assert np.allclose(fd.hermite_functions(1, q), psi[:1], rtol=0, atol=1e-12)
 
     def test_wigner_of_vacuum_and_one_photon(self):
         """The oracle's Wigner function is 1/π at the origin for vacuum, −1/π for one photon, and
         e^{−x²}/π for vacuum."""
         N = 20
-        assert fd.wigner(fd.dm(fd.vacuum(1, N)), 0, 0, N) == pytest.approx(1 / math.pi)
-        assert fd.wigner(fd.dm(fd.fock([1], N)), 0, 0, N) == pytest.approx(-1 / math.pi)
+        assert fd.wigner(fd.dm(fd.vacuum(1, N)), 0, 0, N) == pytest.approx(1 / math.pi, rel=1e-12)
+        assert fd.wigner(fd.dm(fd.fock([1], N)), 0, 0, N) == pytest.approx(-1 / math.pi, rel=1e-12)
         x = 0.7
         assert fd.wigner(fd.dm(fd.vacuum(1, N)), x, 0, N) == pytest.approx(math.exp(-(x**2)) / math.pi, abs=1e-10)

@@ -72,7 +72,7 @@ def assert_states_agree(a: Result, b: Result, atol: float) -> None:
     sa, sb = a.state, b.state
     ma, Va = (sa.mean, sa.cov) if not isinstance(sa, FockState) else sa.moments()
     mb, Vb = (sb.mean, sb.cov) if not isinstance(sb, FockState) else sb.moments()
-    assert np.allclose(ma, mb, atol=atol) and np.allclose(Va, Vb, atol=atol)
+    assert np.allclose(ma, mb, atol=atol, rtol=0) and np.allclose(Va, Vb, atol=atol, rtol=0)
     for oa, ob in zip(a.outcomes, b.outcomes):
         assert oa.op_index == ob.op_index and oa.name == ob.name
         assert abs(complex(oa.value) - complex(ob.value)) < 1e-12
@@ -141,8 +141,8 @@ def test_kerr_on_a_coherent_state():
     st = FockBackend(40).run(Program(1) >> op("Coherent", 0, alpha=alpha) >> op("Kerr", 0, kappa=kappa)).state
     mean, _ = st.moments()
     a = alpha * cmath.exp(1j * kappa) * cmath.exp(abs(alpha) ** 2 * (cmath.exp(2j * kappa) - 1))
-    assert np.allclose(mean, math.sqrt(2) * np.array([a.real, a.imag]), atol=1e-12)
-    assert np.allclose(st.mean_photons(), alpha**2, atol=1e-12)  # Kerr keeps the photon distribution
+    assert np.allclose(mean, math.sqrt(2) * np.array([a.real, a.imag]), atol=1e-12, rtol=0)
+    assert np.allclose(st.mean_photons(), alpha**2, atol=1e-12, rtol=0)  # Kerr keeps the photon distribution
 
 
 def test_fock_state_helpers():
@@ -151,7 +151,7 @@ def test_fock_state_helpers():
     st = FockBackend(8).run(Program(2) >> op("Fock", 0, n=1) >> op("Thermal", 1, nbar=0.05)).state
     assert repr(st).startswith("FockState(modes=2, cutoff=8")
     assert math.isclose(st.reduce([0]).purity(), 1.0) and st.reduce([1, 0]).num_modes == 2
-    assert np.allclose(st.reduce([1, 0]).mean_photons()[::-1], st.mean_photons())
+    assert np.allclose(st.reduce([1, 0]).mean_photons()[::-1], st.mean_photons(), rtol=0, atol=1e-12)
     with pytest.raises(InputError):
         st.reduce([0, 0])
     with pytest.raises(InputError):
@@ -186,7 +186,7 @@ def test_sampling_is_reproducible_and_distributed_correctly():
     # (relative standard deviation √(2/(N − 1)))
     assert abs(draws.mean()) < 5 * math.sqrt(var / draws.size)
     assert abs(draws.var() / var - 1) < 5 * math.sqrt(2 / (draws.size - 1))
-    assert exact.log_density == pytest.approx(math.log(exact.outcomes[0].density))
+    assert exact.log_density == pytest.approx(math.log(exact.outcomes[0].density), rel=1e-12)
 
 
 def test_quadrature_shifts_on_every_engine():
@@ -200,10 +200,12 @@ def test_quadrature_shifts_on_every_engine():
             (m0, V0), (m1, V1) = before.moments(), after.moments()
         else:
             (m0, V0), (m1, V1) = (before.mean, before.cov), (after.mean, after.cov)
-        assert np.allclose(m1 - m0, [0.25, -0.4], atol=1e-9)
-        assert np.allclose(V1, V0, atol=1e-9)
+        assert np.allclose(m1 - m0, [0.25, -0.4], atol=1e-9, rtol=0)
+        assert np.allclose(V1, V0, atol=1e-9, rtol=0)
     ledger = GaussianBackend().run(shifted).ledger
-    assert [c.component for c in ledger.contributions] == [] and np.allclose(ledger.state.mean, [0.25, -0.4])
+    assert [c.component for c in ledger.contributions] == [] and np.allclose(
+        ledger.state.mean, [0.25, -0.4], rtol=0, atol=1e-12
+    )
 
 
 def test_ledger_and_modes():
@@ -229,7 +231,7 @@ def test_measuring_everything_and_preparing_again():
         assert all(o.postselected for o in res.outcomes)
     q = p >> op("Coherent", 1, alpha=0.3)
     res = GaussianBackend().run(q)
-    assert res.modes == (1,) and np.allclose(res.state.complex_moments()[0], [0.3])
+    assert res.modes == (1,) and np.allclose(res.state.complex_moments()[0], [0.3], rtol=0, atol=1e-12)
 
 
 # ------------------------------------------------------------------------------- refusals

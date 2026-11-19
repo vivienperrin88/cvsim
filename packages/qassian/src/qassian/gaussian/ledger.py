@@ -165,7 +165,7 @@ class NoiseLedger:
             raise InputError(f"expected a GaussianChannel, got {type(channel).__name__}")
         X = channel.X
         g = float(X[0, 0]) ** 2
-        eta = g if g < 1.0 and np.allclose(X, math.sqrt(g) * np.eye(X.shape[0]), atol=1e-14) else None
+        eta = g if g < 1.0 and np.allclose(X, math.sqrt(g) * np.eye(X.shape[0]), rtol=0, atol=1e-14) else None
         step = _Step("channel", component, kind, self._modes(modes, channel.num_modes), channel, transmissivity=eta)
         return NoiseLedger(self.initial, (*self.steps, step))
 

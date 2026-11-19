@@ -26,8 +26,8 @@ fock = backends.run(program, "fock", cutoff=30)  # no phase-space shortcut at al
 assert gauss.modes == (0,)  # the probe was measured and consumed
 assert other.state.isclose(gauss.state, atol=1e-11)
 mean, cov = fock.state.moments()
-assert np.allclose(mean, gauss.state.mean, atol=1e-8)
-assert np.allclose(cov, gauss.state.cov, atol=1e-8)
+assert np.allclose(mean, gauss.state.mean, atol=1e-8, rtol=0)
+assert np.allclose(cov, gauss.state.cov, atol=1e-8, rtol=0)
 assert math.isclose(fock.outcomes[0].density, gauss.outcomes[0].density, rel_tol=1e-8)
 
 # a program that only prepares, applies gates and channels also returns its noise ledger

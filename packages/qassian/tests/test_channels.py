@@ -95,21 +95,28 @@ class TestIdentities:
         th, r, nbar = 0.5, 0.4, 0.7
         bs = C.from_ancilla(sy.beamsplitter(th), GaussianState.thermal(nbar))
         loss = C.loss(math.cos(th) ** 2, nbar)
-        assert np.allclose(np.abs(bs.X), loss.X, atol=1e-14) and np.allclose(bs.Y, loss.Y, atol=1e-14)
+        assert np.allclose(np.abs(bs.X), loss.X, atol=1e-14, rtol=0) and np.allclose(bs.Y, loss.Y, atol=1e-14, rtol=0)
         amp = C.from_ancilla(sy.two_mode_squeezing(r), GaussianState.vacuum(1))
-        assert np.allclose(amp.Y, C.amplifier(math.cosh(r) ** 2).Y, atol=1e-14)
+        assert np.allclose(amp.Y, C.amplifier(math.cosh(r) ** 2).Y, atol=1e-14, rtol=0)
         shifted = C.from_ancilla(sy.beamsplitter(th), GaussianState.coherent(0.5))
-        assert np.allclose(shifted.c, sy.beamsplitter(th)[np.ix_([0, 2], [1, 3])] @ GaussianState.coherent(0.5).mean)
+        assert np.allclose(
+            shifted.c,
+            sy.beamsplitter(th)[np.ix_([0, 2], [1, 3])] @ GaussianState.coherent(0.5).mean,
+            rtol=0,
+            atol=1e-12,
+        )
 
     def test_compositions(self):
         """Losses multiply, loss 1/G then gain G is additive noise G − 1, and composition is associative."""
-        assert np.allclose(C.loss(0.8).then(C.loss(0.5)).Y, C.loss(0.4).Y)
+        assert np.allclose(C.loss(0.8).then(C.loss(0.5)).Y, C.loss(0.4).Y, rtol=0, atol=1e-12)
         G = 1.7  # loss 1/G then gain G: pure additive noise G − 1
         both = C.loss(1 / G).then(C.amplifier(G))
-        assert np.allclose(both.X, np.eye(2)) and np.allclose(both.Y, (G - 1) * np.eye(2))
+        assert np.allclose(both.X, np.eye(2), rtol=0, atol=1e-12) and np.allclose(
+            both.Y, (G - 1) * np.eye(2), rtol=0, atol=1e-12
+        )
         a, b, c = C.loss(0.7, 0.2), C.from_symplectic(sy.squeezing(0.3, 0.4)), C.additive_noise(0.05)
         left, right = a.then(b).then(c), a.then(b.then(c))
-        assert np.allclose(left.X, right.X) and np.allclose(left.Y, right.Y)
+        assert np.allclose(left.X, right.X, rtol=0, atol=1e-12) and np.allclose(left.Y, right.Y, rtol=0, atol=1e-12)
 
     def test_transfer_matrix(self, rng):
         """A diagonal transfer matrix gives noise (1 − η)/2 per mode, a unitary one a unitary channel, and one with gain
@@ -117,7 +124,7 @@ class TestIdentities:
         etas = np.array([0.3, 0.9])
         T = np.diag(np.sqrt(etas))
         ch = C.from_transfer(T)
-        assert np.allclose(ch.Y, np.diag(np.concatenate([1 - etas, 1 - etas]) / 2))
+        assert np.allclose(ch.Y, np.diag(np.concatenate([1 - etas, 1 - etas]) / 2), rtol=0, atol=1e-12)
         U = sy.random_interferometer(rng, 3)
         assert C.from_transfer(U).is_unitary(1e-12)
         with pytest.raises(PhysicalityError):
@@ -247,7 +254,7 @@ class TestLedger:
             out = led.state
             scale = max(1.0, float(np.abs(out.cov).max()))
             assert out.isclose(direct, 1e-11 * scale)
-            assert np.allclose(led.signal + led.added_noise(), out.cov, atol=1e-12 * scale)
+            assert np.allclose(led.signal + led.added_noise(), out.cov, atol=1e-12 * scale, rtol=0)
             for c in led.contributions:  # every carried-forward noise is a covariance
                 assert np.linalg.eigvalsh(c.cov).min() >= -1e-12 * scale
             rows = led.budget(0, 0.3)
@@ -262,9 +269,9 @@ class TestLedger:
             led = led.channel(C.loss(eta), 0, f"L{k}", "loss")
         for k, c in enumerate(led.contributions):
             later = math.prod(etas[k + 1 :])
-            assert np.allclose(c.cov, later * (1 - etas[k]) / 2 * np.eye(2), atol=1e-15)
-        assert led.transmissivities() == pytest.approx({"L0": 0.9, "L1": 0.95, "L2": 0.92})
-        assert np.allclose(led.signal, math.prod(etas) * GaussianState.squeezed(1.0).cov)
+            assert np.allclose(c.cov, later * (1 - etas[k]) / 2 * np.eye(2), atol=1e-15, rtol=0)
+        assert led.transmissivities() == pytest.approx({"L0": 0.9, "L1": 0.95, "L2": 0.92}, rel=1e-12)
+        assert np.allclose(led.signal, math.prod(etas) * GaussianState.squeezed(1.0).cov, rtol=0, atol=1e-12)
 
     def test_budget_units_grouping_and_what_if(self):
         """A 10 dB squeezer with three losses and electronic noise: variances in shot-noise units and ħ = 1 units,
@@ -292,7 +299,9 @@ class TestLedger:
             .channel(C.loss(0.95), 0, "propagation", "loss")
             .channel(C.loss(0.92), 0, "detector QE", "loss")
         )
-        assert recovered["electronics"] == pytest.approx(10 * math.log10(led.state.cov[0, 0] / manual.state.cov[0, 0]))
+        assert recovered["electronics"] == pytest.approx(
+            10 * math.log10(led.state.cov[0, 0] / manual.state.cov[0, 0]), rel=1e-12
+        )
 
     def test_phase_entries_are_flagged_and_warn(self):
         """A phase-diffusion entry is marked approximate, of kind phase, warns when read, and adds noise on p for a real
@@ -311,7 +320,7 @@ class TestLedger:
             .gate(sy.beamsplitter(math.pi / 4), [0, 1], "50:50")
         )
         C0 = led.contributions[0].cov
-        assert np.allclose(np.diag(C0), 0.05)  # half on each mode
+        assert np.allclose(np.diag(C0), 0.05, rtol=0, atol=1e-12)  # half on each mode
 
     @pytest.mark.parametrize(
         "call",
@@ -366,8 +375,8 @@ class TestConstructionErrors:
         """``apply_channel``: loss η takes |α⟩ to |√η α⟩, still at the vacuum covariance."""
         eta, alpha = 0.36, 0.8 - 0.3j
         out = channels.apply_channel(GaussianState.coherent(alpha), C.loss(eta))
-        assert np.allclose(out.mean, math.sqrt(eta) * cv.displacement_vector(alpha), atol=1e-14)
-        assert np.allclose(out.cov, 0.5 * np.eye(2), atol=1e-14)
+        assert np.allclose(out.mean, math.sqrt(eta) * cv.displacement_vector(alpha), atol=1e-14, rtol=0)
+        assert np.allclose(out.cov, 0.5 * np.eye(2), atol=1e-14, rtol=0)
 
 
 def test_transmissivities_list_only_loss_like_steps():
