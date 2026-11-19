@@ -15,7 +15,7 @@ modes = jsa.supermodes(pump, crystal)  # grid chosen automatically
 s = modes.coefficients
 assert math.isclose(float(np.sum(s**2)), 1.0)
 assert abs(modes.schmidt_number - 21.71) < 0.01  # about 22 squeezed modes
-assert np.allclose(modes.modes.conj().T @ modes.modes, np.eye(modes.kept), atol=1e-9)
+assert np.allclose(modes.modes.conj().T @ modes.modes, np.eye(modes.kept), atol=1e-9, rtol=0)
 
 # synchronously pumped OPO: 76 MHz cavity, T = 20 %, 1 % other losses, half-way to threshold
 opo = sources.SPOPO.from_cavity(modes, transmission=0.20, loss=0.01, pump=0.5)

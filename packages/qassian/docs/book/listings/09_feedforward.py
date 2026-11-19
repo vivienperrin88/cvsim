@@ -40,4 +40,4 @@ assert len(outcomes) == 5  # five different outcomes, one state
 # unit gain: the output depends on the outcomes at finite squeezing
 a = backends.run(teleport(1.0), rng=np.random.default_rng(1)).state
 b = backends.run(teleport(1.0), rng=np.random.default_rng(2)).state
-assert not np.allclose(a.mean, b.mean)
+assert not np.allclose(a.mean, b.mean, rtol=0, atol=1e-12)

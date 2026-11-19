@@ -57,8 +57,8 @@ assert math.isclose(2 * out.cov[0, 0], eta * math.exp(-2 * r) + 1 - eta)
 
 # two losses compose into one of transmissivity 0.9 * 0.8
 both = GaussianChannel.loss(0.9).then(GaussianChannel.loss(0.8))
-assert np.allclose(both.X, math.sqrt(0.72) * np.eye(2))
-assert np.allclose(both.Y, 0.5 * (1 - 0.72) * np.eye(2))
+assert np.allclose(both.X, math.sqrt(0.72) * np.eye(2), rtol=0, atol=1e-12)
+assert np.allclose(both.Y, 0.5 * (1 - 0.72) * np.eye(2), rtol=0, atol=1e-12)
 
 # attenuation without the vacuum it must bring is not a channel
 try:

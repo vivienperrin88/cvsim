@@ -43,7 +43,7 @@ from qassian.gaussian import GaussianState
 
 r = 0.5
 state = GaussianState.squeezed(r)
-assert np.allclose(np.diag(state.cov), [math.exp(-2 * r) / 2, math.exp(2 * r) / 2])
+assert np.allclose(np.diag(state.cov), [math.exp(-2 * r) / 2, math.exp(2 * r) / 2], rtol=0, atol=1e-12)
 assert state.is_pure()
 assert math.isclose(state.mean_photons()[0], math.sinh(r) ** 2)
 

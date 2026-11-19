@@ -84,7 +84,7 @@ fock = backends.run(program, "fock", cutoff=30)
 assert gauss.modes == (0,)  # the probe was consumed
 assert other.state.isclose(gauss.state, atol=1e-11)
 mean, cov = fock.state.moments()
-assert np.allclose(cov, gauss.state.cov, atol=1e-8)
+assert np.allclose(cov, gauss.state.cov, atol=1e-8, rtol=0)
 
 # a program without measurement comes back with its noise budget
 lossy = ir.Program(1) >> ir.op("Squeezed", 0, r=0.5) >> ir.op("Loss", 0, eta=0.8, component="fibre")

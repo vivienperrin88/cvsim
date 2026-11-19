@@ -12,7 +12,7 @@ epr = GaussianState.two_mode_squeezed(r)
 
 # photon-number distribution of both modes: only the diagonal n = m is populated
 p = photon.pnr_distribution(epr, [0, 1], cutoff=6)
-assert np.allclose(np.diag(p), (1 - lam2) * lam2 ** np.arange(6))
+assert np.allclose(np.diag(p), (1 - lam2) * lam2 ** np.arange(6), rtol=0, atol=1e-12)
 assert math.isclose(p[1, 2], 0.0, abs_tol=1e-14)
 
 # ideal herald on one click of mode 1: mode 0 is exactly |1>

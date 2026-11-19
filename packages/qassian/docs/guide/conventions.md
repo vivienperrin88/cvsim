@@ -51,11 +51,11 @@ from qassian.core import units as u
 
 # S(r, 0) squeezes x: diag(exp(-r), exp(r)); it is symplectic
 S = cv.squeezing(0.5)
-assert np.allclose(S, np.diag([math.exp(-0.5), math.exp(0.5)]))
+assert np.allclose(S, np.diag([math.exp(-0.5), math.exp(0.5)]), rtol=0, atol=1e-12)
 assert cv.is_symplectic(S)
 
 # the squeezing angle turns at half the phase: S(r, pi) squeezes p
-assert np.allclose(cv.squeezing(0.5, math.pi), np.diag([math.exp(0.5), math.exp(-0.5)]))
+assert np.allclose(cv.squeezing(0.5, math.pi), np.diag([math.exp(0.5), math.exp(-0.5)]), rtol=0, atol=1e-12)
 
 # three units for the same variance: internal, shot-noise units, decibels
 v = 0.5 * math.exp(-2 * 0.5)
@@ -65,7 +65,7 @@ assert math.isclose(cv.db_from_r(1.0), 20 / math.log(10))  # 8.686 dB per neper
 
 # a covariance from a library that uses hbar = 2 is twice ours
 mean, cov = cv.convert_hbar(np.zeros(2), np.eye(2), hbar_from=2.0, hbar_to=1.0)
-assert np.allclose(cov, np.eye(2) / 2)
+assert np.allclose(cov, np.eye(2) / 2, rtol=0, atol=1e-12)
 
 # laboratory units: a 2 nm bandwidth at 397.5 nm, and 0.2 dB/cm as an attenuation coefficient
 assert math.isclose(u.angular_bandwidth(2 * u.NM, 397.5 * u.NM) / 1e12, 23.8427, rel_tol=1e-5)

@@ -47,7 +47,7 @@ assert math.isclose(pair.log_negativity([0]), 2 * r / math.log(2))
 
 # its Bloch-Messiah form recovers the two squeezers
 recipe = sy.preparation(pair)
-assert np.allclose(recipe.r, [r, r])
+assert np.allclose(recipe.r, [r, r], rtol=0, atol=1e-12)
 assert recipe.state().isclose(pair, atol=1e-9)
 
 # the same state in the basis of its supermodes is a product of squeezed states
@@ -55,13 +55,13 @@ product = sy.change_basis(pair, recipe.U1)
 assert math.isclose(product.log_negativity([0]), 0.0, abs_tol=1e-9)
 
 # a quadratic Hamiltonian: H = -I generates the rotation R(t)
-assert np.allclose(sy.from_hamiltonian(-np.eye(2), 0.3), sy.rotation(0.3))
+assert np.allclose(sy.from_hamiltonian(-np.eye(2), 0.3), sy.rotation(0.3), rtol=0, atol=1e-12)
 
 # an interferometer as a Clements mesh
 U = sy.random_interferometer(np.random.default_rng(1), 4)
 mesh = sy.clements(U)
 assert len(mesh.cells) == 6 and mesh.depth() == 4
-assert np.allclose(mesh.unitary(), U)
+assert np.allclose(mesh.unitary(), U, rtol=0, atol=1e-12)
 
 # Williamson: the symplectic eigenvalues of a lossy squeezed state
 nu = linalg.symplectic_eigenvalues(np.diag([0.3, 1.2]))
