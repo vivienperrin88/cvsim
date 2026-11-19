@@ -23,7 +23,7 @@ Example
 >>> nu, S, groups = linalg.williamson(V)
 >>> nu.round(6)
 array([0.75])
->>> bool(np.allclose(S @ np.diag([0.75, 0.75]) @ S.T, V))
+>>> bool(np.allclose(S @ np.diag([0.75, 0.75]) @ S.T, V, rtol=0, atol=1e-12))
 True
 """
 

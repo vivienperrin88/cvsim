@@ -44,7 +44,7 @@ def _square(A: npt.ArrayLike, name: str) -> np.ndarray:
 
 def _symmetric(A: npt.ArrayLike, name: str) -> np.ndarray:
     M = _square(A, name)
-    if not np.allclose(M, M.T, atol=1e-12 * max(1.0, float(np.abs(M).max(initial=0.0)))):
+    if not np.allclose(M, M.T, rtol=0, atol=1e-12 * max(1.0, float(np.abs(M).max(initial=0.0)))):
         raise InputError(f"{name} needs a symmetric matrix")
     return M
 
