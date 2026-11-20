@@ -36,6 +36,7 @@ LAYERS = MappingProxyType(
         # layer 4 -- execution and applications
         "backends": 4,
         "compiler": 4,  # passes from patterns to programs for a target (decisions D9, D11)
+        "viz": 4,  # drawings; imported by no other subpackage (decision D19)
         "experiments": 4,
         "protocols": 4,
     }
@@ -48,8 +49,11 @@ ASIDE = frozenset({"errors", "reference"})
 #: decoupled (as qttlind keeps ``closed`` and ``lindblad`` unaware of each other).
 #: Characterisation may use hardware models (detector calibration); hardware never depends on data
 #: analysis. Patterns use the representations of their layer; the representations never use
-#: patterns.
-SAME_LAYER_FORBIDDEN = frozenset({("hardware", "characterise"), ("gaussian", "mbqc"), ("qubit", "mbqc")})
+#: patterns. Nothing depends on the drawings (``viz``): they read every layer and are read by none.
+SAME_LAYER_FORBIDDEN = frozenset(
+    {("hardware", "characterise"), ("gaussian", "mbqc"), ("qubit", "mbqc")}
+    | {(sibling, "viz") for sibling in ("backends", "compiler", "experiments", "protocols")}
+)
 
 #: The only subpackage that may import the optional dependency ``qttlind`` (decision D2).
 QTTLIND_ALLOWED = frozenset({"backends"})
