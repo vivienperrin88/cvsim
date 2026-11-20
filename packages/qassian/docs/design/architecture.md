@@ -37,7 +37,8 @@ qassian's purpose.
 ## 3. Layers
 
 ```
-layer 4  compiler     passes: pattern → pattern → program, for a target (D9, D11)
+layer 4  viz          drawings of programs, graphs, patterns and compiled jobs; imported by nothing (D19)
+         compiler     passes: pattern → pattern → program, for a target (D9, D11)
          protocols    routing · gbs · reservoir · qml · gkp
          experiments  target → program, noise-ledger reports, synthetic data, sweeps
          backends     registry with capabilities (D12) + gaussian · fock · lcg · polygauss
@@ -304,6 +305,49 @@ homodyne outcome enters expressions as a quadrature value in ħ = 1 units, a het
 its two quadratures, a photon count or a click as a number; displacements controlled by outcomes
 are the quadrature shifts `X(s)` and `Z(t)`, so that gains are those of the papers, without
 factors of √2.
+
+### D19. Visualisation is its own leaf subpackage, built on a scene that tests can read
+
+*Context.* Roadmap v2 planned only the drawing of graphs, flows and patterns, as an optional extra
+in S18. The owner asked on 2026-11-20 for drawings at every level: measurement patterns in the
+conventions MBQC users know (graphix), the optical circuit of an IR program, and the job a
+compiled program becomes on the platform. The libraries that draw these do not agree (read
+2026-11-20). graphix draws open graphs and flows with matplotlib, nodes in columns by flow order,
+corrections as arrows. Perceval draws photonic circuits as text, SVG, LaTeX/TikZ or matplotlib,
+with a physical and a symbolic style. Strawberry Fields writes LaTeX circuits without
+measurements. MrMustard draws states, not circuits. A drawing checked only by eye is not verified
+(rule of S18), and matplotlib is not a run-time dependency (D14).
+*Decision.* A new subpackage `qassian.viz` in layer 4, imported by no other subpackage. Every
+view works in two steps. A *layout* turns the object into a **scene**: plain dataclasses of
+nodes, wires, boxes, arrows and labels with their coordinates, computed with NumPy only and
+deterministic (any random layout takes a seeded generator). A *renderer* turns the scene into a
+format: **SVG** by default (no dependency; shown inline by Jupyter through `_repr_svg_` and
+usable by the Sphinx guide), **TikZ** (for the guide book), **text** (for terminals and logs), and
+matplotlib under the existing `plot` extra. Three views:
+
+1. *graph and pattern view*: open graphs and patterns laid out in columns by flow order, measured
+   first on the left, in graphix's style (dashed graph edges, correction arrows, measurement
+   labels), with what CV adds: edge weights, homodyne angles and, as an option, the complex graph
+   `Z` with its imaginary self-loops;
+2. *circuit view*: one wire per mode of an `ir.Program`; preparations, gates, channels and
+   measurements in a physical and a symbolic style; double lines from each labelled measurement
+   to the parameters its expressions control (D10, D18);
+3. *platform view*: what compilation produces for a target (D11): the mode basis, the squeezing
+   spectrum, the local-oscillator masks, the interferometer as maps of `|U|` and `arg U`, the
+   time-bin schedule and the noise budget.
+
+A page `docs/guide/visualisation.md` fixes the visual conventions (shapes, line styles, colours
+safe for colour-blind readers, light and dark themes) and maps them to graphix's and Perceval's.
+Static drawings come first; an interactive HTML view that steps through a pattern is an optional
+later addition (S18).
+*Consequences.* Drawings are tested on the scene, by structure: every operation drawn once,
+columns consistent with the flow order, every feed-forward line ending at its source
+measurement, labels inside the drawing. The SVG and TikZ outputs are byte-for-byte reproducible,
+so a few reference files catch unintended changes. The run-time dependencies stay NumPy and
+SciPy. Session V1, after S14, delivers the scene, the renderers, the circuit view and the graph
+view; S15–S17 extend the graph view to patterns, flows and circuits as they arrive; session V2,
+after S23, delivers the platform view. The book draws its circuit and graph figures with the TikZ
+renderer once V1 is merged.
 
 ## 5. Known deviations from this page
 
