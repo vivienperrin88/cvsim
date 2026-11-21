@@ -11,6 +11,7 @@ The subpackages are listed in dependency order as they are implemented.
    qassian.core
    qassian.ir
    qassian.gaussian
+   qassian.mbqc
    qassian.backends
    qassian.hardware
    qassian.reference
