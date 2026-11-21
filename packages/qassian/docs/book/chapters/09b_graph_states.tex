@@ -1,0 +1,300 @@
+\chapter{Graph states}
+\label{ch:graphs}
+
+A measurement-based computation starts from one entangled resource, described by a graph. This
+chapter covers \code{qassian.mbqc} as delivered by session S14: weighted graphs, finitely squeezed
+cluster states made in two ways, the description of any Gaussian pure state as a graph with complex
+weights, the rules by which gates and measurements redraw that graph, and the witnesses that certify
+the entanglement. Patterns, flows and circuits come next (\cref{ch:roadmap}).
+
+The main source is N.~C. Menicucci, S.~T. Flammia and P.~van Loock, Phys.\ Rev.\ A 83, 042335 (2011),
+arXiv:1007.0725, cited below as [MFvL] with its equation numbers. Its conventions are \qa's
+($\hbar = 1$, vacuum covariance $I/2$, $\vr = (\bm q, \bm p)$), with three exceptions listed in
+\cref{sec:graph-pitfalls}. Every equation of [MFvL] used here was re-derived and checked
+numerically; no error was found.
+
+\section{Graphs}
+
+A graph on $N$ nodes is its symmetric adjacency matrix. A real weight $A_{jk}$ is the strength of
+the controlled-Z gate $\exp(\ii A_{jk}\, q_j q_k)$; the whole network is
+\begin{equation}
+CZ(A) = \exp\!\big(\tfrac{\ii}{2}\, \bm q^\T A\, \bm q\big),
+\label{eq:czA}
+\end{equation}
+the factor $\tfrac12$ because each edge appears twice in the sum. A diagonal entry is a self-loop,
+the shear $\exp(\tfrac\ii2 A_{jj} q_j^2)$. \code{mbqc.Graph} stores the matrix (read-only) and
+gives \code{edges}, \code{neighbours(j)} and \code{Graph.from_edges}; \code{mbqc.graphs} builds
+the line, ring, star, complete and square-lattice graphs, a lattice numbered row by row.
+
+\section{Cluster states and nullifiers}
+
+\paragraph{Derivation.} The CZ network commutes with every $q_k$. For $p_k$, with $[q_j, p_k] =
+\ii\delta_{jk}$ and $A = A^\T$,
+$[\bm q^\T A \bm q, p_k] = 2\ii (A\bm q)_k$, so
+$[\tfrac\ii2 \bm q^\T A\bm q, p_k] = -(A\bm q)_k$; the series of nested commutators stops at the first
+term, and
+\begin{equation}
+CZ(A)^\dagger\, \bm p\, CZ(A) = \bm p + A\bm q, \qquad
+CZ(A)^\dagger\, \bm q\, CZ(A) = \bm q, \qquad
+S_{CZ} = \begin{pmatrix} I & 0\\ A & I\end{pmatrix}.
+\end{equation}
+Start from $N$ modes squeezed in $p$ by $r_j$ (the gate $S(r_j, \pi)$, $\Var p_j = \ee^{-2r_j}/2$)
+and apply $CZ(A)$. In the Heisenberg picture the combinations $\delta_j = p_j - \sum_k A_{jk} q_k$
+after the gates are the momenta $p_j$ before them. Hence the \emph{nullifiers} $\delta_j$ of the
+canonical cluster state are uncorrelated, with
+\begin{equation}
+\Var \delta_j = \tfrac12\, \ee^{-2 r_j},
+\label{eq:nullvar}
+\end{equation}
+and tend to zero as $r_j \to \infty$: the ideal cluster state is their joint zero eigenstate, which
+is not normalisable. For a $2\times3$ lattice squeezed by $10\dB$ ($r = \valGraphR$) each nullifier
+has variance $\valGraphNull$.
+
+\begin{incode}
+\code{graph_states.canonical_graph_state(A, r)} applies \code{GaussianState.squeezed(r, pi)} and
+\code{ops.cz(A)}; \code{nullifiers(A)} is the matrix $[-A\,|\,I]$ acting on $(\bm q, \bm p)$, and
+\code{nullifier_covariance(state, A)} $= [-A\,|\,I]\, V\, [-A\,|\,I]^\T$.
+\end{incode}
+
+\section{The Gaussian graph of a pure state}
+\label{sec:Z}
+
+\paragraph{Definition [MFvL Sec.~II D].} A zero-mean Gaussian pure state on $N$ modes has the wave
+function
+\begin{equation}
+\psi_Z(\bm q) \propto \exp\!\big(\tfrac\ii2\, \bm q^\T Z\, \bm q\big), \qquad Z = V + \ii U,
+\quad Z = Z^\T,\ U > 0,
+\label{eq:psiZ}
+\end{equation}
+and $Z$ is its \emph{Gaussian graph}: a graph with complex weights. $U > 0$ makes $\psi_Z$
+normalisable. The mean, which only displaces the state, is not part of $Z$.
+
+\paragraph{Nullifiers.} With $\bm p = -\ii\nabla$,
+$-\ii \partial_k \psi_Z = (Z\bm q)_k\, \psi_Z$, so
+\begin{equation}
+(\bm p - Z\bm q)\, \psi_Z = 0 \qquad \text{[MFvL Eq.~2.35]},
+\end{equation}
+which generalises $\bm p - A\bm q$. The sign matters: $\bm p - Z^*\bm q$ does not annihilate the
+state, as the Fock oracle confirms.
+
+\paragraph{Covariance [MFvL Eq.~2.19].} $\lvert\psi_Z\rvert^2 \propto \ee^{-\bm q^\T U \bm q}$ gives
+$\avg{\bm q\bm q^\T} = U^{-1}/2$. Next $\avg{\bm q\, \bm p^\T} = \avg{\bm q\, (Z\bm q)^\T} =
+U^{-1} Z/2$, whose real part is the symmetrised block $V_{qp} = U^{-1}V/2$ and whose imaginary part
+$\ii I/2$ is half the commutator. Finally $\avg{p_j p_k} = \avg{p_j\psi, p_k\psi} = (Z^* U^{-1}
+Z)_{jk}/2 = (U + VU^{-1}V)_{jk}/2$. Together,
+\begin{equation}
+\Sigma(Z) = \frac12\begin{pmatrix} U^{-1} & U^{-1}V\\ VU^{-1} & U + VU^{-1}V \end{pmatrix},
+\qquad
+Z = \avg{\bm q\bm q^\T}^{-1}\avg{\bm q\bm p^\T}
+  = \Sigma_{qq}^{-1}\big(\Sigma_{qp} + \tfrac\ii2 I\big).
+\label{eq:SigmaZ}
+\end{equation}
+The vacuum is $Z = \ii I$; a mode squeezed in $p$ by $r$ is $\ii\ee^{-2r}$. The canonical cluster
+state has $Z = A + \ii\,\diag(\ee^{-2r_j})$ [MFvL Eq.~2.29]: the real part is the ideal graph, the
+imaginary self-loops the squeezing.
+
+\paragraph{The error of an approximate cluster state [MFvL Eqs.~2.41--2.42].} From
+\cref{eq:SigmaZ},
+$[-V\,|\,I]\,\Sigma\,[-V\,|\,I]^\T = \frac12\big(VU^{-1}V - 2VU^{-1}V + U + VU^{-1}V\big) = U/2$:
+the nullifiers $\bm p - V\bm q$ of the graph $V = \re Z$ have covariance $\im Z/2$, and
+$\frac12\Tr\im Z$ is their total variance, the \emph{approximation error} of $Z$ as a cluster state
+of graph $\re Z$.
+
+\begin{incode}
+\code{gaussian_graph(state)} computes $Z$ by \cref{eq:SigmaZ} with one linear solve (refusing a
+mixed state); \code{graph_state(Z)} and \code{covariance(Z)} go back (refusing $\im Z \not> 0$);
+\code{approximation_error(Z)} is $\frac12\Tr\im Z$.
+\end{incode}
+
+\section{Squeezers and one interferometer}
+\label{sec:graph-interf}
+
+CZ gates are hard to build optically. Experiments instead send squeezed modes through an
+interferometer, which can be realised on the comb by the choice of measured modes
+(\cref{sec:lo}). Let $N$ modes be squeezed in $p$ with the same $\epsilon = \ee^{-2r}$, so
+$Z_0 = \ii\epsilon I$, and apply a passive $L = X + \ii Y$, whose symplectic matrix is
+$\begin{pmatrix} X & -Y\\ Y & X\end{pmatrix}$. The transformation law below
+(\cref{eq:mobius}) gives
+$Z = (Y + \ii\epsilon X)(X - \ii\epsilon Y)^{-1}$. For $Z \to A$ as $\epsilon \to 0$ we need
+$Y X^{-1} = A$; unitarity, $XX^\T + YY^\T = I$, then gives $XX^\T = (I + A^2)^{-1}$, so
+\begin{equation}
+L = (I + \ii A)(I + A^2)^{-1/2}\, O = \ee^{\ii\arctan A}\, O,
+\qquad
+Z = (A + \ii\epsilon I)(I - \ii\epsilon A)^{-1},
+\label{eq:Linterf}
+\end{equation}
+for \emph{any} real orthogonal $O$: equal squeezers are unchanged by a rotation among themselves,
+and $O$ cancels in the product. The second form of $L$ uses $(1 + \ii\lambda)/\sqrt{1+\lambda^2} =
+\ee^{\ii\arctan\lambda}$ on each eigenvalue of $A$. On an eigenvector of $A$ with eigenvalue
+$\lambda$, $\im Z = \epsilon(1 + \lambda^2)/(1 + \epsilon^2\lambda^2)$: graphs with a large spectrum
+cost more. The construction is that of van Loock, Weedbrook and Gu (Phys.\ Rev.\ A 76, 032321,
+2007; reference [14] of [MFvL], not re-read); the closed form for $Z$ is derived here.
+
+At the same $r$ the interferometer state looks worse: $\frac12\Tr\im Z = \valGraphErrLab$ for the
+$2\times3$ lattice at $10\dB$, against $\valGraphErrCan$ for the CZ recipe. That comparison is
+unfair, because the CZ gates contain squeezing: the canonical state's largest Bloch--Messiah
+squeezing is $\valGraphCanDb\dB$, not $10\dB$. At equal squeezing actually used, between
+$\valGraphDbLo$ and $\valGraphDbHi\dB$, the interferometer recipe has $\valGraphRatioLo$ to
+$\valGraphRatioHi$ times the error of the CZ recipe (\cref{fig:graphs}, left).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/graphs.pdf}
+\caption{Left: approximation error of a $2\times3$ cluster state against the largest squeezing of
+its Bloch--Messiah spectrum, for squeezers and CZ gates and for squeezers and one interferometer.
+Right: the largest of the 31 bipartition witnesses of \cref{sec:witness} for the CZ recipe at
+$10\dB$, after a loss of transmission $\eta$ on every mode; below zero the state is certified fully
+inseparable.}
+\label{fig:graphs}
+\end{figure}
+
+\section{Graph rules}
+
+\paragraph{Gates [MFvL Eq.~2.24].} If a Gaussian unitary has the symplectic matrix
+$S = \begin{pmatrix} A & B\\ C & D\end{pmatrix}$ (blocks $N\times N$), the graph becomes
+\begin{equation}
+Z' = (C + DZ)(A + BZ)^{-1}.
+\label{eq:mobius}
+\end{equation}
+This law is quoted: its proof, through the matrix $\Sigma - \frac\ii2\Omega$, is in [MFvL App.~A],
+which also shows that $A + BZ$ is invertible when $\im Z > 0$ and that $Z'$ is again symmetric with
+$\im Z' > 0$. It is verified here against $SVS^\T$ on random states and gates. On one node with
+self-loop $t$, links $\bm r$ and rest $W$, and $S = \begin{pmatrix} a & b\\ c & d\end{pmatrix}$
+[MFvL Eq.~3.9]:
+\begin{equation}
+t \to \frac{c + dt}{a + bt}, \qquad \bm r \to \frac{\bm r}{a + bt}, \qquad
+W \to W - \frac{b\,\bm r\bm r^\T}{a + bt}.
+\end{equation}
+A shear adds to the loop; squeezing scales the loop and the links; the Fourier transform gives
+$t \to -1/t$, $\bm r \to -\bm r/t$, $W \to W - \bm r\bm r^\T/t$; a CZ adds to one edge; a beam splitter
+rotates the $2\times2$ block and the links. Only rotations, through $b \neq 0$, change $W$: they
+create links between neighbours.
+
+\paragraph{Homodyne measurements [MFvL Sec.~III D].} Measuring $q_j$ with outcome $m$ fixes $q_j = m$
+in \cref{eq:psiZ}: what remains is $\exp(\frac\ii2 \bm q_R^\T W \bm q_R + \ii m\,\bm r^\T\bm q_R)$
+times a constant. The linear term only displaces, so the graph of the other nodes is $W$: the node
+and its links are deleted. Measuring $x_\phi = \cos\phi\, q + \sin\phi\, p$ is measuring $q$ after
+$R(-\phi)$, so the rule is that rotation, then deletion. For $\phi = \pi/2$ it gives the Schur
+complement
+\begin{equation}
+W - \frac{\bm r\bm r^\T}{t},
+\label{eq:pmeasure}
+\end{equation}
+the same as projecting on $p_j = 0$, $\int \dd q_j\, \psi_Z$, a Gaussian integral that converges
+because $\im t > 0$: measuring $p$ joins the neighbours of the measured node. The covariance of a
+Gaussian state after a homodyne does not depend on the outcome, so neither does the rule.
+
+\begin{algorithm}[ht]
+\caption{\code{graph_rules.homodyne(Z, j, phi)}}
+\label{alg:graph-homodyne}
+\begin{algorithmic}[1]
+\Require Gaussian graph $Z$ ($N\ge2$ nodes, $\im Z > 0$), node $j$, angle $\phi$
+\If{$\phi \neq 0$}
+  \State $Z \gets (C + DZ)(A + BZ)^{-1}$ for $S = R(-\phi)$ embedded on node $j$ \Comment{\code{apply_gate}, $O(N^3)$}
+  \State $Z \gets (Z + Z^\T)/2$ \Comment{symmetric to round-off}
+\EndIf
+\State delete row and column $j$
+\Ensure the graph of the $N-1$ other nodes
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{The one-edge wire.} An input of graph $t$ linked by $C_Z(1)$ to a node squeezed in $p$,
+$Z = \begin{pmatrix} t & 1\\ 1 & \ii\epsilon\end{pmatrix}$, measured at angle $\theta$ on the input,
+leaves $-1/(t + \cot\theta) + \ii\epsilon$. The shear $P(\cot\theta)$ then the Fourier transform give
+$-1/(t + \cot\theta)$: the wire applies $F\,P(\cot\theta)$, and finite squeezing adds the imaginary
+self-loop $\ii\epsilon$, an envelope $\ee^{-\epsilon q^2/2}$ on the wave function. This agrees with
+the CZ wire of \cref{ch:ir}, here exactly and for every $r$.
+
+\section{Entanglement witnesses}
+\label{sec:witness}
+
+\paragraph{Bound.} Let $o_1 = \bm a\cdot\vr$ and $o_2 = \bm b\cdot\vr$ be real combinations of
+quadratures, and let the modes be split into parties $P$. If the state is a product over the parties,
+the parts $\bm a_P\cdot\vr$ on different parties are uncorrelated and each variance is a sum over
+parties. For one party, the arithmetic--geometric mean and Robertson's relation give
+$\Var(\bm a_P\cdot\vr) + \Var(\bm b_P\cdot\vr) \ge 2\sqrt{\Var\,\Var} \ge
+\lvert\avg{[\bm a_P\cdot\vr, \bm b_P\cdot\vr]}\rvert = \lvert\bm a_P^\T\Omega\,\bm b_P\rvert$. A mixture
+of products does no better, because the variance is concave and the bound is the same number for
+every product. Hence, for every separable state,
+\begin{equation}
+\Var o_1 + \Var o_2 \;\ge\; \sum_P \lvert \bm a_P^\T\,\Omega\, \bm b_P\rvert .
+\label{eq:vlf}
+\end{equation}
+For $o_1 = \sum h_k q_k$ and $o_2 = \sum g_k p_k$ the bound is $\sum_P \lvert\sum_{k\in P} h_k
+g_k\rvert$: van Loock and Furusawa's Eqs.~(18)--(21) (Phys.\ Rev.\ A 67, 052315, 2003,
+arXiv:quant-ph/0212052, read in its arXiv HTML version), who use $[q, p] = \ii/2$ and therefore write
+it with a factor $\frac12$. The form for general combinations is derived here.
+
+\paragraph{Cluster states.} For the nullifiers of neighbours $j$ and $k$ on opposite sides of a cut,
+only $p_j$ and the term $-A_{kj}q_j$ fail to commute on $j$'s side, and symmetrically on $k$'s side:
+the bound is $2\lvert A_{jk}\rvert$, whatever the other neighbours. The canonical state gives
+$\Var\delta_j + \Var\delta_k = \ee^{-2r}$ by \cref{eq:nullvar}, so any squeezing certifies every
+cut of a connected graph. Loss on every mode lets vacuum noise into each quadrature of a nullifier:
+$\Var\delta_j = \eta\,\ee^{-2r}/2 + (1 - \eta)(1 + d_j)/2$ for a node with $d_j$ unit-weight
+neighbours. For the $2\times3$ lattice at $10\dB$, the cut around a node with three neighbours is
+the last to be certified, and full inseparability is certified for $\eta > 3/(7 - 2\epsilon) =
+\valGraphEtaStar$ (\cref{fig:graphs}, right). Just below that value every node is still entangled
+with the others (positive log-negativity, asserted by the build): a witness is sufficient only.
+
+\begin{algorithm}[ht]
+\caption{\code{witnesses.bipartition_witnesses(state, A)}}
+\label{alg:witness}
+\begin{algorithmic}[1]
+\Require Gaussian state $V$ on $N$ modes, real graph $A$
+\State $K \gets [-A\,|\,I]$ \Comment{rows: the nullifiers}
+\For{each subset $S \ni 0$ of the nodes, $S \neq$ all} \Comment{$2^{N-1}-1$ cuts}
+  \State $w_S \gets \min$ over edges $(j \in S, k \notin S)$ of
+     $K_j V K_j^\T + K_k V K_k^\T - \sum_{P \in \{S, \bar S\}} \lvert K_{j,P}^\T\Omega K_{k,P}\rvert$
+  \State $w_S \gets +\infty$ if no edge crosses the cut
+\EndFor
+\Ensure $\{S: w_S\}$; fully inseparable if every $w_S < 0$ \Comment{cost $O(2^N N^2 \lvert E\rvert)$}
+\end{algorithmic}
+\end{algorithm}
+
+\section{Simulation and accuracy}
+
+Everything in this chapter is Gaussian: a graph state is a covariance matrix, a rule costs $O(N^3)$
+(one inverse or one solve), a witness $O(N^2)$ per pair. The Gaussian graph exists only for pure
+states; \code{gaussian_graph} refuses a mixed one, while nullifier covariances and witnesses accept
+any state. After a $p$-measurement the weights grow like $\ee^{2r}$; the rules are short chains of
+floating-point operations, so their error is a few units of round-off relative to that scale, and
+the tests use $10^{-12}$ relative to $\max(1, \lVert Z\rVert)$. The results are symmetrised after each
+step.
+
+\paragraph{How it is verified.} \code{tests/test_graphs.py}: the Fock oracle (the nullifier sign and
+the moments, cutoff 40, $10^{-8}$); states built gate by gate; $Z$ and back on random pure states;
+the gate law against $SVS^\T$; every local rule against its closed form; homodynes against the
+conditional states of \code{measure.homodyne} at four angles; the bound in van Loock and Furusawa's
+units, its tightness on the vacuum, 500 random product states that never violate it, and every
+violation confirmed by a positive log-negativity; and the results of [MFvL] Sec.~IV as regression
+values (H-graph states, the two-mode squeezed state and its closest cluster, GHZ to star,
+entanglement of one node, Appendix C). \code{tests/contract/test_contract_graphs.py} compares the
+states with MrMustard (squeezers and CZ gates) and The Walrus (squeezers and the interferometer).
+
+\section{Pitfalls}
+\label{sec:graph-pitfalls}
+
+\begin{pitfall}[Graph states]
+\begin{itemize}
+\item Cluster nodes are squeezed in $p$: \code{GaussianState.squeezed(r, pi)}. The default angle
+squeezes $x$ and gives $\ii\ee^{2r}$, the wrong limit.
+\item The nullifier is $\bm p - Z\bm q$, not $\bm p - Z^*\bm q$.
+\item The phase shift of [MFvL], $S_\text{phase}(\theta) = \begin{pmatrix}\cos & \sin\\ -\sin &
+\cos\end{pmatrix}$ is \qa's $R(-\theta)$; its $S_\text{squeeze}(r) = \diag(\ee^r, \ee^{-r})$ is
+\code{S(r, pi)}; the $L$ of its Appendix C is the adjoint of the matrix given to
+\code{ops.interferometer}. The homodyne angle needs no change.
+\item A real graph is an ideal cluster state: it has no normalisable state, and \code{graph_state}
+refuses it.
+\item Witness bounds depend on units: ``below 2'' here (vacuum variance $\frac12$), ``below 1''
+where the vacuum variance is $\frac14$. Failing a witness proves nothing.
+\item Comparing preparations at equal $r$ is unfair: compare at equal Bloch--Messiah squeezing.
+\end{itemize}
+\end{pitfall}
+
+\begin{planned}
+Open graphs with inputs and outputs, measurement patterns and their lowering to programs (S15), CV
+flow (S16), logical circuits (S17), drawings of graphs (V1).
+\end{planned}
+
+\booklisting{11_graphs.py}{A square cluster state: nullifiers, its Gaussian graph, a $p$-measurement
+and full inseparability.}{ex:graphs}
