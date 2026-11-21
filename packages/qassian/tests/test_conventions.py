@@ -372,11 +372,17 @@ class TestGates:
             call()
 
     @pytest.mark.parametrize(
-        "A", [np.array([[0, 1], [2, 0]]), np.array([[0, 1j], [1j, 0]]), np.ones((2, 3)), np.array([[math.inf]])]
+        ("A", "message"),
+        [
+            (np.array([[0, 1], [2, 0]]), "symmetric"),
+            (np.array([[0, 1j], [1j, 0]]), "real weights"),
+            (np.ones((2, 3)), "square"),
+            (np.array([[math.inf]]), "finite"),
+        ],
     )
-    def test_cz_needs_real_symmetric_finite(self, A):
-        """A non-symmetric, complex, non-square or infinite adjacency matrix raises InputError."""
-        with pytest.raises(InputError):
+    def test_cz_needs_real_symmetric_finite(self, A, message):
+        """A non-symmetric, complex, non-square or infinite adjacency matrix raises InputError naming that problem."""
+        with pytest.raises(InputError, match=message):
             cv.cz(A)
 
     def test_interferometer_needs_unitary(self):
