@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **577 test functions** in 30 modules,
-**993 cases** with their parametrisations (Hypothesis tests count
+The suite has **579 test functions** in 31 modules,
+**999 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -36,7 +36,7 @@ Columns of the tables:
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
-| `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs) | 34 (64) | 0 (0) |
+| `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 50 (117) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -120,6 +120,18 @@ Contract: feed-forward (S12) against MrMustard 0.7.3 (marker `mrmustard`).
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
 | `test_teleportation_conditioned_on_fixed_outcomes` | Teleportation of a coherent state through S2(r): MrMustard's state conditioned on the outcomes (u, v), shifted by the correction (g√2 u, g√2 v) computed by hand, equals the output of qassian's program, whose corrections are expressions of the labelled outcomes; for unit gain and for gain tanh r. | MrMustard | `tol=tol` | 3 |
+
+(contract-test-contract-graphs)=
+## `contract/test_contract_graphs.py`
+
+Contract: S14 graph states against MrMustard 0.7.3 and The Walrus.
+
+2 test functions, 6 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_canonical_cluster_state_against_mrmustard` | p-squeezed vacua and a CZgate per edge, run by MrMustard, give the covariance of canonical_graph_state for the same graph with all weights multiplied by a random scale. | MrMustard, property | `tol=tol` | 1 |
+| `test_interferometer_cluster_state_against_the_walrus` | Squeezers then the cluster interferometer, built with thewalrus.symplectic and applied to its vacuum, give the covariance of interferometer_graph_state times hbar = 2. | The Walrus | `tol=1e-11 * float(np.abs(cov_ref).max())` | 5 |
 
 (contract-test-contract-measure)=
 ## `contract/test_contract_measure.py`
