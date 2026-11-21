@@ -133,9 +133,7 @@ class Graph:
         node
             Node index in ``[0, N)``.
         """
-        j = _checks.integer("node", node, 0)
-        if j >= self.num_nodes:
-            raise InputError(f"node must be in [0, {self.num_nodes}), got {node!r}")
+        j = node_index(node, self.num_nodes)
         return tuple(int(k) for k in np.flatnonzero(self._adjacency[j]) if k != j)
 
     def __eq__(self, other: object) -> bool:
@@ -146,6 +144,14 @@ class Graph:
     def __repr__(self) -> str:
         kind = "real" if self.is_real else "complex"
         return f"Graph({self.num_nodes} nodes, {len(self.edges)} edges, {kind} weights)"
+
+
+def node_index(node: int, num_nodes: int) -> int:
+    """``node`` as an index in ``[0, num_nodes)``, or :class:`InputError` naming the range."""
+    j = _checks.integer("node", node, 0)
+    if j >= num_nodes:
+        raise InputError(f"node must be in [0, {num_nodes}), got {node!r}")
+    return j
 
 
 # ------------------------------------------------------------------------------- generators

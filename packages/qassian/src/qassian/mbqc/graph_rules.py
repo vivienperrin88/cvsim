@@ -30,16 +30,9 @@ from ..core import conventions as cv
 from ..core import linalg as la
 from ..errors import InputError, ShapeError
 from .graph_states import GraphLike, complex_adjacency
-from .graphs import Graph
+from .graphs import Graph, node_index
 
 __all__ = ["apply_gate", "homodyne"]
-
-
-def _node(node: int, n: int) -> int:
-    j = _checks.integer("node", node, 0)
-    if j >= n:
-        raise InputError(f"node must be in [0, {n}), got {node!r}")
-    return j
 
 
 def apply_gate(Z: GraphLike, S: npt.ArrayLike, nodes: Sequence[int] | None = None) -> Graph:
@@ -64,7 +57,7 @@ def apply_gate(Z: GraphLike, S: npt.ArrayLike, nodes: Sequence[int] | None = Non
     Zm = complex_adjacency(Z)
     n = Zm.shape[0]
     S_ = np.asarray(S, dtype=float)
-    targets = list(range(n)) if nodes is None else [_node(j, n) for j in nodes]
+    targets = list(range(n)) if nodes is None else [node_index(j, n) for j in nodes]
     if len(set(targets)) != len(targets):
         raise InputError(f"nodes must be distinct, got {list(nodes or [])}")
     if S_.shape != (2 * len(targets), 2 * len(targets)):
@@ -96,7 +89,7 @@ def homodyne(Z: GraphLike, node: int, phi: float = 0.0) -> Graph:
     """
     Zm = complex_adjacency(Z)
     n = Zm.shape[0]
-    j = _node(node, n)
+    j = node_index(node, n)
     if n < 2:
         raise InputError("a homodyne on the only node of a graph leaves no graph")
     angle = _checks.finite("phi", phi)
