@@ -44,6 +44,7 @@ KNOWN_FEATURES: frozenset[str] = frozenset(
         "feedforward",  # S12 (IR v2: outcome references and expressions)
         "execution",  # S13 (shots, outcome policies, backend registry)
         "graphs",  # S14
+        "visualisation",  # V1 (scene, renderers, circuit and graph views)
         "mbqc",  # S15-S16 (patterns, open graphs, CV flow)
         "circuits",  # S17 (circuits, transpilation, Gaussian map of a pattern)
         "qubit",  # Q1
@@ -53,6 +54,7 @@ KNOWN_FEATURES: frozenset[str] = frozenset(
         "hardware",  # S19-S21 (mode bases, pulse shaper, phase matching, detectors)
         "targets",  # S22
         "compiler",  # S23
+        "platform_view",  # V2 (drawings of compiled jobs on a target)
         "time_multiplexing",  # S25
         "routing",  # S26
         "fock",  # S27

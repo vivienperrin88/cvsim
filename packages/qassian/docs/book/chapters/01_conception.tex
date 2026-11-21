@@ -42,6 +42,7 @@ imports of every module, so the diagram cannot drift from the code.
   \node[todo,minimum width=\w,right=of backends] (experiments) {\code{experiments}\\[-1pt]\footnotesize target $\to$ program};
   \node[todo,minimum width=\w,right=of experiments] (protocols) {\code{protocols}\\[-1pt]\footnotesize routing, reservoir, \dots};
   \node[todo,minimum width=\w,right=of protocols] (compiler) {\code{compiler}\\[-1pt]\footnotesize pattern $\to$ program};
+  \node[todo,minimum width=\w,above=3mm of compiler] (viz) {\code{viz}\\[-1pt]\footnotesize drawings (D19)};
   % layer 3
   \node[done,minimum width=\w,below=7mm of backends] (hardware) {\code{hardware}\\[-1pt]\footnotesize JSA, SPOPO, waveguide};
   \node[todo,minimum width=\w,right=of hardware] (characterise) {\code{characterise}\\[-1pt]\footnotesize estimation, witnesses};
@@ -66,7 +67,8 @@ imports of every module, so the diagram cannot drift from the code.
   \draw[flow] (gaussian.south) -- (core.north);
 \end{tikzpicture}
 \caption{The layers of \qa. Filled boxes exist; dashed boxes are registered names or planned
-subpackages with no code yet. Arrows point from importer to imported. \code{errors} is importable
+subpackages with no code yet. \code{viz}, on top, belongs to layer 4 and is imported by no
+other subpackage. Arrows point from importer to imported. \code{errors} is importable
 everywhere; \code{reference} imports nothing from \qa{} and is imported only by tests.}
 \label{fig:layers}
 \end{figure}

@@ -32,6 +32,12 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Decision D19, visualisation.** `docs/design/architecture.md` records a leaf subpackage
+  `qassian.viz` (layer 4, imported by no other subpackage): layouts produce a scene of plain
+  dataclasses, renderers turn it into SVG, TikZ, text or matplotlib; three views (graph and pattern,
+  circuit, platform). The roadmap gains session V1 after S14 and session V2 after S23; S18 keeps an
+  optional interactive pattern view. `viz` is registered in the layer map, and `KNOWN_FEATURES`
+  lists `visualisation` (V1) and `platform_view` (V2).
 - **S13 — execution model** (decision D12). Backends declare `Capabilities` (operations,
   measurements they can sample, feed-forward, maximum modes) and share one protocol (`name`,
   `capabilities`, `check`, `run`). A registry (`register`, `registered`, `available`,
