@@ -32,6 +32,17 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **S14 — graphs and graph states** (`qassian.mbqc`, decision D9). `Graph`, a weighted graph with
+  real (CZ weights) or complex weights, and the generators `line`, `ring`, `star`, `complete`, `grid`.
+  `graph_states`: canonical cluster states (`p`-squeezers then `CZ(A)`), squeezers and one
+  interferometer `exp(i arctan A) O` with the closed-form graph `(A + iε)(I − iεA)⁻¹`, the Gaussian
+  graph `Z` of a pure state and back (Menicucci, Flammia and van Loock 2011), nullifiers and their
+  covariance, the approximation error `½ tr Im Z`. `graph_rules`: Gaussian gates (Möbius law) and
+  homodyne measurements on `Z`. `witnesses`: the separability bound for two quadrature combinations
+  (van Loock and Furusawa 2003, in ħ = 1 units), nullifier witnesses for every bipartition, full
+  inseparability. Feature `graphs`; guide page, tutorial 08, guide book chapter "Graph states";
+  contract tests against MrMustard and The Walrus; three convention differences of the 2011 paper
+  recorded in CONVENTIONS.md.
 - **Decision D20, abstraction levels.** `docs/design/architecture.md` gains a table of the levels
   of a measurement-based computation and their homes, and D20 settles four placements: the ideal
   lowering of a pattern to a program lives in `mbqc` and needs no target; logical circuits and their
@@ -225,6 +236,8 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Fixed
 
+- `core.conventions.cz` reported a complex or non-symmetric matrix as "got shape (2, 2)"; each
+  problem now has its own message.
 - `core.linalg.nearest_physical_covariance` returned a projected matrix for a physical input whose
   pure mode came out of Williamson as `ν = ½ − 3e-14` (LAPACK round-off; seen with the locked NumPy
   2.5 / SciPy 1.18). Eigenvalues within `atol · max(1, max|V|)` of the floor (new argument, default
