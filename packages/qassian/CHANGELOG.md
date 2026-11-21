@@ -32,6 +32,12 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Decision D20, abstraction levels.** `docs/design/architecture.md` gains a table of the levels
+  of a measurement-based computation and their homes, and D20 settles four placements: the ideal
+  lowering of a pattern to a program lives in `mbqc` and needs no target; logical circuits and their
+  transpilation live in `mbqc` ("circuit" is logical, "program" physical); GKP encoding is a
+  translation from qubit to CV patterns in `mbqc`; moving corrections to classical post-processing
+  is a compiler pass. Roadmap rows S15, S17, S23, Q5 and Q7 updated.
 - **Decision D19, visualisation.** `docs/design/architecture.md` records a leaf subpackage
   `qassian.viz` (layer 4, imported by no other subpackage): layouts produce a scene of plain
   dataclasses, renderers turn it into SVG, TikZ, text or matplotlib; three views (graph and pattern,

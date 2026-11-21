@@ -67,6 +67,24 @@ imports nothing from qassian. From S01 the rule is enforced by a test that parse
 Inside layer 2 the representations (`gaussian`, `qubit`) never import the pattern language
 (`mbqc`): patterns use representations, not the reverse.
 
+**Abstraction levels.** The layers above are import layers. A measurement-based computation is
+also described at several levels of abstraction, from the algorithm down to the device; each level
+has one home (D9, D11, D20):
+
+| Level | What it holds | Home (layer) | Sessions |
+| --- | --- | --- | --- |
+| logical circuit | gates on logical modes or qubits (`Circuit`) | `mbqc` (2) | S17, Q5 |
+| encoding | GKP qubits in modes: qubit pattern → CV pattern | `mbqc` (2), states from `lcg` (2) | Q7, S28, S32 |
+| graph and flow | open graphs, graph states, flows | `mbqc` (2) | S14, S16, Q3 |
+| pattern | commands N, E, M, X, Z; rewriting; ideal lowering to a program | `mbqc` (2) | S15, Q2 |
+| compilation | passes for a target, corrections in post-processing | `compiler` (4) | S23, S25 |
+| device | `Target` (description and calibration), component models | `hardware` (3) | S11, S19–S22 |
+| physical program | `ir.Program`: preparations, gates, channels, measurements, feed-forward | `ir` (1) | S08, S12 |
+| execution | backends and their registry | `backends` (4) | S09, S13 |
+| drawing | views of every level | `viz` (4) | V1, V2 |
+
+A *circuit* is always the logical object of `mbqc`; a *program* is always the physical `ir.Program`.
+
 ## 4. Design decisions
 
 ### D1. qassian complements qttlind; it does not duplicate its tensor networks
@@ -348,6 +366,45 @@ SciPy. Session V1, after S14, delivers the scene, the renderers, the circuit vie
 view; S15–S17 extend the graph view to patterns, flows and circuits as they arrive; session V2,
 after S23, delivers the platform view. The book draws its circuit and graph figures with the TikZ
 renderer once V1 is merged.
+
+### D20. Where circuits, lowering, GKP encoding and post-processed corrections live
+
+*Context.* A check of the architecture against the levels of a measurement-based computation
+(2026-11-21: logical circuit, encoding, graph and flow, pattern, physical program, device) found
+every level a home but four placements unsettled. (1) S15 lowers a pattern "to a program on the
+canonical target", but D11 makes targets data of `hardware` (layer 3), which `mbqc` (layer 2) may
+not import. (2) S17 and Q5 add a `Circuit` without a home, and `ir.Program` is already a circuit of
+operations, so the word had two meanings. (3) Q7 translates qubit patterns into GKP-encoded CV
+patterns without a home. (4) On the comb platform every mode of a pulse is measured at once, so
+corrections cannot be applied in real time; nothing said where they become classical
+post-processing. qlustrix, the CV reference (D13), runs patterns directly on its backend and has
+neither circuits, targets nor encodings.
+*Decision.*
+1. *Ideal lowering.* `mbqc` turns a pattern into an `ir.Program` without any `Target`: N becomes a
+   squeezed preparation, E a CZ of the edge's weight, M a homodyne (later a non-Gaussian
+   measurement) whose angle is an expression of earlier outcomes, X and Z the shifts `X(s)` and
+   `Z(t)` (D18). Simulating a pattern means running its lowered program on a backend. The
+   canonical target of D11 is defined as the target whose compilation gives this same program, and
+   a compiler test checks it. Compilation for any target stays in `compiler`.
+2. *Circuits are logical.* `Circuit`, for CV modes (S17) and for qubits (Q5), and its
+   transpilation to patterns live in `mbqc`; transpilation needs no device. A circuit can be lowered
+   gate by gate to a program as the reference against which its pattern is tested; a program is
+   never turned back into a circuit or a pattern. In code and documentation "circuit" means the
+   logical object and "program" the physical one.
+3. *GKP encoding is a translation between patterns.* `mbqc` maps a qubit pattern to a CV pattern:
+   GKP preparations on the nodes, unit-weight CZs, homodyne measurements binned to bits (the binning
+   is a named function of the IR, D10). The GKP states themselves come from `lcg` (layer 2). Qubit
+   error-correcting codes and their decoders, above the encoding, are outside roadmap v2.
+4. *Corrections in post-processing are a compiler pass.* For a target whose feed-forward latency is
+   longer than the program allows, the compiler removes corrections that act only through
+   displacements, with affine feed-forward (the property of D18), and applies them to the outcomes
+   classically; any other correction makes compilation fail with a message naming the latency.
+*Consequences.* The import rule is unchanged: `mbqc` imports `core`, `ir` and the representations
+of layer 2. The table "Abstraction levels" of section 3 lists the homes. The roadmap rows S15,
+S17, S23, Q5 and Q7 say where their objects live. Q7 delivers the translation and checks it in the
+ideal limit; its simulation with finite-energy GKP states waits for S28 and S32. Contract tests
+against qlustrix compare output states and fidelities, since the two packages reach them by
+different routes.
 
 ## 5. Known deviations from this page
 
