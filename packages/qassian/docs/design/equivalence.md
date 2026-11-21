@@ -1,6 +1,6 @@
 # Equivalence report: qassian against qttlind, The Walrus and MrMustard
 
-Updated every session (CONTRIBUTING.md, "Reference baselines"); state after S11.
+Updated every session (CONTRIBUTING.md, "Reference baselines"); state after S13.
 
 qassian is compared with three independent implementations:
 
