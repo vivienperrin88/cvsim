@@ -19,6 +19,7 @@ channels
 measurements
 programs
 feedforward
+graphs
 photon_counting
 sources
 ```

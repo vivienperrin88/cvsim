@@ -48,9 +48,9 @@ imports of every module, so the diagram cannot drift from the code.
   \node[todo,minimum width=\w,right=of hardware] (characterise) {\code{characterise}\\[-1pt]\footnotesize estimation, witnesses};
   % layer 2
   \node[done,minimum width=\w,below=7mm of hardware] (gaussian) {\code{gaussian}\\[-1pt]\footnotesize states, channels, ledger};
-  \node[todo,minimum width=\w,right=of gaussian] (fock) {\code{fock}, \code{lcg}, \code{polygauss}\\[-1pt]\footnotesize non-Gaussian states};
+  \node[todo,minimum width=\w,right=of gaussian] (fock) {\code{fock}, \code{lcg},\\[-1pt]\code{polygauss}, \code{qubit}\\[-1pt]\footnotesize other representations};
   \node[todo,minimum width=\w,right=of fock] (lindblad) {\code{lindblad}\\[-1pt]\footnotesize open systems};
-  \node[todo,minimum width=\w,right=of lindblad] (mbqc) {\code{mbqc}, \code{qubit}\\[-1pt]\footnotesize graphs, patterns, flow};
+  \node[done,minimum width=\w,right=of lindblad] (mbqc) {\code{mbqc}\\[-1pt]\footnotesize graph states (S14)};
   % layer 1
   \node[done,minimum width=\w,below=7mm of gaussian] (core) {\code{core}\\[-1pt]\footnotesize conventions, linalg, units};
   \node[done,minimum width=\w,right=of core] (ir) {\code{ir}\\[-1pt]\footnotesize programs, feed-forward};
@@ -81,6 +81,9 @@ module allowed to call LAPACK; it adds the symplectic decompositions with a repr
 conversions of laboratory units. \code{ir} defines programs as data, with no physics.
 \item[Layer 2, \code{gaussian}] States, gates, channels, the noise ledger, homodyne and
 heterodyne measurements, photon statistics of Gaussian states.
+\item[Layer 2, \code{mbqc}] Weighted graphs, finitely squeezed cluster states, the Gaussian graph
+of a pure state, graph rules and entanglement witnesses (\cref{ch:graphs}); patterns and flows
+are planned.
 \item[Layer 3, \code{hardware}] Component models that produce states and ledgers: the joint
 spectral amplitude and its supermodes, the SPOPO, the waveguide, excess noise.
 \item[Layer 4, \code{backends}] Executors of programs: the Gaussian backend on \qa's engine or
@@ -110,8 +113,8 @@ run on three independent engines.
 \centering
 \begin{tikzpicture}[x=1cm,y=1cm]
   \node[todo] (device) at (2.9,1.5) {device / target\\[-1pt]\footnotesize data file};
-  \node[todo] (graph) at (0,0) {MBQC graph\\[-1pt]\footnotesize open graph, flow};
-  \node[todo] (pattern) at (3.1,0) {pattern\\[-1pt]\footnotesize N, E, M, X, Z};
+  \node[done] (graph) at (0,0) {graph state\\[-1pt]\footnotesize \code{mbqc}, S14};
+  \node[todo] (pattern) at (3.1,0) {pattern, flow\\[-1pt]\footnotesize N, E, M, X, Z};
   \node[todo] (compiler) at (6.1,0) {compiler\\[-1pt]\footnotesize passes, target};
   \node[done] (program) at (9.6,0) {\code{ir.Program}\\[-1pt]\footnotesize ops, modes, JSON};
   \node[done] (hardware) at (0,-2) {hardware models\\[-1pt]\footnotesize pump, crystal, cavity};

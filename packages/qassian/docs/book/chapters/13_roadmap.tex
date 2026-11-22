@@ -98,7 +98,7 @@ Level & What it holds & Home (layer) & Sessions \\
 \midrule
 logical circuit & gates on logical modes or qubits & \code{mbqc} (2) & S17, Q5 \\
 encoding & GKP qubits in modes: qubit pattern to CV pattern & \code{mbqc}, \code{lcg} (2) & Q7, S28, S32 \\
-graph and flow & open graphs, graph states, flows & \code{mbqc} (2) & S14, S16, Q3 \\
+graph and flow & graph states (done), open graphs, flows & \code{mbqc} (2) & S14 (done), S16, Q3 \\
 pattern & commands $N, E, M, X, Z$; rewriting; ideal lowering & \code{mbqc} (2) & S15, Q2 \\
 compilation & passes for a target; corrections in post-processing & \code{compiler} (4) & S23, S25 \\
 device & targets, component models & \code{hardware} (3) & S11, S19--S22 \\
@@ -124,7 +124,7 @@ Phase & Sessions & Content \\
 \midrule
 A, consolidate & A0--A3 & audit and rename; user guide and tutorials; test strategy and
   catalogue; design records (done) \\
-B, a thin end-to-end slice & S12--S18, V1 & IR with feed-forward (done); execution model (done); graphs;
+B, a thin end-to-end slice & S12--S18, V1 & IR with feed-forward (done); execution model (done); graph states (done);
   visualisation of circuits and graphs (V1); patterns; CV flow; circuits to patterns; an interactive
   pattern view \\
 Qubit engine & Q1--Q7 & state-vector and density-matrix simulators, patterns, flows,

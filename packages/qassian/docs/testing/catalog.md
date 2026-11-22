@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **543 test functions** in 29 modules,
-**930 cases** with their parametrisations (Hypothesis tests count
+The suite has **579 test functions** in 31 modules,
+**999 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -36,7 +36,8 @@ Columns of the tables:
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 50 (118) | 0 (0) |
+| `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 50 (117) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -119,6 +120,18 @@ Contract: feed-forward (S12) against MrMustard 0.7.3 (marker `mrmustard`).
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
 | `test_teleportation_conditioned_on_fixed_outcomes` | Teleportation of a coherent state through S2(r): MrMustard's state conditioned on the outcomes (u, v), shifted by the correction (g√2 u, g√2 v) computed by hand, equals the output of qassian's program, whose corrections are expressions of the labelled outcomes; for unit gain and for gain tanh r. | MrMustard | `tol=tol` | 3 |
+
+(contract-test-contract-graphs)=
+## `contract/test_contract_graphs.py`
+
+Contract: S14 graph states against MrMustard 0.7.3 and The Walrus.
+
+2 test functions, 6 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_canonical_cluster_state_against_mrmustard` | p-squeezed vacua and a CZgate per edge, run by MrMustard, give the covariance of canonical_graph_state for the same graph with all weights multiplied by a random scale. | MrMustard, property | `tol=tol` | 1 |
+| `test_interferometer_cluster_state_against_the_walrus` | Squeezers then the cluster interferometer, built with thewalrus.symplectic and applied to its vacuum, give the covariance of interferometer_graph_state times hbar = 2. | The Walrus | `tol=1e-11 * float(np.abs(cov_ref).max())` | 5 |
 
 (contract-test-contract-measure)=
 ## `contract/test_contract_measure.py`
@@ -379,7 +392,7 @@ The conventions, implemented twice and compared.
 | `TestGates.test_a_too_small_cutoff_is_detected` | The oracle reports a cutoff too small for the squeezing instead of returning a wrong matrix. | oracle | — | 1 |
 | `TestGates.test_bogoliubov_rejects_bad_shapes` | Bogoliubov blocks of different sizes raise ShapeError. | — | — | 1 |
 | `TestGates.test_parameters_must_be_finite` | Infinite, NaN, non-numeric and wrongly shaped gate parameters are refused by every gate constructor. | — | — | 9 |
-| `TestGates.test_cz_needs_real_symmetric_finite` | A non-symmetric, complex, non-square or infinite adjacency matrix raises InputError. | — | — | 4 |
+| `TestGates.test_cz_needs_real_symmetric_finite` | A non-symmetric, complex, non-square or infinite adjacency matrix raises InputError naming that problem. | — | — | 4 |
 | `TestGates.test_interferometer_needs_unitary` | A matrix that is not unitary raises InputError naming the requirement. | — | — | 1 |
 | `TestGates.test_interferometers_are_symplectic_and_orthogonal` | The matrix of a random interferometer is symplectic and orthogonal: passive optics conserve photon number. | property | `atol=1e-12`, `rtol=0` | 1 |
 | `TestGates.test_is_symplectic_negative_cases` | Odd-sized, three-dimensional, empty and non-symplectic matrices are reported as not symplectic. | — | — | 4 |
@@ -505,6 +518,50 @@ qassian.gaussian.states: GaussianState against the Fock-space oracle and its own
 | `TestConstructionErrors.test_product_needs_a_state` | An empty tensor product has no mode. | — | — | 1 |
 | `TestConstructionErrors.test_fidelity_of_far_apart_coherent_states_underflows_to_zero` | `F = exp(−\|α − β\|²)`: for \|α − β\| = 40 it is `e^{−1600}`, below the smallest double. | — | — | 1 |
 | `TestConstructionErrors.test_fidelity_is_zero_when_a_pure_mode_has_no_overlap` | Pure ⊗ mixed against displaced ⊗ mixed: the pure mode alone gives `e^{−1600}` → 0. | — | — | 1 |
+
+(test-graphs)=
+## `test_graphs.py`
+
+qassian.mbqc (S14): graphs, graph states, nullifiers, graph rules and witnesses.
+
+34 test functions, 64 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `TestGraphs.test_generators_have_the_expected_edges` | Line, ring, star, complete and grid graphs have exactly the edges written by hand, with the given weight. | — | — | 1 |
+| `TestGraphs.test_from_edges_with_weights_loops_and_complex_values` | Pairs get weight 1, triples their weight, a loop sets the diagonal, and a complex weight makes a Gaussian graph; the adjacency matrix is read-only and the graph compares by value. | — | — | 1 |
+| `TestGraphs.test_invalid` | Malformed matrices, edges out of range, too-small generators, infinite weights and unknown nodes raise an InputError that names the problem. | — | — | 12 |
+| `TestGaussianGraph.test_round_trip_on_random_pure_states` | For random pure states, Z = <qq>^-1 <qp> is symmetric with Im Z > 0, and the covariance rebuilt from Z by MFvL Eq. (2.19) equals the state's (Theorems A.1-A.2 of MFvL). | property | — | 1 |
+| `TestGaussianGraph.test_simple_states` | The vacuum is iI, a mode squeezed in p by r is i e^{-2r}, one squeezed in q is i e^{2r}, and graph_state returns the zero-mean state of a graph. | — | `atol=TOL` | 1 |
+| `TestGaussianGraph.test_nullifier_sign_and_moments_from_the_fock_oracle` | In a truncated Fock space, the canonical two-node cluster state satisfies (p - Zq)psi = 0 with Z = A + i e^{-2r} I, and not the conjugate relation; its moments equal the covariance of Z by Eq. (2.19). | oracle | `atol=TOL_FOCK`, `rtol=0` | 1 |
+| `TestGaussianGraph.test_mixed_states_and_unphysical_graphs_are_refused` | A mixed state has no graph and a graph whose imaginary part is not positive definite (an ideal cluster state) has no state: both raise PhysicalityError. | — | — | 1 |
+| `TestCanonical.test_gate_by_gate_equals_the_graph` | Squeezers then CZ, built gate by gate, give the covariance of Z = A + i diag(e^{-2 r_j}) (MFvL Eq. 2.29), and the nullifiers p - Aq are uncorrelated with variances e^{-2 r_j}/2. | — | — | 2 |
+| `TestCanonical.test_nullifiers_of_the_real_part_have_covariance_im_z_over_two` | For any pure state, the nullifiers p - Re(Z) q have covariance Im(Z)/2 (MFvL Eq. 2.41), so the approximation error (1/2) tr Im Z is their total variance (Eq. 2.42). | property | — | 1 |
+| `TestCanonical.test_ideal_limit` | As r grows, Z tends to the real graph and the approximation error is N e^{-2r}/2 exactly. | — | `atol=0`, `rtol=0` | 1 |
+| `TestCanonical.test_invalid` | A complex graph, a squeezing list of the wrong length or infinite, and a state of the wrong size raise errors naming the problem. | — | — | 4 |
+| `TestInterferometer.test_interferometer_matrix` | L = exp(i arctan A) O is unitary and equals (I + iA)(I + A^2)^{-1/2} O computed with a matrix square root. | — | — | 1 |
+| `TestInterferometer.test_state_is_independent_of_o_and_has_the_closed_form_graph` | Equal p-squeezers and the interferometer give Z = (A + i eps)(I - i eps A)^{-1} for every orthogonal O, and use exactly the squeezing they were given (Bloch-Messiah spectrum all equal to r). | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestInterferometer.test_squeezers_and_interferometer_equal_squeezers_and_cz` | Both preparations tend to the same ideal graph A, each with an error linear in e^{-2r}; and the canonical state is exactly squeezers and an interferometer, those of the Bloch-Messiah decomposition of its symplectic matrix, whose squeezing exceeds r (the CZ gates contain squeezing). | — | `atol=1e-11` | 1 |
+| `TestInterferometer.test_invalid_rotation` | A matrix that is not real and orthogonal, or of the wrong size, is refused as O. | — | — | 1 |
+| `TestGraphRules.test_gate_rule_against_the_covariance` | Z' = (C + DZ)(A + BZ)^{-1} (MFvL Eq. 2.24) equals the graph of S V S^T for random states and gates. | property | — | 1 |
+| `TestGraphRules.test_local_rules_in_closed_form` | The single-node rules of MFvL Sec. III E against Eq. (2.24): shear adds g to the self-loop; squeezing in p (the paper's S_squeeze(r), qassian S(r, pi)) scales the loop by e^{-2r} and the links by e^{-r}; the paper's phase shift S_phase(theta) (qassian R(-theta)) follows Eq. (3.18); Fourier gives t -> -1/t, r -> -r/t, W -> W - rr^T/t (Eq. 3.20); F^2 negates the links (Eq. 3.21). | — | — | 1 |
+| `TestGraphRules.test_two_node_rules_in_closed_form` | CZ(g) adds g to one edge (MFvL Eq. 3.23); a beam splitter BS(theta, 0) rotates the 2x2 block, T -> R T R^T, and the links, R -> R R^T (Eq. 3.11-3.12). | — | — | 1 |
+| `TestGraphRules.test_homodyne_against_gaussian_conditioning` | The graph rule for a homodyne of x_phi (rotation then deletion) equals the graph of the conditional state computed by measure.homodyne, for any outcome. | — | — | 4 |
+| `TestGraphRules.test_q_deletes_and_p_is_a_schur_complement` | Measuring q deletes the node; measuring p leaves W - r r^T / t, so the neighbours become linked. | — | — | 1 |
+| `TestGraphRules.test_one_edge_wire` | Input t linked by CZ(1) to a p-squeezed node: measuring x_theta on the input leaves -1/(t + cot theta) + i e^{-2r}, the input after the shear P(cot theta) and the Fourier transform with an extra self-loop i e^{-2r}. | — | — | 3 |
+| `TestGraphRules.test_measuring_p_shortens_a_line` | Measuring p on the middle of a canonical three-node line leaves an EPR pair, i/eps on every entry plus i eps on the diagonal; a Fourier transform on one node turns it into a two-node cluster of weight -1/(1 + eps^2). | — | — | 1 |
+| `TestGraphRules.test_invalid` | A non-symplectic or wrongly sized gate, repeated or unknown nodes, a homodyne on the last node, a non-finite phase and an ideal graph raise errors naming the problem. | — | — | 7 |
+| `TestWitnesses.test_van_loock_furusawa_bound_in_qassian_units` | For u = sum h_k q_k and v = sum g_k p_k the bound is sum over parties of \|sum h_k g_k\|: twice van Loock and Furusawa's (\|h_n g_n\| + \|h_k g_k + h_m g_m\|)/2 (Eqs. 18-21), whose quadratures have [q, p] = i/2. | — | — | 1 |
+| `TestWitnesses.test_the_bound_is_tight_and_never_violated_by_product_states` | The vacuum with o1 = q1 + q2, o2 = p1 - p2 sits exactly on the bound; 500 random product states of four modes with random operators never go below it. | — | — | 1 |
+| `TestWitnesses.test_cluster_states_are_fully_inseparable` | A canonical four-node line violates the bound on every bipartition by e^{-2r} - 2, and the log-negativity of every bipartition is positive (an independent test of entanglement). | — | — | 1 |
+| `TestWitnesses.test_witnesses_are_sufficient_only` | After 80 % loss the pair test gives no verdict while the log-negativity is still positive; a graph with two separate edges has a cut no edge crosses, so full inseparability is not claimed, and that cut is indeed not entangled. | — | — | 1 |
+| `TestWitnesses.test_invalid` | A partition with one group or repeated modes, coefficient vectors of the wrong length or non-finite, and a state of the wrong size raise errors naming the problem. | — | — | 5 |
+| `TestPaperResults.test_h_graph_states_and_their_fourier_transform` | A state made by kappa (q^T G p + p^T G q) for a time t has Z = i exp(-2 alpha G), alpha = 2 kappa t (MFvL Eqs. 2.32-2.33); for a self-inverse G it is i cosh 2a I - i sinh 2a G (Eq. 2.34), and Fourier transforms on one class of a bipartite G give i sech 2a I + tanh 2a G (Eq. 4.17). | — | — | 1 |
+| `TestPaperResults.test_two_mode_squeezed_state_and_its_closest_cluster` | For Z1 = i exp(-2 alpha X) (Eq. 4.8), phase shifts with theta1 + theta2 = -pi/2 (paper's sign) all give Z' = i sech 2a I + tanh 2a X (Eq. 4.9) with error sech 2a, and Im[(I + Z'^2) o Z'] has eigenvalues 0 and 4 sech 2a tanh^2 2a (Eq. 4.10). | — | `atol=1e-12`, `rtol=0` | 1 |
+| `TestPaperResults.test_ghz_h_graph_becomes_a_star` | The complete H-graph I - J gives Z = i eps (I + (e^{2aN} - 1) J / N) (Eq. 4.20); a Fourier transform on node 0 gives the entries of Eqs. (4.25)-(4.28) and, for large squeezing, a star of weights -1 (Eq. 4.29). | — | `atol=0`, `rtol=0` | 1 |
+| `TestPaperResults.test_entanglement_of_one_node_read_off_the_graph` | For a canonical cluster state, the reduced state of node k has symplectic eigenvalue (1/2) sqrt(1 + e^{4r} sum_l V_kl^2) (MFvL Eq. 4.41), and a two-node subset follows Eq. (4.39). | — | `atol=0`, `rtol=1e-12` | 1 |
+| `TestPaperResults.test_appendix_c_uses_the_adjoint_interferometer` | Appendix C: Z = A^-1 B with A_kl = X_kl + i e^{-2 r_k} Y_kl and B_kl = -(Y_kl - i e^{-2 r_k} X_kl) (Eqs. C15-C17) holds when the paper's L = X + iY is the adjoint of the matrix given to qassian's interferometer, and fails with the matrix itself (a convention difference recorded in CONVENTIONS.md). | — | `atol=0.001`, `rtol=0` | 1 |
+| `TestPaperResults.test_paper_phase_and_squeezing_conventions` | The paper's S_phase(theta) = [[c, s], [-s, c]] is qassian's R(-theta); its S_squeeze(r) = diag(e^r, e^-r) is qassian's S(r, pi); its Fourier transform is qassian's F (MFvL Eqs. 3.15, 3.17, 3.19). | — | `atol=0.001`, `rtol=0` | 1 |
 
 (test-guards)=
 ## `test_guards.py`
@@ -720,7 +777,7 @@ qassian.gaussian.measure.
 
 Package surface: metadata, feature flags, errors and warnings, doctests.
 
-16 test functions, 49 cases.
+16 test functions, 48 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -731,7 +788,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestFeatures.test_require_implemented_features` | require() accepts every implemented feature. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_an_input_error` | A misspelt feature name raises InputError that quotes it. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_still_a_value_error` | The same error can be caught as ValueError. | — | — | 1 |
-| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 26 |
+| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 25 |
 | `TestErrors.test_hierarchy` | Each error class derives from QassianError and from the matching built-in exception. | — | — | 5 |
 | `TestErrors.test_one_except_catches_all` | Every qassian error can be caught as QassianError. | — | — | 1 |
 | `TestErrors.test_builtin_errors_are_not_qassian_errors` | A plain ValueError raised by NumPy must not be mistaken for a deliberate qassian error. | — | — | 1 |

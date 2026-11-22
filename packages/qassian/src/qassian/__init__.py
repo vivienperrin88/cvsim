@@ -85,6 +85,7 @@ _implemented: set[str] = {
     "sources",
     "feedforward",
     "execution",
+    "graphs",
 }
 
 FEATURES: frozenset[str] = frozenset(_implemented)

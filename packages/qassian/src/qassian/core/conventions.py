@@ -507,16 +507,15 @@ def cz(A: npt.ArrayLike) -> FloatArray:
         ``A`` is not real, square and symmetric.
     """
     A_ = np.atleast_2d(np.asarray(A))
-    if (
-        np.iscomplexobj(A_)
-        or A_.ndim != 2
-        or A_.shape[0] != A_.shape[1]
-        or not np.allclose(A_, A_.T, rtol=0, atol=ATOL)
-    ):
-        raise InputError(f"CZ needs a real symmetric square matrix, got shape {A_.shape}")
+    if A_.ndim != 2 or A_.shape[0] != A_.shape[1]:
+        raise InputError(f"CZ needs a square matrix, got shape {A_.shape}")
+    if np.iscomplexobj(A_):
+        raise InputError("CZ needs real weights, got a complex matrix")
     A_ = A_.astype(float)
     if not np.all(np.isfinite(A_)):
         raise InputError("CZ weights must be finite")
+    if not np.allclose(A_, A_.T, rtol=0, atol=ATOL):
+        raise InputError(f"CZ needs a symmetric matrix, max |A - Aᵀ| = {np.abs(A_ - A_.T).max():.2e}")
     M = A_.shape[0]
     eye, z = np.eye(M), np.zeros((M, M))
     return np.block([[eye, z], [A_, eye]])

@@ -1,6 +1,6 @@
 # Equivalence report: qassian against qttlind, The Walrus and MrMustard
 
-Updated every session (CONTRIBUTING.md, "Reference baselines"); state after S11.
+Updated every session (CONTRIBUTING.md, "Reference baselines"); state after S14.
 
 qassian is compared with three independent implementations:
 
@@ -54,7 +54,7 @@ mixed, squeezed up to `r = 1` per mode.
 
 Test files: `test_contract_{conventions,states,ops,channels,measure}.py` (qttlind),
 `test_contract_thewalrus.py` and `test_contract_thewalrus_gaussian.py` (The Walrus),
-`test_contract_mrmustard.py` (MrMustard).
+`test_contract_mrmustard.py` (MrMustard), `test_contract_graphs.py` (both, S14).
 
 ## Upstream issues found
 
@@ -181,6 +181,27 @@ parts for the comparison.
 | Outcome policy | the same programs with the outcomes written in them; the zero branch against the closed form of homodyne conditioning on `S2(r)` | exact; 1e-14 |
 | Registry and capabilities | priority order, choice, refusals naming the missing capability, a test backend registered and chosen | exact |
 
+## S14: graphs and graph states
+
+Neither reference library has Gaussian graphs, graph rules, nullifier covariances or witnesses; both
+build the states, which are compared. Everything else is checked against the Fock oracle, qassian's
+own homodyne conditioning (a different algorithm from the graph rules) and the closed forms of
+Menicucci, Flammia and van Loock (2011).
+
+| Comparison | Test | Agreement |
+| --- | --- | --- |
+| Canonical cluster states: MrMustard `SqueezedVacuum(r, π)` on each node and `CZgate(s)` on each edge, five graph families with random weights and squeezing | `test_contract_graphs.py` | 1e-11 relative |
+| Squeezers and the cluster interferometer built with `thewalrus.symplectic` (`squeezing`, `interferometer`) | `test_contract_graphs.py` | 1e-11 relative |
+
+| Feature | Check | Agreement |
+| --- | --- | --- |
+| Gaussian graph `Z` of a state and back | round trip on random pure states; vacuum and squeezed states; the Fock oracle: `(p − Zq)ψ = 0`, not `p − Z*q`, and the moments | 1e-12; Fock 1e-8 at cutoff 40 (measured 9e-11) |
+| Nullifiers | variances `e^{−2r}/2` of the canonical state; `cov(p − Re Z q) = Im Z/2` on random states | 1e-12 |
+| Squeezers and one interferometer | the closed form `(A + iε)(I − iεA)⁻¹`, independence of `O`, Bloch–Messiah spectrum; the canonical state rebuilt from its own Bloch–Messiah factors | 1e-12; 1e-11 |
+| Graph rules | the Möbius law against `S V Sᵀ`; local rules of the paper in closed form; homodynes against `measure.homodyne` at four angles and two outcomes; the one-edge wire; shortening a line | 1e-12 relative to `e^{2r}` |
+| Witnesses | the van Loock–Furusawa bound after conversion of units; tightness on the vacuum; 500 random product states never below it; every violation confirmed by a positive log-negativity | 1e-14; exact |
+| The paper's results | H-graph states and their Fourier transform, two-mode squeezed state and its closest cluster, GHZ to star, entanglement of one node, Appendix C | 1e-12 |
+
 ## Only in qassian, and how it is checked
 
 | Feature | Check |
@@ -194,6 +215,7 @@ parts for the comparison.
 | JSA, Schmidt supermodes, SPOPO, waveguide, excess noise, calibration (S11) | closed forms and `qassian.reference.sources`, see "S11: sources" |
 | Feed-forward: outcome-dependent parameters (S12) | closed forms, ideal limits and the Fock backend, see "S12: feed-forward" |
 | Registry, outcome policy, shots, shaped local oscillator (S13) | definitions, exact statistics at 5σ, `general_dyne`, see "S13: execution model" |
+| Gaussian graphs, graph rules, nullifiers, witnesses (S14) | Fock oracle, homodyne conditioning, closed forms of Menicucci et al. 2011, see "S14: graphs and graph states" |
 
 ## Only in the references (for now)
 

@@ -35,9 +35,11 @@ import numpy as np
 
 from qassian import backends, ir
 from qassian.core import conventions as cv
+from qassian.core import linalg as la
 from qassian.core import units as u
 from qassian.gaussian import GaussianChannel, GaussianState, NoiseLedger, photon
 from qassian.hardware import excess, jsa, sources
+from qassian.mbqc import graph_rules, graph_states, graphs, witnesses
 
 BOOK = Path(__file__).resolve().parents[1] / "docs" / "book"
 MAIN = "qassian-guide"
@@ -93,6 +95,37 @@ def cz_wire(r: float, w: float, m: float) -> ir.Program:
         >> ir.op("Homodyne", 0, phi=math.pi / 2, outcome=m, label="m")
         >> ir.op("X", 1, s=-ir.ref("m") / w)
     )
+
+
+def lossy(state: GaussianState, eta: float) -> GaussianState:
+    """``state`` after a loss of transmission ``eta`` on every mode."""
+    channel = GaussianChannel.loss(eta)
+    for k in range(state.num_modes):
+        state = channel.apply(state, [k])
+    return state
+
+
+def largest_squeezing_db(state: GaussianState) -> float:
+    """Largest squeezing of the Bloch-Messiah spectrum of a pure state, in dB (eigenvalues of 2V are e^{+-2 r_k})."""
+    return float(cv.db_from_r(0.5 * math.log(float(la.eigvalsh(2 * state.cov).max()))))
+
+
+def recipes(A: graphs.Graph, rs: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(largest squeezing used in dB, approximation error) of the CZ and of the interferometer recipes."""
+    can, lab = [], []
+    for r in rs:
+        canonical = graph_states.canonical_graph_state(A, r)
+        interferometer = graph_states.interferometer_graph_state(A, r)
+        can.append(
+            (largest_squeezing_db(canonical), graph_states.approximation_error(graph_states.canonical_graph(A, r)))
+        )
+        lab.append(
+            (
+                largest_squeezing_db(interferometer),
+                graph_states.approximation_error(graph_states.interferometer_graph(A, r)),
+            )
+        )
+    return np.array(can), np.array(lab)
 
 
 def compute_values() -> dict[str, str]:
@@ -211,6 +244,45 @@ def compute_values() -> dict[str, str]:
     out["valMismatchEta"] = f"{eta_mm:.2f}"
     out["valMismatchDb"] = f"{10 * math.log10(variance / 0.5):.2f}"
     out["valMatchedDb"] = f"{10 * math.log10(math.exp(-2 * r0)):.2f}"
+
+    # graph states (S14): a 2 x 3 lattice squeezed by 10 dB
+    A = graphs.grid(2, 3)
+    rg = float(cv.r_from_db(10.0))
+    eps = math.exp(-2 * rg)
+    state = graph_states.canonical_graph_state(A, rg)
+    null = graph_states.nullifier_covariance(state, A)
+    assert np.allclose(null, eps / 2 * np.eye(6), rtol=0, atol=1e-13)
+    out["valGraphR"] = f"{rg:.4f}"
+    out["valGraphNull"] = f"{eps / 2:.3f}"
+    err_can = graph_states.approximation_error(graph_states.canonical_graph(A, rg))
+    assert math.isclose(err_can, 6 * eps / 2, rel_tol=1e-12)
+    lam = la.eigvalsh(A.adjacency)
+    err_lab = graph_states.approximation_error(graph_states.interferometer_graph(A, rg))
+    assert math.isclose(err_lab, float(np.sum(eps * (1 + lam**2) / (1 + eps**2 * lam**2))) / 2, rel_tol=1e-12)
+    out["valGraphErrCan"] = f"{err_can:.3f}"
+    out["valGraphErrLab"] = f"{err_lab:.3f}"
+    can, lab = recipes(A, np.linspace(0.3, 2.0, 30))
+    lo, hi = max(can[0, 0], lab[0, 0]), min(can[-1, 0], lab[-1, 0])
+    grid_db = np.linspace(lo, hi, 50)
+    ratio = np.interp(grid_db, lab[:, 0], lab[:, 1]) / np.interp(grid_db, can[:, 0], can[:, 1])
+    assert ratio.max() < 1.0
+    out["valGraphDbLo"], out["valGraphDbHi"] = f"{lo:.1f}", f"{hi:.1f}"
+    out["valGraphRatioLo"], out["valGraphRatioHi"] = f"{ratio.min():.2f}", f"{ratio.max():.2f}"
+    out["valGraphCanDb"] = f"{largest_squeezing_db(state):.1f}"
+    # loss at which the pair witnesses stop certifying every cut: eta* = 3 / (7 - 2 eps) (a cut with one
+    # degree-3 node, whose best pair links it to a degree-2 neighbour)
+    lo_eta, hi_eta = 0.2, 0.9
+    for _ in range(60):
+        mid = (lo_eta + hi_eta) / 2
+        lo_eta, hi_eta = (lo_eta, mid) if witnesses.fully_inseparable(lossy(state, mid), A) else (mid, hi_eta)
+    eta_star = 3 / (7 - 2 * eps)
+    assert abs(hi_eta - eta_star) < 1e-12
+    assert all(lossy(state, eta_star * 0.98).log_negativity([k]) > 0 for k in range(6))
+    out["valGraphEtaStar"] = f"{eta_star:.3f}"
+    # the one-edge wire through the graph rules: output -1/(t + cot theta) + i e^{-2r}
+    t, theta, rw = 0.4 + 0.7j, 1.1, 1.0
+    wire = graph_rules.homodyne(np.array([[t, 1.0], [1.0, 1j * math.exp(-2 * rw)]]), 0, theta).adjacency[0, 0]
+    assert abs(wire - (-1 / (t + 1 / math.tan(theta)) + 1j * math.exp(-2 * rw))) < 1e-14
     return out
 
 
@@ -501,6 +573,35 @@ def fig_teleport() -> None:
     plt.close(fig)
 
 
+def fig_graphs() -> None:
+    """Approximation error of a 2 x 3 cluster against the largest squeezing actually used, for the CZ recipe and
+    for equal squeezers with one interferometer; and the pair witnesses against detector loss."""
+    import matplotlib.pyplot as plt
+
+    A = graphs.grid(2, 3)
+    can, lab = recipes(A, np.linspace(0.3, 2.0, 40))
+    assert np.allclose(can[:, 1], 3 * np.exp(-2 * np.linspace(0.3, 2.0, 40)), rtol=1e-12, atol=0)
+    state = graph_states.canonical_graph_state(A, float(cv.r_from_db(10.0)))
+    etas = np.linspace(0.05, 1.0, 60)
+    worst = np.array([max(witnesses.bipartition_witnesses(lossy(state, e), A).values()) for e in etas])
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.4, 2.6))
+    ax1.semilogy(can[:, 0], can[:, 1], color=BLUE)
+    ax1.semilogy(lab[:, 0], lab[:, 1], color=ORANGE, ls="--")
+    ax1.text(19, 0.35, "squeezers + CZ", color=BLUE)
+    ax1.text(3, 0.12, "squeezers +\ninterferometer", color=ORANGE)
+    ax1.set_xlabel("largest squeezing used (dB)")
+    ax1.set_ylabel("$\\frac{1}{2}\\,\\mathrm{tr}\\,\\mathrm{Im}\\,Z$")
+    ax2.plot(etas, worst, color=BLUE)
+    ax2.axhline(0, color=INK, lw=0.6, ls=":")
+    ax2.text(0.08, 0.15, "no verdict", color=INK)
+    ax2.text(0.08, -1.6, "fully inseparable", color=INK)
+    ax2.set_xlabel("transmission $\\eta$")
+    ax2.set_ylabel("largest witness over 31 cuts")
+    fig.tight_layout()
+    _save(fig, "graphs")
+    plt.close(fig)
+
+
 def make_figures() -> None:
     _style()
     (BOOK / "figures").mkdir(exist_ok=True)
@@ -513,6 +614,7 @@ def make_figures() -> None:
     fig_herald()
     fig_cutoff()
     fig_teleport()
+    fig_graphs()
 
 
 # ------------------------------------------------------------------------------- listings and LaTeX

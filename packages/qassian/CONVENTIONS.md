@@ -82,6 +82,33 @@ homodyne measurement. Preparations, channels, detector parameters, `D(α)` and m
 * **JSON**: schema `qassian.ir/2` writes `"label"` and `{"poly": [[coefficient, [[label, quadrature,
   power], …]], …]}`; `qassian.ir/1` is still read.
 
+## Graphs and graph states **[tested]**
+
+`qassian.mbqc`, roadmap S14, decision D9. Equation numbers are those of Menicucci, Flammia and van
+Loock, Phys. Rev. A 83, 042335 (2011) [MFvL], whose conventions are qassian's except where "Sources
+and errata" says otherwise.
+
+* **Graph**: a symmetric adjacency matrix. Real weights `A_jk` are CZ strengths
+  `exp(i A_jk q_j q_k)`, so the network is `CZ(A) = exp(i/2 qᵀ A q)`; a diagonal entry is a shear.
+  Generators number nodes from 0, a grid row by row.
+* **Cluster-state nodes are squeezed in `p`**: `S(r, π)`, `Var p = e^{−2r}/2`. The canonical cluster
+  state is these squeezers followed by `CZ(A)`.
+* **Nullifiers** `δ = p − A q`, as the rows `[−A | I]` acting on `(q, p)`. In the canonical state they
+  are uncorrelated with variances `e^{−2r_j}/2`.
+* **Gaussian graph** `Z = V + iU` of a pure state: `ψ(q) ∝ exp(i/2 qᵀ Z q)`, `(p − Z q)ψ = 0` (not
+  `p − Z* q`; Fock oracle), `U > 0`, `Z = ⟨q qᵀ⟩⁻¹⟨q pᵀ⟩`, covariance [MFvL Eq. 2.19]. The vacuum is
+  `iI`; the canonical cluster state is `A + i diag(e^{−2r_j})`; `cov(p − V q) = U/2`, and
+  `½ tr U` is the approximation error. The mean is not part of `Z`.
+* **Graph rules**: a gate `S = [[A, B], [C, D]]` maps `Z` to `(C + DZ)(A + BZ)⁻¹`; a homodyne of
+  `x_φ = cos φ q + sin φ p` (the angle of `measure.homodyne`) is `R(−φ)` on the node, then deletion of
+  its row and column. Measuring `q` deletes the node; measuring `p` leaves the Schur complement.
+* **Squeezers and one interferometer**: equal `p`-squeezers then `L = exp(i arctan A) O`
+  (`= (I + iA)(I + A²)^{−1/2} O`, `O` real orthogonal, given to `ops.interferometer`) give
+  `Z = (A + iε)(I − iεA)⁻¹`, `ε = e^{−2r}`, for every `O`.
+* **Witnesses**: for combinations `o = a · (q, p)` and parties `P`, a separable state has
+  `Var o₁ + Var o₂ >= Σ_P |a_Pᵀ Ω b_P|`; for neighbouring nullifiers across a cut the bound is
+  `2 |A_jk|` (vacuum variance `½`; "below 1" in papers whose vacuum variance is `¼`).
+
 ## Symplectic library **[tested]**
 
 `qassian.gaussian.symplectic` (matrices) and `qassian.gaussian.ops` (gates applied to states):
@@ -266,6 +293,9 @@ fail with the printed version.
 | Coherent-state teleportation, unit gain: output = input + `e^{−2r}` per quadrature | S. L. Braunstein, H. J. Kimble, Phys. Rev. Lett. 80, 869 (1998) | ħ = 1; corrections `X(√2 u)`, `Z(√2 v)` for the beam-splitter and two-mode-squeezing conventions above (derived in the guide book) | re-derived; Fock oracle, 5σ sampling and MrMustard; citation from memory, equation numbers not checked |
 | Teleportation with gain `tanh r` gives `\|tanh(r) α⟩` for every outcome | own derivation (Gaussian conditioning, guide book) | — | exact, Gaussian engines and Fock oracle |
 | One-edge CZ wire: output `X(m/w) S(ln w) F` applied to the input | own derivation; agrees with the teleportation formula in qlustrix's public documentation, in its conventions (`S(η)` stretches `q` by `η`) | `S(r)` with `r = ln w` | ideal limit, error `∝ e^{−2r}` |
+| Gaussian graph `Z`, graph rules, canonical and H-graph states | N. C. Menicucci, S. T. Flammia, P. van Loock, Phys. Rev. A 83, 042335 (2011), arXiv:1007.0725 | same ħ = 1, vacuum `I/2`, xxpp and `ψ ∝ exp(i/2 qᵀZq)`. **Differences:** the paper's phase shift `S_phase(θ) = [[cos, sin], [−sin, cos]]` (Eq. 3.17) is qassian's `R(−θ)`; its `S_squeeze(r) = diag(e^r, e^{−r})` (Eq. 3.15) squeezes `p` and is qassian's `S(r, π)`; in Appendix C (Eqs. C15–C17) its `L` is the adjoint of the matrix given to `ops.interferometer` | equations 2.19–2.42, 3.7–3.23, 4.2–4.29, 4.39–4.41 and C15–C17 checked (`tests/test_graphs.py`, `TestPaperResults`); no error found |
+| Separability bound `Var u + Var v >= Σ_P \|Σ_{k∈P} h_k g_k\|` | P. van Loock, A. Furusawa, Phys. Rev. A 67, 052315 (2003), arXiv:quant-ph/0212052, Eqs. (17)–(21) | the paper has `[q, p] = i/2` and the bound `(…)/2`; in qassian's units the factor ½ disappears. Extended here to any two quadrature combinations (derivation in `qassian.mbqc.witnesses`) | re-derived; Eqs. 18–21 checked after conversion; random product states never violate it |
+| Squeezers and one interferometer give a cluster state | P. van Loock, C. Weedbrook, M. Gu, Phys. Rev. A 76, 032321 (2007) (reference [14] of MFvL) | `L = exp(i arctan A) O`; the closed form `Z = (A + iε)(I − iεA)⁻¹` is derived here from MFvL Eq. 2.24 | derived; Bloch–Messiah spectrum, The Walrus; the 2007 paper not re-read |
 
 No error has been found in a cited paper so far.
 

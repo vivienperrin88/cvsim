@@ -16,6 +16,7 @@ notebooks/04_heralded_single_photons
 notebooks/05_from_a_pump_spectrum_to_squeezed_supermodes
 notebooks/06_teleportation_with_feed_forward
 notebooks/07_a_shaped_local_oscillator_shot_by_shot
+notebooks/08_a_cluster_state_from_squeezers_to_certified_resource
 ```
 
 | Tutorial | Features | Guide page |
@@ -27,6 +28,7 @@ notebooks/07_a_shaped_local_oscillator_shot_by_shot
 | From a pump spectrum to squeezed supermodes | JSA, supermodes, SPOPO, waveguide, calibration | [sources](../guide/sources.md) |
 | Teleporting a coherent state with feed-forward | labelled outcomes, expressions, `X` and `Z` corrections, gain, detector efficiency, the CZ wire | [feed-forward](../guide/feedforward.md) |
 | A shaped local oscillator, shot by shot | `HomodyneLO` on a comb's pixels, shots, mode mismatch as loss, the registry, the zero branch | [programs and backends](../guide/programs.md) |
+| A cluster state, from squeezers to a certified resource | grid graphs, canonical and interferometer cluster states, the Gaussian graph Z, nullifiers under loss, witnesses on every cut, graph rules of a measurement | [graphs](../guide/graphs.md) |
 
 Reproductions of published experiments arrive with the hardware layer; they will run in quick mode
 by default and at full size with `QASSIAN_PAPER_SIZE=1`.

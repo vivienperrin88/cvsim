@@ -15,7 +15,7 @@ decision D17).
 | A | A3 | design records D9–D17, roadmap v2, new subpackages and features registered | **done** |
 | B | S12 | IR v2 with feed-forward (polynomial expressions of outcomes, D18) | **done** |
 | B | S13 | execution model: shots, outcome policies, backend registry, shaped local oscillator | **done** |
-| B | S14 | graphs: weighted graph states, nullifiers, witnesses, graph rules | next |
+| B | S14 | graphs: weighted graph states, nullifiers, witnesses, graph rules | in review |
 | B | V1 | visualisation: scene, SVG/TikZ/text renderers, circuit view, graph view (D19) | |
 | B | S15–S18 | patterns, CV flow, circuits, interactive pattern view and sweeps | |
 | Q | Q1–Q7 | qubit engine: simulators, patterns, flows, Pauli preprocessing, circuits, noise, GKP bridge | |
