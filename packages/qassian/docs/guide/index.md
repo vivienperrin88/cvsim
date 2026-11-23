@@ -20,6 +20,7 @@ measurements
 programs
 feedforward
 graphs
+visualisation
 photon_counting
 sources
 ```

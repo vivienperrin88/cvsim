@@ -32,6 +32,15 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **V1 — drawings** (`qassian.viz`, decision D19). `viz.draw(program, style="gates" | "optics")`
+  draws an `ir.Program` as a circuit: one wire per mode, operations in columns, measurements ending
+  their wires, feed-forward as double lines from each measurement to the operations that use its
+  outcome; the optics style draws couplers, mirrors and D-shaped detectors. `viz.draw(graph,
+  positions=None)` draws an `mbqc.Graph` or a Gaussian graph `Z` with its self-loops; layouts `grid`,
+  `circle`, `line` and `spectral`. A `Drawing` renders as SVG (inline in Jupyter), TikZ, text or a
+  matplotlib figure (extra `plot`), and saves by file suffix. Tests read drawings by structure and
+  compare SVG, TikZ and text with reference files. Feature `visualisation`; guide page; a drawing in
+  every tutorial; guide book chapter "Drawings", whose figures are drawn by `qassian.viz`.
 - **S14 — graphs and graph states** (`qassian.mbqc`, decision D9). `Graph`, a weighted graph with
   real (CZ weights) or complex weights, and the generators `line`, `ring`, `star`, `complete`, `grid`.
   `graph_states`: canonical cluster states (`p`-squeezers then `CZ(A)`), squeezers and one
@@ -236,6 +245,7 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Fixed
 
+- The docstring example of `mbqc.graphs` (S14) was never run: its module is now doctested.
 - `core.conventions.cz` reported a complex or non-symmetric matrix as "got shape (2, 2)"; each
   problem now has its own message.
 - `core.linalg.nearest_physical_covariance` returned a projected matrix for a physical input whose

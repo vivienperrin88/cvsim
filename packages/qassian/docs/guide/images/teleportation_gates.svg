@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="591.36" height="187.20" viewBox="0 0 591.36 187.20">
+<style>
+.wire{stroke:#6b6a64;stroke-width:1.2;fill:none}
+.classical{stroke:#eb6834;stroke-width:1;fill:none}
+.prepare{stroke:#2a78d6;stroke-width:1.2;fill:#eaf2fc}
+.gate{stroke:#2a78d6;stroke-width:1.2;fill:#eaf2fc}
+.gate.dot{fill:#2a78d6}
+.channel{stroke:#898781;stroke-width:1.2;fill:#f4f3ef;stroke-dasharray:4 3}
+.measure{stroke:#1baf7a;stroke-width:1.2;fill:#e6f6ef}
+.node{stroke:#2a78d6;stroke-width:1.4;fill:#eaf2fc}
+.edge{stroke:#2a78d6;stroke-width:1.4;fill:none}
+.loop{stroke:#eb6834;stroke-width:1.2;fill:none}
+text{font-family:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;font-size:12px;fill:#0b0b0b;
+ dominant-baseline:central}
+text.mode{fill:#6b6a64}
+text.weight{fill:#2a78d6;font-size:11px}
+text.loop{fill:#eb6834;font-size:11px;stroke:none}
+text.classical{fill:#eb6834;font-size:11px;stroke:none}
+</style>
+<line class="wire" x1="69.60" y1="91.20" x2="279.84" y2="91.20"/>
+<line class="wire" x1="118.80" y1="43.20" x2="279.84" y2="43.20"/>
+<line class="wire" x1="69.60" y1="139.20" x2="581.76" y2="139.20"/>
+<text class="mode" x="62.40" y="43.20" text-anchor="end">input</text>
+<text class="mode" x="62.40" y="91.20" text-anchor="end">alice</text>
+<text class="mode" x="62.40" y="139.20" text-anchor="end">bob</text>
+<line class="classical" x1="291.84" y1="89.28" x2="346.56" y2="89.28"/>
+<line class="classical" x1="291.84" y1="93.12" x2="346.56" y2="93.12"/>
+<line class="classical" x1="344.64" y1="91.20" x2="344.64" y2="125.76"/>
+<line class="classical" x1="348.48" y1="91.20" x2="348.48" y2="125.76"/>
+<line class="classical" x1="291.84" y1="41.28" x2="436.80" y2="41.28"/>
+<line class="classical" x1="291.84" y1="45.12" x2="436.80" y2="45.12"/>
+<line class="classical" x1="434.88" y1="43.20" x2="434.88" y2="125.76"/>
+<line class="classical" x1="438.72" y1="43.20" x2="438.72" y2="125.76"/>
+<rect class="prepare" x="74.40" y="29.76" width="88.80" height="26.88" rx="3"/>
+<text class="label" x="118.80" y="43.20" text-anchor="middle">|0.5+0.2i⟩</text>
+<rect class="gate" x="74.40" y="77.76" width="88.80" height="74.88" rx="3"/>
+<text class="label" x="118.80" y="115.20" text-anchor="middle">S2(0.6)</text>
+<rect class="gate" x="172.80" y="29.76" width="80.64" height="74.88" rx="3"/>
+<text class="label" x="213.12" y="67.20" text-anchor="middle">BS(0.785)</text>
+<rect class="measure" x="263.04" y="77.76" width="33.60" height="26.88" rx="3"/>
+<text class="label" x="279.84" y="91.20" text-anchor="middle">x</text>
+<text class="classical" x="299.52" y="81.60" text-anchor="start">u</text>
+<rect class="measure" x="263.04" y="29.76" width="33.60" height="26.88" rx="3"/>
+<text class="label" x="279.84" y="43.20" text-anchor="middle">p</text>
+<text class="classical" x="299.52" y="33.60" text-anchor="start">v</text>
+<rect class="gate" x="306.24" y="125.76" width="80.64" height="26.88" rx="3"/>
+<text class="label" x="346.56" y="139.20" text-anchor="middle">X(1.41*u)</text>
+<rect class="gate" x="396.48" y="125.76" width="80.64" height="26.88" rx="3"/>
+<text class="label" x="436.80" y="139.20" text-anchor="middle">Z(1.41*v)</text>
+<rect class="channel" x="486.72" y="125.76" width="80.64" height="26.88" rx="3" stroke-dasharray="4 3"/>
+<text class="label" x="527.04" y="139.20" text-anchor="middle">Loss(0.9)</text>
+</svg>

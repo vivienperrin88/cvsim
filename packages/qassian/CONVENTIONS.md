@@ -109,6 +109,32 @@ and errata" says otherwise.
   `Var o₁ + Var o₂ >= Σ_P |a_Pᵀ Ω b_P|`; for neighbouring nullifiers across a cut the bound is
   `2 |A_jk|` (vacuum variance `½`; "below 1" in papers whose vacuum variance is `¼`).
 
+## Drawings **[tested]**
+
+`qassian.viz`, session V1, decision D19. A drawing is a scene of shapes in abstract units (one
+circuit column or one layout unit), `y` pointing down; renderers map each shape's role to a style.
+
+* **Circuit.** One wire per mode, top to bottom in register order, named at the left. Operations in
+  columns as early as their modes allow; an operation on modes `a` and `b` blocks the wires between
+  them; an operation that depends on an outcome comes after its measurement and keeps free the
+  wires its feed-forward line crosses. A measurement ends its wire; a preparation starts it again.
+* **Feed-forward.** A double line from the measurement's right side, along its ended wire, then
+  vertically to the operation's box; the outcome label is written on it.
+* **Labels.** Short name and the parameters that differ from their defaults, three significant
+  digits (coefficients of expressions included), complex numbers as `a+bi`, expressions and free parameters as written; a homodyne shows
+  `x`, `p` or `x(φ)`; matrices and mode functions are not printed.
+* **Styles.** `"gates"` (default): boxes, CZ and CX as dots and a line, channels dashed. `"optics"`:
+  beam splitters as crossing paths, phase shifts as circles, loss as a mirror and a leak, detectors as
+  D shapes.
+* **Graph.** Numbered nodes, straight edges, weights written unless all are 1 (three significant
+  digits, imaginary parts as `i0.135`), self-loops into the widest free angle. Layouts `grid` (row
+  by row), `circle` (node 0 at the top, clockwise), `line`, `spectral` (eigenvectors 2 and 3 of
+  `D − |A|`, signs fixed, closest pair `1.4` apart; a circle when not unique).
+* **Colours** (all renderers): blue operations and nodes, orange classical lines and self-loops,
+  aqua measurements, grey channels and wires.
+* **Output.** SVG at 48 px per unit, TikZ at 0.8 cm per unit, two decimals; an unchanged scene gives
+  an unchanged file. matplotlib is imported only by its renderer (extra `plot`).
+
 ## Symplectic library **[tested]**
 
 `qassian.gaussian.symplectic` (matrices) and `qassian.gaussian.ops` (gates applied to states):

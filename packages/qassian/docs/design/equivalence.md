@@ -1,6 +1,6 @@
 # Equivalence report: qassian against qttlind, The Walrus and MrMustard
 
-Updated every session (CONTRIBUTING.md, "Reference baselines"); state after S14.
+Updated every session (CONTRIBUTING.md, "Reference baselines"); state after V1.
 
 qassian is compared with three independent implementations:
 
@@ -202,6 +202,20 @@ Menicucci, Flammia and van Loock (2011).
 | Witnesses | the van Loock–Furusawa bound after conversion of units; tightness on the vacuum; 500 random product states never below it; every violation confirmed by a positive log-negativity | 1e-14; exact |
 | The paper's results | H-graph states and their Fourier transform, two-mode squeezed state and its closest cluster, GHZ to star, entanglement of one node, Appendix C | 1e-12 |
 
+## V1: drawings
+
+Drawings have no numerical counterpart to compare with. They are checked by structure against the
+program or graph they draw, and against fixed reference files (`tests/test_viz.py`):
+
+| Feature | Check | Agreement |
+| --- | --- | --- |
+| Circuit view | each operation of a program using every registered operation drawn once with its label, in program order per mode, covering its modes, without overlap; feed-forward lines from measurement to target; wires ended by measurements; every shape inside the canvas; both styles | exact |
+| Graph view | one node per node, one line per edge, weights and self-loops as in the matrix; given positions kept; layouts' closed forms; spectral fallback | exact; 1e-12 |
+| Renderers | SVG parses as XML with one element per shape; TikZ compiles with pdfLaTeX; matplotlib creates one artist per shape; SVG, TikZ and text equal their reference files byte for byte | exact |
+
+The conventions are mapped to graphix's graph drawings and to Perceval's physical and symbolic skins
+in the guide page "Drawings of programs and graphs"; no output is compared with theirs.
+
 ## Only in qassian, and how it is checked
 
 | Feature | Check |
@@ -216,6 +230,7 @@ Menicucci, Flammia and van Loock (2011).
 | Feed-forward: outcome-dependent parameters (S12) | closed forms, ideal limits and the Fock backend, see "S12: feed-forward" |
 | Registry, outcome policy, shots, shaped local oscillator (S13) | definitions, exact statistics at 5σ, `general_dyne`, see "S13: execution model" |
 | Gaussian graphs, graph rules, nullifiers, witnesses (S14) | Fock oracle, homodyne conditioning, closed forms of Menicucci et al. 2011, see "S14: graphs and graph states" |
+| Drawings of programs and graphs (V1) | structure against the program or graph, reference files, XML and pdfLaTeX, see "V1: drawings" |
 
 ## Only in the references (for now)
 

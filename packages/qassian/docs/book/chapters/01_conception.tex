@@ -42,7 +42,7 @@ imports of every module, so the diagram cannot drift from the code.
   \node[todo,minimum width=\w,right=of backends] (experiments) {\code{experiments}\\[-1pt]\footnotesize target $\to$ program};
   \node[todo,minimum width=\w,right=of experiments] (protocols) {\code{protocols}\\[-1pt]\footnotesize routing, reservoir, \dots};
   \node[todo,minimum width=\w,right=of protocols] (compiler) {\code{compiler}\\[-1pt]\footnotesize pattern $\to$ program};
-  \node[todo,minimum width=\w,above=3mm of compiler] (viz) {\code{viz}\\[-1pt]\footnotesize drawings (D19)};
+  \node[done,minimum width=\w,above=3mm of compiler] (viz) {\code{viz}\\[-1pt]\footnotesize drawings (V1)};
   % layer 3
   \node[done,minimum width=\w,below=7mm of backends] (hardware) {\code{hardware}\\[-1pt]\footnotesize JSA, SPOPO, waveguide};
   \node[todo,minimum width=\w,right=of hardware] (characterise) {\code{characterise}\\[-1pt]\footnotesize estimation, witnesses};
@@ -86,6 +86,8 @@ of a pure state, graph rules and entanglement witnesses (\cref{ch:graphs}); patt
 are planned.
 \item[Layer 3, \code{hardware}] Component models that produce states and ledgers: the joint
 spectral amplitude and its supermodes, the SPOPO, the waveguide, excess noise.
+\item[Layer 4, \code{viz}] Drawings of programs and graphs as SVG, Ti\emph{k}Z, text or matplotlib
+figures (\cref{ch:drawings}); imported by no other subpackage.
 \item[Layer 4, \code{backends}] Executors of programs: the Gaussian backend on \qa's engine or
 on \textsf{qttlind}'s, the dense Fock backend, and the registry that chooses the first able to run a program; shots
 and outcomes chosen at run time.
