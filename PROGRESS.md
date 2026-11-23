@@ -16,8 +16,8 @@ decision D17).
 | B | S12 | IR v2 with feed-forward (polynomial expressions of outcomes, D18) | **done** |
 | B | S13 | execution model: shots, outcome policies, backend registry, shaped local oscillator | **done** |
 | B | S14 | graphs: weighted graph states, nullifiers, witnesses, graph rules | **done** |
-| B | V1 | visualisation: scene, SVG/TikZ/text renderers, circuit view, graph view (D19) | in review |
-| B | S15–S18 | patterns, CV flow, circuits, interactive pattern view and sweeps | |
+| B | V1 | visualisation: scene, SVG/TikZ/text renderers, circuit view, graph view (D19) | **done** |
+| B | S15–S18 | patterns, CV flow, circuits, interactive pattern view and sweeps | S15 next |
 | Q | Q1–Q7 | qubit engine: simulators, patterns, flows, Pauli preprocessing, circuits, noise, GKP bridge | |
 | C | S19–S25, V2 | mode bases and shaper, phase matching, detectors, targets, compilation to the platform, platform view (V2, after S23), reproductions, time multiplexing | |
 | D | S26 | routing in complex networks | |
