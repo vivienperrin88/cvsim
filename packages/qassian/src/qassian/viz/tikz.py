@@ -1,6 +1,6 @@
 """TikZ renderer: a scene as a ``tikzpicture`` for LaTeX documents such as the guide book.
 
-Coordinates are in centimetres (``UNIT`` per scene unit), ``y`` flipped upwards; the colours are
+Coordinates are in centimetres (``UNIT`` = 0.8 per scene unit), ``y`` flipped upwards; the colours are
 the book's (blue, orange, aqua and grey, as RGB so that no package beyond TikZ is needed). Labels
 are written for pdfLaTeX: Greek letters, kets and arrows become math, and LaTeX's special
 characters are escaped. The output is deterministic, two decimals per coordinate.
@@ -12,7 +12,7 @@ from .scene import Circle, Line, Polygon, Rect, Scene, Shape
 
 __all__ = ["latex_text", "to_tikz"]
 
-UNIT = 0.55  # centimetres per scene unit
+UNIT = 0.8  # centimetres per scene unit, so that scriptsize labels fit their columns
 
 
 def _rgb(r: int, g: int, b: int) -> str:

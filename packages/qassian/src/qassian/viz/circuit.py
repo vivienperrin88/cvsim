@@ -7,6 +7,8 @@ its wire; a later preparation starts it again. An operation whose parameter depe
 outcome is placed after that measurement, and a double line runs from the measurement along its
 (ended) wire, then vertically to the operation; the columns it crosses are kept free.
 
+Numbers, including the coefficients of expressions, have three significant digits.
+
 **Styles.** ``"gates"`` (default): a box per operation labelled with its name and parameters, CZ
 and CX as dots joined by a line, channels dashed. ``"optics"``: the optical-table look of photonic
 libraries (Perceval's physical skin, read 2026-11-20): a beam splitter as crossing paths, a phase
@@ -54,8 +56,10 @@ _SHORT = {
 
 
 def _value(v: Any) -> str:
-    if isinstance(v, (Poly, Parameter)):
-        return str(v) if isinstance(v, Poly) else v.name
+    if isinstance(v, Poly):  # coefficients with three significant digits, like every other number
+        return str(Poly({mono: float(f"{c:.3g}") for mono, c in v.terms}))
+    if isinstance(v, Parameter):
+        return v.name
     if isinstance(v, (complex, np.complexfloating)) and v.imag != 0:
         return f"{v.real:.3g}{v.imag:+.3g}i"
     return f"{float(np.real(v)):.3g}"

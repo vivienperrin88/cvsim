@@ -18,7 +18,8 @@ columns as early as their modes allow; an operation on modes $a$ and $b$ also bl
 between them. A measurement ends its wire; a later preparation starts it again. A double orange
 line runs from a measurement, along its ended wire, to every operation whose parameter depends on its
 outcome; the outcome's label is written on that line. Numbers have three significant digits;
-expressions of outcomes and free parameters are written as they are, `X(1.414*u)`, `R(θ)`.
+coefficients of expressions too; expressions of outcomes and free parameters are written as
+they are, `X(1.41*u)`, `R(θ)`.
 
 | | `style="gates"` (default) | `style="optics"` |
 | --- | --- | --- |
@@ -78,7 +79,7 @@ drawing = viz.draw(program)
 assert drawing.text() == (
     "input ──|0.5+0.2i⟩──BS(0.785)──p → v\n"
     "alice ───S2(0.6)────BS(0.785)──x → u\n"
-    "bob   ───S2(0.6)──────────────────────X(1.414*u)──Z(1.414*v)──Loss(0.9)\n"
+    "bob   ───S2(0.6)──────────────────────X(1.41*u)──Z(1.41*v)──Loss(0.9)\n"
 )
 # two feed-forward lines, each drawn as a horizontal and a vertical segment
 assert sum(s.role == "classical" and type(s).__name__ == "Line" for s in drawing.scene.shapes) == 4

@@ -121,7 +121,7 @@ circuit column or one layout unit), `y` pointing down; renderers map each shape'
 * **Feed-forward.** A double line from the measurement's right side, along its ended wire, then
   vertically to the operation's box; the outcome label is written on it.
 * **Labels.** Short name and the parameters that differ from their defaults, three significant
-  digits, complex numbers as `a+bi`, expressions and free parameters as written; a homodyne shows
+  digits (coefficients of expressions included), complex numbers as `a+bi`, expressions and free parameters as written; a homodyne shows
   `x`, `p` or `x(φ)`; matrices and mode functions are not printed.
 * **Styles.** `"gates"` (default): boxes, CZ and CX as dots and a line, channels dashed. `"optics"`:
   beam splitters as crossing paths, phase shifts as circles, loss as a mirror and a leak, detectors as
@@ -132,7 +132,7 @@ circuit column or one layout unit), `y` pointing down; renderers map each shape'
   `D − |A|`, signs fixed, closest pair `1.4` apart; a circle when not unique).
 * **Colours** (all renderers): blue operations and nodes, orange classical lines and self-loops,
   aqua measurements, grey channels and wires.
-* **Output.** SVG at 48 px per unit, TikZ at 0.55 cm per unit, two decimals; an unchanged scene gives
+* **Output.** SVG at 48 px per unit, TikZ at 0.8 cm per unit, two decimals; an unchanged scene gives
   an unchanged file. matplotlib is imported only by its renderer (extra `plot`).
 
 ## Symplectic library **[tested]**
