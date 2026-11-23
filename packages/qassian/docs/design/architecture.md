@@ -58,7 +58,8 @@ aside    reference    dense oracles: import NumPy/SciPy only, never qassian
 ```
 
 Implemented today: `core`, `ir` (v2, with feed-forward), `gaussian`, `mbqc` (graphs and graph
-states, S14), `hardware` (sources only) and `backends` (Gaussian and dense Fock, with a registry). Every other name is registered in `qassian/_layers.py`, so that the
+states, S14), `hardware` (sources only), `backends` (Gaussian and dense Fock, with a registry) and `viz`
+(drawings of programs and graphs, V1). Every other name is registered in `qassian/_layers.py`, so that the
 layer rule applies to it from its first module, and appears in `qassian.KNOWN_FEATURES` with the
 session that delivers it.
 
