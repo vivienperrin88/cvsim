@@ -1,0 +1,136 @@
+\chapter{Drawings}
+\label{ch:drawings}
+
+A program or a graph is easier to check when it can be seen. \code{qassian.viz} (session V1,
+decision D19) draws an \code{ir.Program} as a circuit and an \code{mbqc.Graph} as nodes and edges.
+It is a leaf of the layer map (\cref{fig:layers}): it reads programs and graphs, and nothing in
+\qa{} imports it, so the physics never depends on how it is drawn.
+
+\section{Scene and renderers}
+
+A drawing is computed in two steps. A \emph{layout} turns the object into a \emph{scene}: a tuple of
+plain shapes (\code{Line}, \code{Rect}, \code{Circle}, \code{Polygon}, \code{Text}) in abstract
+units, $y$ pointing down. Every shape carries a \emph{role} (wire, gate, measurement, classical line,
+node, edge, self-loop, \dots), which fixes its style, and an \emph{owner}, the index of the operation
+or node it draws. A \emph{renderer} then writes the scene as SVG (48 pixels per unit, shown inline by
+Jupyter), as a Ti\emph{k}Z picture (0.8\,cm per unit; the figures of this chapter), as plain text,
+or on a matplotlib axes (the optional extra \code{plot}). The SVG and Ti\emph{k}Z outputs are
+deterministic, two decimals per coordinate, so an unchanged scene gives an unchanged file.
+
+Because the scene is data, a drawing is tested by its structure rather than by its pixels: every
+operation of the program owns shapes and one label, the operations on a mode appear in program
+order, every feed-forward line starts at its measurement and ends on its target, every shape lies
+inside the canvas.
+
+\section{The circuit view}
+
+One wire per mode, named at the left; operations sit in columns. A measurement ends its wire and a
+later preparation starts it again. An operation whose parameter is an expression of outcomes
+(\cref{sec:feedforward}) is joined to each measurement it depends on by a double line, which runs
+along the measurement's ended wire and then vertically to the operation; the outcome's label is
+written on it. \Cref{fig:tele-drawings} shows the teleportation program of \cref{ch:ir} in the two
+styles chosen by \code{style}: \code{"gates"} (boxes; CZ and CX as dots joined by a line; channels
+dashed) and \code{"optics"} (the beam splitter as crossing paths, the loss as a mirror and its leak,
+the detectors as D shapes).
+
+\begin{figure}[ht]
+\centering
+\input{generated/tikz_teleportation_gates.tex}
+
+\medskip
+\input{generated/tikz_teleportation_optics.tex}
+\caption{The teleportation program with unit gain, drawn by \code{viz.draw(program)} (top) and
+\code{viz.draw(program, style="optics")} (bottom). The double lines carry the outcomes $u$ and $v$
+to the corrections $X(1.41\,u)$ and $Z(1.41\,v)$.}
+\label{fig:tele-drawings}
+\end{figure}
+
+The columns are assigned as early as the wires allow, with two rules that keep the picture
+unambiguous (\cref{alg:columns}): an operation on modes $a$ and $b$ blocks every wire between them,
+since its box covers them; an operation that depends on an outcome comes after the measurement and
+also blocks the wires between that measurement and itself, so that its feed-forward line crosses no
+box.
+
+\begin{algorithm}[ht]
+\caption{Columns of a circuit (\code{viz.circuit._columns})}
+\label{alg:columns}
+\begin{algorithmic}[1]
+\Require program with operations $o_1,\dots,o_K$ on $M$ modes
+\State $\mathrm{free}[m] \gets 0$ for every mode $m$
+\For{$k = 1,\dots,K$}
+  \State rows $\gets$ modes of $o_k$; after $\gets 0$
+  \For{each outcome $o_k$ depends on, measured by $o_s$ on mode $m_s$}
+    \State rows $\gets$ rows $\cup \{m_s\}$; after $\gets \max(\text{after}, \mathrm{col}[s] + 1)$
+  \EndFor
+  \State span $\gets \{\min \text{rows}, \dots, \max \text{rows}\}$
+  \State $\mathrm{col}[k] \gets \max(\text{after}, \max_{m \in \text{span}} \mathrm{free}[m])$
+  \State $\mathrm{free}[m] \gets \mathrm{col}[k] + 1$ for $m \in$ span
+\EndFor
+\Ensure columns; the width of a column fits its longest label \Comment{cost $O(K M)$}
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Labels.} An operation shows its short name and the parameters that differ from their
+defaults, with three significant digits, coefficients of expressions included; expressions of outcomes and free parameters are written as
+they are (\code{X(1.41*u)}, \code{R(}$\theta$\code{)}); a homodyne shows \code{x}, \code{p} or
+\code{x(}$\varphi$\code{)};
+matrices and mode functions are not printed.
+
+\section{The graph view}
+
+Nodes are numbered circles and edges straight lines; weights are written unless all are 1. A
+diagonal entry is a self-loop, drawn in the widest free angle around its node and labelled with its
+value. For a Gaussian graph the self-loops are the imaginary parts $\ee^{-2r}$ that measure the
+distance to the ideal cluster state (\cref{sec:Z}); \cref{fig:cluster-drawing} shows the $2\times3$
+cluster state of \cref{ch:graphs} squeezed with $r = 1$.
+
+\begin{figure}[ht]
+\centering
+\input{generated/tikz_cluster.tex}
+\caption{The Gaussian graph $Z = A + \ii\ee^{-2}I$ of a $2\times3$ cluster state, drawn by
+\code{viz.draw(Z, positions=viz.layouts.grid(2, 3))}: unit edges, and a self-loop $\ii\,0.135$ on
+every node.}
+\label{fig:cluster-drawing}
+\end{figure}
+
+\paragraph{Layouts.} \code{viz.layouts} provides \code{grid}, \code{circle} and \code{line}, which match
+the generators of \code{mbqc.graphs}, and \code{spectral}, the default for any graph: the second and
+third eigenvectors of the Laplacian $L = D - \lvert A\rvert$ (Hall 1970; Koren 2005, cited from
+memory), each given the sign that makes its largest component positive, scaled so that the closest
+nodes are 1.4 units apart. The layout is not unique when the graph is disconnected
+($\lambda_2 = 0$) or when $\lambda_3 = \lambda_4$, as for a complete graph; the function then
+returns the circle, and it also does when two nodes would nearly coincide (two leaves of the same
+node, for instance).
+
+\section{Verification}
+
+\code{tests/test_viz.py} checks, on a program that uses every registered operation and on the
+teleportation program, in both styles: each operation drawn once with its label, in program order
+on each mode, covering its modes, without overlap in a column; feed-forward lines from measurement to
+target with the outcome label; no wire after a measurement until a new preparation; every shape
+inside the canvas; the text rendering showing each operation on each of its modes. For graphs: one
+node, edge and self-loop per entry of the matrix, given positions kept, the layouts' closed forms and
+the fallbacks. The renderers: SVG parses as XML with one element per shape, Ti\emph{k}Z compiles
+with pdfLaTeX, matplotlib creates one artist per shape, and SVG, Ti\emph{k}Z and text equal reference
+files byte for byte. The pictures of this chapter are themselves checked by structure before the
+book is built.
+
+\begin{pitfall}[Drawings]
+\begin{itemize}
+\item A program or a graph does not draw itself: call \code{viz.draw}. In a notebook the
+returned \code{Drawing} displays as SVG.
+\item SVG, Ti\emph{k}Z and text need nothing beyond NumPy; \code{.matplotlib()}, \code{.pdf} and
+\code{.png} need the extra \code{qassian[plot]}.
+\item The graph of a state made with one interferometer links every pair of nodes; draw its real
+part, or a thresholded matrix, to see the cluster.
+\item Symmetric graphs have no unique spectral layout: give \code{positions} for lattices.
+\end{itemize}
+\end{pitfall}
+
+\begin{planned}
+Patterns and flows in the graph view, in graphix's layered style (S15, S16); an interactive view
+that steps through a pattern (S18); the platform view of compiled jobs (V2).
+\end{planned}
+
+\booklisting{12_drawings.py}{Drawing a program and a graph, and reading the drawings by
+structure.}{ex:drawings}

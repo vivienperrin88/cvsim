@@ -5,9 +5,10 @@
 
 Four steps, each of which can fail the build:
 
-1. **values** -- every number quoted in the text is computed here with qassian, asserted against
+1. **values and drawings** -- every number quoted in the text is computed here with qassian, asserted against
    an independent closed form where one exists, and written as a LaTeX macro to
-   ``docs/book/generated/values.tex``. The text never contains a hand-typed result.
+   ``docs/book/generated/values.tex``. The text never contains a hand-typed result. The circuit and graph
+   figures are drawn by ``qassian.viz`` as TikZ files in the same folder.
 2. **figures** -- the data figures of ``docs/book/figures`` (matplotlib, vector PDF, no dates in
    the files). The diagrams are TikZ and live in the chapters.
 3. **listings** -- each ``docs/book/listings/*.py`` is run in a fresh namespace; they assert
@@ -33,7 +34,7 @@ from pathlib import Path
 
 import numpy as np
 
-from qassian import backends, ir
+from qassian import backends, ir, viz
 from qassian.core import conventions as cv
 from qassian.core import linalg as la
 from qassian.core import units as u
@@ -283,6 +284,27 @@ def compute_values() -> dict[str, str]:
     t, theta, rw = 0.4 + 0.7j, 1.1, 1.0
     wire = graph_rules.homodyne(np.array([[t, 1.0], [1.0, 1j * math.exp(-2 * rw)]]), 0, theta).adjacency[0, 0]
     assert abs(wire - (-1 / (t + 1 / math.tan(theta)) + 1j * math.exp(-2 * rw))) < 1e-14
+    return out
+
+
+def drawings() -> dict[str, str]:
+    """``{file name: TikZ picture}`` of the book's circuit and graph figures, drawn by ``qassian.viz``.
+
+    Each drawing is checked by structure first: every operation of the program, every node, edge and
+    self-loop of the graph.
+    """
+    program = teleportation(0.6, 1.0, 0.5 + 0.2j)
+    out = {}
+    for style in viz.STYLES:
+        d = viz.draw(program, style=style)
+        owners = {s.owner for s in d.scene.shapes if s.owner is not None}
+        assert owners == set(range(len(program.ops)))
+        out[f"tikz_teleportation_{style}.tex"] = d.tikz()
+    Z = graph_states.canonical_graph(graphs.grid(2, 3), 1.0)
+    d = viz.draw(Z, positions=viz.layouts.grid(2, 3))
+    roles = [s.role for s in d.scene.shapes]
+    assert roles.count("node") == 6 and roles.count("edge") == 7 and roles.count("loop") == 2 * 6
+    out["tikz_cluster.tex"] = d.tikz()
     return out
 
 
@@ -659,10 +681,18 @@ def main(argv: list[str] | None = None) -> int:
             print("values.tex differs from the recomputed values: run tools/build_book.py and commit the result")
             return 1
         print("values  identical to the committed file")
+        for name, tikz in drawings().items():
+            if (BOOK / "generated" / name).read_text() != tikz:
+                print(f"{name} differs from the drawing of the current code: run tools/build_book.py and commit")
+                return 1
+        print("drawings identical to the committed files")
     else:
         target.parent.mkdir(exist_ok=True)
         target.write_text(text)
         print(f"values  {len(text.splitlines()) - 1} macros written")
+        for name, tikz in drawings().items():
+            (BOOK / "generated" / name).write_text(tikz)
+        print("drawings written")
         steps.append(("figures", make_figures))
     steps.append(("listings", run_listings))
     if not args.no_latex:
