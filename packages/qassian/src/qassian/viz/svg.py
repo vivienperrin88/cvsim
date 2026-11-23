@@ -2,39 +2,49 @@
 
 The output is deterministic: coordinates with two decimals, shapes in scene order, styles from a
 fixed table of roles (CONVENTIONS.md, "Drawings"), so that an unchanged scene gives byte-for-byte
-the same file. The colours are those of the guide book (blue for quantum operations, orange for
-classical lines, aqua for measurements), readable on a light and a dark page.
+the same file. The colours are those of :mod:`~qassian.viz.palette`.
 """
 
 from __future__ import annotations
 
 from xml.sax.saxutils import escape
 
+from .palette import INK, SHAPES, TEXT
 from .scene import Circle, Line, Polygon, Rect, Scene, Shape
 
 __all__ = ["to_svg"]
 
 SCALE = 48.0  # pixels per unit
-FONT = 12  # pixels
 
-STYLE = """\
-.wire{stroke:#6b6a64;stroke-width:1.2;fill:none}
-.classical{stroke:#eb6834;stroke-width:1;fill:none}
-.prepare{stroke:#2a78d6;stroke-width:1.2;fill:#eaf2fc}
-.gate{stroke:#2a78d6;stroke-width:1.2;fill:#eaf2fc}
-.gate.dot{fill:#2a78d6}
-.channel{stroke:#898781;stroke-width:1.2;fill:#f4f3ef;stroke-dasharray:4 3}
-.measure{stroke:#1baf7a;stroke-width:1.2;fill:#e6f6ef}
-.node{stroke:#2a78d6;stroke-width:1.4;fill:#eaf2fc}
-.edge{stroke:#2a78d6;stroke-width:1.4;fill:none}
-.loop{stroke:#eb6834;stroke-width:1.2;fill:none}
-text{font-family:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;font-size:12px;fill:#0b0b0b;
- dominant-baseline:central}
-text.mode{fill:#6b6a64}
-text.weight{fill:#2a78d6;font-size:11px}
-text.loop{fill:#eb6834;font-size:11px;stroke:none}
-text.classical{fill:#eb6834;font-size:11px;stroke:none}
-"""
+
+def _rule(role: str, width: str, extra: str = "") -> str:
+    stroke, fill = SHAPES[role]
+    return f".{role}{{stroke:{stroke};stroke-width:{width};fill:{fill or 'none'}{extra}}}"
+
+
+STYLE = (
+    "\n".join(
+        [
+            _rule("wire", "1.2"),
+            _rule("classical", "1"),
+            _rule("prepare", "1.2"),
+            _rule("gate", "1.2"),
+            f".gate.dot{{fill:{SHAPES['gate'][0]}}}",
+            _rule("channel", "1.2", ";stroke-dasharray:4 3"),
+            _rule("measure", "1.2"),
+            _rule("node", "1.4"),
+            _rule("edge", "1.4"),
+            _rule("loop", "1.2"),
+            f"text{{font-family:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;font-size:12px;fill:{INK};",
+            " dominant-baseline:central}",
+            f"text.mode{{fill:{TEXT['mode']}}}",
+            f"text.weight{{fill:{TEXT['weight']};font-size:11px}}",
+            f"text.loop{{fill:{TEXT['loop']};font-size:11px;stroke:none}}",
+            f"text.classical{{fill:{TEXT['classical']};font-size:11px;stroke:none}}",
+        ]
+    )
+    + "\n"
+)
 
 
 def _n(v: float) -> str:

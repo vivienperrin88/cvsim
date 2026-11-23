@@ -2,30 +2,17 @@
 
 matplotlib is imported only when this renderer is called (decision D14); without it the call
 raises an ``ImportError`` that names the extra to install. The styles follow the SVG renderer's
-table of roles.
+palette (:mod:`~qassian.viz.palette`).
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from .palette import INK, SHAPES, TEXT
 from .scene import Circle, Line, Polygon, Rect, Scene, Text
 
 __all__ = ["to_matplotlib"]
-
-#: (edge colour, face colour) per role, as in the SVG renderer.
-COLOURS = {
-    "wire": ("#6b6a64", "none"),
-    "classical": ("#eb6834", "none"),
-    "prepare": ("#2a78d6", "#eaf2fc"),
-    "gate": ("#2a78d6", "#eaf2fc"),
-    "channel": ("#898781", "#f4f3ef"),
-    "measure": ("#1baf7a", "#e6f6ef"),
-    "node": ("#2a78d6", "#eaf2fc"),
-    "edge": ("#2a78d6", "none"),
-    "loop": ("#eb6834", "none"),
-}
-TEXT_COLOURS = {"mode": "#6b6a64", "weight": "#2a78d6", "loop": "#eb6834", "classical": "#eb6834"}
 
 
 def to_matplotlib(scene: Scene, ax: Any = None) -> Any:
@@ -51,7 +38,8 @@ def to_matplotlib(scene: Scene, ax: Any = None) -> Any:
     if ax is None:
         _, ax = plt.subplots(figsize=(scene.width * 0.5, scene.height * 0.5))
     for z, s in enumerate(scene.shapes):  # z: scene order, as in SVG (later shapes on top)
-        edge, face = COLOURS.get(s.role, ("#0b0b0b", "none"))
+        edge, fill = SHAPES.get(s.role, (INK, None))
+        face = fill or "none"
         if isinstance(s, Line):
             style = "--" if s.dashed else "-"
             if s.double:
@@ -86,9 +74,7 @@ def to_matplotlib(scene: Scene, ax: Any = None) -> Any:
         elif isinstance(s, Text):
             size = 7.0 if s.role in ("weight", "loop", "classical") else 8.0
             ha = {"middle": "center", "start": "left", "end": "right"}[s.anchor]
-            ax.text(
-                s.x, s.y, s.text, ha=ha, va="center", fontsize=size, color=TEXT_COLOURS.get(s.role, "#0b0b0b"), zorder=z
-            )
+            ax.text(s.x, s.y, s.text, ha=ha, va="center", fontsize=size, color=TEXT.get(s.role, INK), zorder=z)
     ax.set_xlim(0, scene.width)
     ax.set_ylim(scene.height, 0)
     ax.set_aspect("equal")

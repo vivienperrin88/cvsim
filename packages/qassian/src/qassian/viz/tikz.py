@@ -1,13 +1,14 @@
 """TikZ renderer: a scene as a ``tikzpicture`` for LaTeX documents such as the guide book.
 
 Coordinates are in centimetres (``UNIT`` = 0.8 per scene unit), ``y`` flipped upwards; the colours are
-the book's (blue, orange, aqua and grey, as RGB so that no package beyond TikZ is needed). Labels
+those of :mod:`~qassian.viz.palette`, as RGB so that no package beyond TikZ is needed. Labels
 are written for pdfLaTeX: Greek letters, kets and arrows become math, and LaTeX's special
 characters are escaped. The output is deterministic, two decimals per coordinate.
 """
 
 from __future__ import annotations
 
+from .palette import SHAPES, TEXT
 from .scene import Circle, Line, Polygon, Rect, Scene, Shape
 
 __all__ = ["latex_text", "to_tikz"]
@@ -15,28 +16,15 @@ __all__ = ["latex_text", "to_tikz"]
 UNIT = 0.8  # centimetres per scene unit, so that scriptsize labels fit their columns
 
 
-def _rgb(r: int, g: int, b: int) -> str:
+def _rgb(hex_colour: str) -> str:
+    """``#2a78d6`` as the TikZ colour ``{rgb,255:red,42;green,120;blue,214}``."""
+    r, g, b = (int(hex_colour[i : i + 2], 16) for i in (1, 3, 5))
     return f"{{rgb,255:red,{r};green,{g};blue,{b}}}"
 
 
-BLUE, BLUE_FILL = _rgb(42, 120, 214), _rgb(234, 242, 252)
-ORANGE = _rgb(235, 104, 52)
-AQUA, AQUA_FILL = _rgb(27, 175, 122), _rgb(230, 246, 239)
-GREY, GREY_FILL, WIRE = _rgb(137, 135, 129), _rgb(244, 243, 239), _rgb(107, 106, 100)
-
-#: (draw colour, fill colour or None) per role, as in the SVG renderer.
-COLOURS = {
-    "wire": (WIRE, None),
-    "classical": (ORANGE, None),
-    "prepare": (BLUE, BLUE_FILL),
-    "gate": (BLUE, BLUE_FILL),
-    "channel": (GREY, GREY_FILL),
-    "measure": (AQUA, AQUA_FILL),
-    "node": (BLUE, BLUE_FILL),
-    "edge": (BLUE, None),
-    "loop": (ORANGE, None),
-}
-TEXT_COLOURS = {"mode": WIRE, "weight": BLUE, "loop": ORANGE, "classical": ORANGE}
+#: (draw colour, fill colour or None) per role, from the palette.
+COLOURS = {role: (_rgb(stroke), _rgb(fill) if fill else None) for role, (stroke, fill) in SHAPES.items()}
+TEXT_COLOURS = {role: _rgb(colour) for role, colour in TEXT.items()}
 
 _SPECIAL = {"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "#": r"\#", "$": r"\$", "%": r"\%", "&": r"\&",
             "_": r"\_", "^": r"\^{}", "~": r"\~{}"}  # fmt: skip
