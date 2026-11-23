@@ -116,6 +116,7 @@ DOCTEST_MODULES = [
     "qassian.core.units",
     "qassian.ir.expr",
     "qassian.mbqc.graphs",
+    "qassian.viz",
 ]
 
 

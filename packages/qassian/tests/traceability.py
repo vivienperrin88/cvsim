@@ -37,6 +37,7 @@ FEATURE_TESTS: dict[str, tuple[str, ...]] = {
     "feedforward": ("test_feedforward.py", "contract/test_contract_feedforward.py"),
     "execution": ("test_execution.py", "contract/test_contract_execution.py"),
     "graphs": ("test_graphs.py", "contract/test_contract_graphs.py"),
+    "visualisation": ("test_viz.py",),
 }
 
 #: Test modules about the package itself, not about a feature.
@@ -56,4 +57,5 @@ FEATURE_GUIDE: dict[str, str] = {
     "feedforward": "feedforward.md",
     "execution": "programs.md",
     "graphs": "graphs.md",
+    "visualisation": "visualisation.md",
 }

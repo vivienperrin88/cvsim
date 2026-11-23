@@ -1,0 +1,449 @@
+"""qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
+
+References: the program or graph itself (every operation drawn once, in its program order, on its
+modes; every feed-forward line from its measurement to its target; every edge, node and self-loop of
+the graph), closed forms for the layouts and the labels, XML parsing for SVG, pdfLaTeX for TikZ, and
+the artists matplotlib creates. Reference files in ``tests/reference/viz`` pin the SVG, TikZ and text
+output byte for byte; after an intended change, regenerate them with
+``QASSIAN_UPDATE_REFERENCES=1 uv run pytest tests/test_viz.py`` and review the diff.
+"""
+
+from __future__ import annotations
+
+import math
+import os
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from qassian import ir, viz
+from qassian.errors import InputError, ShapeError
+from qassian.ir import SPECS, op
+from qassian.mbqc import Graph, graph_states, graphs
+from qassian.viz import layouts
+from qassian.viz.circuit import CHAR, label
+from qassian.viz.graph import weight_text
+from qassian.viz.scene import Circle, Line, Polygon, Rect, Text
+from qassian.viz.tikz import latex_text
+
+REFERENCE = Path(__file__).parent / "reference" / "viz"
+TOL = 1e-9
+
+
+def teleportation() -> ir.Program:
+    return (
+        ir.Program(["input", "alice", "bob"])
+        >> op("Coherent", 0, alpha=0.5 + 0.2j)
+        >> op("S2", (1, 2), r=0.6)
+        >> op("BS", (0, 1), theta=math.pi / 4)
+        >> op("Homodyne", 1, phi=0.0, label="u")
+        >> op("Homodyne", 0, phi=math.pi / 2, label="v")
+        >> op("X", 2, s=1.414 * ir.ref("u"))
+        >> op("Z", 2, t=1.414 * ir.ref("v"))
+        >> op("Loss", 2, eta=0.9)
+    )
+
+
+def every_operation() -> ir.Program:
+    """Each registered operation once, a gate between non-adjacent modes, a measured mode prepared again, a free
+    parameter and a heterodyne outcome used in an expression."""
+    p = ir.Program(4)
+    samples = {
+        "Vacuum": {}, "Coherent": {"alpha": 0.3}, "Squeezed": {"r": 0.4, "phi": 0.2}, "Thermal": {"nbar": 0.1},
+        "Fock": {"n": 2}, "D": {"alpha": 0.1j}, "X": {"s": 0.2}, "Z": {"t": -0.2}, "R": {"theta": ir.Parameter("θ")},
+        "S": {"r": 0.3}, "P": {"s": 0.5}, "F": {}, "BS": {"theta": 0.4, "phi": 0.1}, "S2": {"r": 0.2}, "CZ": {"g": 1.0},
+        "CX": {"g": 0.5}, "Interferometer": {"U": np.eye(3)}, "Symplectic": {"S": np.eye(4)}, "Kerr": {"kappa": 0.1},
+        "Loss": {"eta": 0.8}, "Amplifier": {"gain": 1.2}, "AdditiveNoise": {"sigma2": 0.1},
+        "PhaseNoise": {"sigma": 0.1}, "Homodyne": {"phi": 0.7}, "HomodyneLO": {"lo": [0.6, 0.8]},
+        "Heterodyne": {}, "PNR": {}, "Threshold": {},
+    }  # fmt: skip
+    assert set(samples) == set(SPECS)
+    modes = {"BS": (0, 2), "S2": (1, 3), "CZ": (0, 3), "CX": (2, 1), "Interferometer": (0, 1, 2), "Symplectic": (2, 3)}
+    for name, params in samples.items():
+        if name in ("Homodyne", "HomodyneLO", "Heterodyne", "PNR", "Threshold"):
+            continue
+        p = p >> op(name, modes.get(name, 1), **params)
+    p = p >> op("Heterodyne", 0, label="h") >> op("X", 1, s=0.5 * ir.ref("h", "x")) >> op("Vacuum", 0)
+    p = p >> op("Homodyne", 0, phi=0.7) >> op("Vacuum", 0)
+    p = p >> op("HomodyneLO", (2, 3), lo=[0.6, 0.8], label="b") >> op("PNR", 0) >> op("Threshold", 1, label="c")
+    assert {o.name for o in p.ops} == set(SPECS)
+    return p
+
+
+PROGRAMS = {"teleportation": teleportation(), "every_operation": every_operation()}
+
+
+def labels_of(scene, k):
+    return [s for s in scene.owned_by(k) if isinstance(s, Text) and s.role == "label"]
+
+
+def box(scene, k):
+    """Bounding box of operation k's shapes, classical lines and texts excluded."""
+    ys, xs = [], []
+    for s in scene.owned_by(k):
+        if isinstance(s, Rect):
+            xs += [s.x, s.x + s.width]
+            ys += [s.y, s.y + s.height]
+        elif isinstance(s, Line) and s.role != "classical":
+            xs += [s.x1, s.x2]
+            ys += [s.y1, s.y2]
+        elif isinstance(s, Circle):
+            xs += [s.cx - s.r, s.cx + s.r]
+            ys += [s.cy - s.r, s.cy + s.r]
+        elif isinstance(s, Polygon):
+            xs += [x for x, _ in s.points]
+            ys += [y for _, y in s.points]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def wire_rows(scene):
+    return {t.text: t.y for t in scene.with_role("mode")}
+
+
+# ------------------------------------------------------------------------------- circuit structure
+class TestCircuit:
+    @pytest.mark.parametrize("name", PROGRAMS)
+    @pytest.mark.parametrize("style", viz.STYLES)
+    def test_every_operation_is_drawn_once_with_its_label(self, name, style):
+        """Each operation owns shapes and exactly one main label equal to label(op), in both styles."""
+        program = PROGRAMS[name]
+        scene = viz.draw(program, style=style).scene
+        for k, o in enumerate(program.ops):
+            assert scene.owned_by(k), (k, o.name)
+            main = [t for t in labels_of(scene, k) if t.text == label(o)]
+            assert len(main) == 1, (k, o.name, [t.text for t in labels_of(scene, k)])
+        assert {s.owner for s in scene.shapes if s.owner is not None} == set(range(len(program.ops)))
+
+    @pytest.mark.parametrize("name", PROGRAMS)
+    def test_order_rows_and_no_overlap(self, name):
+        """On every mode the operations appear left to right in program order; each covers the wires of its modes;
+        two operations in the same column do not overlap."""
+        program = PROGRAMS[name]
+        scene = viz.draw(program).scene
+        rows = list(wire_rows(scene).values())
+        centre = {k: labels_of(scene, k)[0].x for k in range(len(program.ops))}
+        for m in range(program.num_modes):
+            xs = [centre[k] for k, o in enumerate(program.ops) if m in o.modes]
+            assert xs == sorted(xs) and len(set(xs)) == len(xs)
+        boxes = {k: box(scene, k) for k in range(len(program.ops))}
+        for k, o in enumerate(program.ops):
+            _, y0, _, y1 = boxes[k]
+            assert all(y0 - TOL <= rows[m] <= y1 + TOL for m in o.modes)
+        for a in range(len(program.ops)):
+            for b in range(a + 1, len(program.ops)):
+                if math.isclose(centre[a], centre[b]):
+                    assert boxes[a][3] < boxes[b][1] or boxes[b][3] < boxes[a][1], (a, b)
+
+    def test_feed_forward_lines_run_from_measurement_to_target(self):
+        """Each operation with an expression owns double lines that start just right of its source measurement, on
+        that measurement's wire, and end on its own box; the outcome label sits on that line."""
+        program = PROGRAMS["every_operation"]
+        scene = viz.draw(program).scene
+        sources = {o.label: k for k, o in enumerate(program.ops) if o.label}
+        found = 0
+        for k, o in enumerate(program.ops):
+            for name in {r.label for r in o.references}:
+                s = sources[name]
+                lines = [ln for ln in scene.owned_by(k) if isinstance(ln, Line) and ln.role == "classical"]
+                assert lines and all(ln.double for ln in lines)
+                sx0, sy0, sx1, sy1 = box(scene, s)
+                first, last = lines[0], lines[-1]
+                assert sx0 < first.x1 <= sx1 + TOL and math.isclose(first.y1, (sy0 + sy1) / 2)
+                tx0, ty0, tx1, ty1 = box(scene, k)
+                assert math.isclose(last.x2, (tx0 + tx1) / 2) and (
+                    math.isclose(last.y2, ty0) or math.isclose(last.y2, ty1)
+                )
+                assert any(isinstance(t, Text) and t.text == name and t.role == "classical" for t in scene.owned_by(s))
+                found += 1
+        assert found == 1
+        tele = viz.draw(PROGRAMS["teleportation"]).scene
+        assert len(tele.with_role("classical")) == 2 * 2 + 2  # two L-shaped lines, two outcome labels
+
+    def test_a_measurement_ends_its_wire_until_a_new_preparation(self):
+        """No wire continues to the right of a measurement, except from a later preparation of the same mode."""
+        program = PROGRAMS["every_operation"]
+        scene = viz.draw(program).scene
+        rows = list(wire_rows(scene).values())
+        wires = [w for w in scene.with_role("wire") if isinstance(w, Line)]
+        for k, o in enumerate(program.ops):
+            if o.kind != "measure":
+                continue
+            x = labels_of(scene, k)[0].x
+            for m in o.modes:
+                later = [
+                    j
+                    for j in range(k + 1, len(program.ops))
+                    if m in program.ops[j].modes and program.ops[j].kind == "prepare"
+                ]
+                resume = labels_of(scene, later[0])[0].x if later else math.inf
+                assert not any(math.isclose(w.y1, rows[m]) and w.x2 > x + TOL and w.x1 < resume - TOL for w in wires), (
+                    k,
+                    m,
+                )
+
+    @pytest.mark.parametrize("name", PROGRAMS)
+    @pytest.mark.parametrize("style", viz.STYLES)
+    def test_everything_is_inside_the_picture(self, name, style):
+        """Every shape, and every label with its estimated width, lies inside the canvas."""
+        scene = viz.draw(PROGRAMS[name], style=style).scene
+        for s in scene.shapes:
+            if isinstance(s, Text):
+                half = CHAR * len(s.text) / 2
+                left = s.x - (0 if s.anchor == "start" else 2 * half if s.anchor == "end" else half)
+                right = s.x + (0 if s.anchor == "end" else 2 * half if s.anchor == "start" else half)
+                xs, ys = [left, right], [s.y]
+            elif isinstance(s, Line):
+                xs, ys = [s.x1, s.x2], [s.y1, s.y2]
+            elif isinstance(s, Rect):
+                xs, ys = [s.x, s.x + s.width], [s.y, s.y + s.height]
+            elif isinstance(s, Circle):
+                xs, ys = [s.cx - s.r, s.cx + s.r], [s.cy - s.r, s.cy + s.r]
+            else:
+                xs, ys = [x for x, _ in s.points], [y for _, y in s.points]
+            assert min(xs) >= -TOL and max(xs) <= scene.width + TOL, s
+            assert min(ys) >= -TOL and max(ys) <= scene.height + TOL, s
+
+    @pytest.mark.parametrize("style", viz.STYLES)
+    def test_text_shows_every_operation_on_its_modes(self, style):
+        """The text rendering writes each operation's label on the line of each of its modes."""
+        program = PROGRAMS["every_operation"]
+        lines = dict(line.split(maxsplit=1) for line in viz.draw(program, style=style).text().splitlines())
+        for o in program.ops:
+            for m in o.modes:
+                assert label(o) in lines[program.modes[m].name], (o.name, m)
+
+    def test_optical_table_shapes(self):
+        """In the optics style a beam splitter is two crossing paths, a phase shift a circle, a loss a mirror and its
+        leak, every detector a D shape; in the gates style CZ and CX are dots joined by a line."""
+        program = PROGRAMS["every_operation"]
+        optics = viz.draw(program, style="optics").scene
+        gates = viz.draw(program).scene
+        index = {o.name: k for k, o in reversed(list(enumerate(program.ops)))}
+        bs = [s for s in optics.owned_by(index["BS"]) if isinstance(s, Line)]
+        assert len(bs) == 2 and math.isclose(bs[0].y1, bs[1].y2) and math.isclose(bs[0].y2, bs[1].y1)
+        assert any(isinstance(s, Circle) for s in optics.owned_by(index["R"]))
+        assert sum(isinstance(s, Line) for s in optics.owned_by(index["Loss"])) == 2
+        for k, o in enumerate(program.ops):
+            if o.kind == "measure":
+                assert any(isinstance(s, Polygon) for s in optics.owned_by(k))
+                assert not any(isinstance(s, Polygon) for s in gates.owned_by(k))
+        cz = gates.owned_by(index["CZ"])
+        assert sum(isinstance(s, Circle) and s.filled for s in cz) == 2 and not any(isinstance(s, Rect) for s in cz)
+        cx = gates.owned_by(index["CX"])
+        assert sum(isinstance(s, Circle) and s.filled for s in cx) == 1 and sum(isinstance(s, Circle) for s in cx) == 2
+
+    def test_labels(self):
+        """Labels show the short name and the parameters that differ from their defaults, expressions and free
+        parameters as written, a homodyne its quadrature."""
+        cases = [
+            (op("Vacuum", 0), "|0⟩"),
+            (op("Coherent", 0, alpha=0.5 + 0.25j), "|0.5+0.25i⟩"),
+            (op("Fock", 0, n=3), "|3⟩"),
+            (op("Squeezed", 0, r=0.5), "sq(0.5)"),
+            (op("S", 0, r=0.5, phi=0.1), "S(0.5, 0.1)"),
+            (op("R", 0, theta=ir.Parameter("θ")), "R(θ)"),
+            (op("X", 0, s=2 * ir.ref("m")), "X(2*m)"),
+            (op("BS", (0, 1), theta=math.pi / 4), "BS(0.785)"),
+            (op("Interferometer", (0, 1), U=np.eye(2)), "U"),
+            (op("Loss", 0, eta=0.9, nbar=0.0), "Loss(0.9)"),
+            (op("Homodyne", 0), "x"),
+            (op("Homodyne", 0, phi=math.pi / 2), "p"),
+            (op("Homodyne", 0, phi=0.3, efficiency=0.9), "x(0.3)"),
+            (op("Homodyne", 0, phi=ir.ref("m")), "x(m)"),
+            (op("PNR", 0, efficiency=0.8), "n"),
+        ]
+        for o, text in cases:
+            assert label(o) == text, (o, label(o))
+
+
+# ------------------------------------------------------------------------------- graph view
+class TestGraph:
+    @pytest.mark.parametrize(
+        "g", [graphs.line(4), graphs.ring(5), graphs.star(4), graphs.grid(2, 3), graphs.complete(4, 0.5)]
+    )
+    def test_nodes_edges_and_weights(self, g):
+        """One node and one number per node, one line per edge, weights written only when not all equal to 1."""
+        scene = viz.draw(g).scene
+        assert len(scene.with_role("node")) == g.num_nodes
+        assert sorted(t.text for t in scene.with_role("label")) == sorted(str(j) for j in range(g.num_nodes))
+        assert len(scene.with_role("edge")) == len(g.edges)
+        weights = scene.with_role("weight")
+        assert len(weights) == (len(g.edges) if any(w != 1 for *_, w in g.edges) else 0)
+
+    def test_self_loops_of_a_gaussian_graph(self):
+        """A canonical cluster state's Z has one self-loop per node, labelled i e^{-2r}, outside the node."""
+        Z = graph_states.canonical_graph(graphs.grid(2, 2), 1.0)
+        scene = viz.draw(Z).scene
+        loops = [s for s in scene.with_role("loop") if isinstance(s, Circle)]
+        texts = [s for s in scene.with_role("loop") if isinstance(s, Text)]
+        assert len(loops) == len(texts) == 4 and all(t.text == "i0.135" for t in texts)
+        nodes = {s.owner: s for s in scene.with_role("node") if isinstance(s, Circle)}
+        for c in loops:
+            n = nodes[c.owner]
+            assert math.hypot(c.cx - n.cx, c.cy - n.cy) > n.r
+
+    def test_text_and_isolated_loops(self):
+        """The text lists neighbours, weights and self-loops; a node without neighbours carries its loop above."""
+        text = viz.draw(graphs.complete(3, 0.5)).text()
+        assert text == "graph: 3 nodes, 3 edges\n0: 1, 2\n1: 0, 2\n2: 0, 1\nweights: 0-1 0.5, 0-2 0.5, 1-2 0.5\n"
+        scene = viz.draw(Graph.from_edges(2, [(0, 0, 0.3j)])).scene
+        loop = next(c for c in scene.with_role("loop") if isinstance(c, Circle))
+        node = next(c for c in scene.with_role("node") if isinstance(c, Circle) and c.owner == 0)
+        assert math.isclose(loop.cx, node.cx) and loop.cy < node.cy
+        assert viz.draw(Graph.from_edges(2, [(0, 0, 0.3j)])).text().endswith("0: -\n1: -\nself-loops: 0 i0.3\n")
+
+    def test_given_positions_are_kept(self):
+        """Given positions are only translated: distances between nodes are those given."""
+        xy = np.array([[0.0, 0.0], [3.0, 0.0], [0.0, 2.0]])
+        nodes = sorted((s.owner, s.cx, s.cy) for s in viz.draw(graphs.line(3), positions=xy).scene.with_role("node"))
+        got = np.array([[x, y] for _, x, y in nodes])
+        assert np.allclose(got - got[0], xy - xy[0], rtol=0, atol=1e-6)
+
+    def test_layouts(self):
+        """Grid, line and circle layouts have their closed forms, neighbours SPACING apart; the spectral layout is
+        deterministic, falls back to the circle for a complete or disconnected graph, and gives distinct nodes."""
+        s = layouts.SPACING
+        assert np.allclose(layouts.grid(2, 3)[4], [s, s], rtol=0, atol=1e-15)
+        assert np.allclose(layouts.line(3)[2], [2 * s, 0], rtol=0, atol=1e-15)
+        ring = layouts.circle(6)
+        assert np.allclose(np.hypot(*(ring[1] - ring[0])), s, rtol=0, atol=1e-12) and ring[0][1] < 0
+        assert np.array_equal(layouts.circle(1), [[0.0, 0.0]])
+        assert np.array_equal(layouts.spectral(graphs.grid(3, 3)), layouts.spectral(graphs.grid(3, 3)))
+        assert np.array_equal(layouts.spectral(graphs.complete(5)), layouts.circle(5))
+        assert np.array_equal(layouts.spectral(Graph.from_edges(4, [(0, 1), (2, 3)])), layouts.circle(4))
+        assert np.array_equal(layouts.spectral(graphs.line(2)), layouts.line(2))
+        xy = layouts.spectral(graphs.grid(2, 3))
+        gaps = [math.dist(xy[a], xy[b]) for a in range(6) for b in range(a + 1, 6)]
+        assert min(gaps) == pytest.approx(s, abs=1e-12)
+        twins = Graph.from_edges(8, [(j, j + 1) for j in range(5)] + [(5, 6), (5, 7)])  # 6 and 7 would coincide
+        assert np.array_equal(layouts.spectral(twins), layouts.circle(8))
+
+    def test_weight_text(self):
+        """Weights with three significant digits, imaginary parts written with i."""
+        assert [weight_text(w) for w in (1.0, -0.5, 0.135j, -0.2j, 1 + 0.1j, 0.25 - 2j)] == [
+            "1", "-0.5", "i0.135", "-i0.2", "1+i0.1", "0.25-i2",
+        ]  # fmt: skip
+
+
+# ------------------------------------------------------------------------------- renderers
+CASES = {
+    "teleportation_gates": lambda: viz.draw(teleportation()),
+    "teleportation_optics": lambda: viz.draw(teleportation(), style="optics"),
+    "cluster_2x3": lambda: viz.draw(graph_states.canonical_graph(graphs.grid(2, 3), 1.0), positions=layouts.grid(2, 3)),
+}
+
+
+def check_reference(name: str, text: str) -> None:
+    path = REFERENCE / name
+    if os.environ.get("QASSIAN_UPDATE_REFERENCES"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    assert path.read_text(encoding="utf-8") == text, f"{name} differs from its reference file"
+
+
+class TestRenderers:
+    @pytest.mark.parametrize("case", CASES)
+    def test_reference_files(self, case):
+        """SVG, TikZ and text output equal the committed reference files byte for byte."""
+        d = CASES[case]()
+        check_reference(f"{case}.svg", d.svg())
+        check_reference(f"{case}.tex", d.tikz())
+        check_reference(f"{case}.txt", d.text())
+
+    @pytest.mark.parametrize("case", ["teleportation_gates", "teleportation_optics", "cluster_2x3"])
+    def test_guide_images_are_the_reference_files(self, case):
+        """The pictures of the guide page are copies of the reference files, so they cannot go stale."""
+        guide = Path(__file__).parents[1] / "docs" / "guide" / "images" / f"{case}.svg"
+        assert guide.read_bytes() == (REFERENCE / f"{case}.svg").read_bytes()
+
+    @pytest.mark.parametrize("case", CASES)
+    def test_svg_is_valid_and_complete(self, case):
+        """The SVG parses as XML, has the scene's size, and one element per shape (two for a double line)."""
+        d = CASES[case]()
+        root = ET.fromstring(d.svg())
+        ns = "{http://www.w3.org/2000/svg}"
+        assert (
+            root.tag == f"{ns}svg" and root.get("viewBox") == f"0 0 {d.scene.width * 48:.2f} {d.scene.height * 48:.2f}"
+        )
+        expected = sum(2 if isinstance(s, Line) and s.double else 1 for s in d.scene.shapes)
+        assert len([e for e in root if e.tag != f"{ns}style"]) == expected
+        assert d._repr_svg_() == d.svg()
+        assert repr(d).startswith("Drawing(") and f"{len(d.scene.shapes)} shapes" in repr(d)
+
+    def test_tikz_text_and_compilation(self, tmp_path):
+        """Labels are escaped for pdfLaTeX; the pictures compile in a minimal document."""
+        assert latex_text("|0.5+0.2i⟩") == "$|$0.5+0.2i$\\rangle$"
+        assert latex_text("x_LO 50% & #1") == "x\\_LO 50\\% \\& \\#1"
+        assert latex_text("θ→φ") == "$\\theta\\to\\varphi$"
+        if shutil.which("pdflatex") is None:
+            pytest.skip("pdflatex not installed")
+        body = "\n".join([*(CASES[c]().tikz() for c in CASES), viz.draw(PROGRAMS["every_operation"]).tikz()])
+        doc = (
+            "\\documentclass{article}\n\\usepackage[utf8]{inputenc}\n\\usepackage{tikz}\n\\begin{document}\n"
+            + body
+            + "\\end{document}\n"
+        )
+        (tmp_path / "doc.tex").write_text(doc, encoding="utf-8")
+        done = subprocess.run(
+            ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "doc.tex"],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert done.returncode == 0, done.stdout[-2000:]
+
+    def test_matplotlib_draws_one_artist_per_shape(self, tmp_path):
+        """The matplotlib axes holds one patch per box, circle and polygon, one line per line (two for a double
+        line) and one text per label; the drawing saves as PNG and PDF."""
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+
+        d = viz.draw(PROGRAMS["every_operation"], style="optics")
+        ax = d.matplotlib()
+        shapes = d.scene.shapes
+        assert len(ax.patches) == sum(isinstance(s, (Rect, Circle, Polygon)) for s in shapes)
+        assert len(ax.lines) == sum((2 if s.double else 1) for s in shapes if isinstance(s, Line))
+        assert len(ax.texts) == sum(isinstance(s, Text) for s in shapes)
+        plt.close(ax.figure)
+        for suffix in (".png", ".pdf", ".svg", ".tex", ".txt"):
+            assert d.save(tmp_path / f"drawing{suffix}").stat().st_size > 0
+        assert (tmp_path / "drawing.svg").read_text(encoding="utf-8") == d.svg()
+
+    def test_importing_viz_does_not_import_matplotlib(self):
+        """matplotlib is an optional extra: importing qassian.viz and drawing to SVG leaves it unimported."""
+        code = (
+            "import sys; from qassian import ir, viz; viz.draw(ir.Program(1) >> ir.op('S', 0, r=0.1)).svg(); "
+            "print('matplotlib' in sys.modules)"
+        )
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.strip()
+        assert out == "False"
+
+    @pytest.mark.parametrize(
+        ("call", "message"),
+        [
+            (lambda: viz.draw(teleportation(), style="sketch"), "style"),
+            (lambda: viz.draw(teleportation(), positions=[[0, 0]]), "positions"),
+            (lambda: viz.draw(graphs.line(2), style="optics"), "style"),
+            (lambda: viz.draw("graph"), "cannot draw"),
+            (lambda: viz.draw(teleportation()).save("drawing.jpg"), "cannot save"),
+        ],
+    )
+    def test_invalid(self, call, message):
+        """An unknown style, an option that does not apply, an object that cannot be drawn and an unknown file
+        suffix raise InputError naming the problem."""
+        with pytest.raises(InputError, match=message):
+            call()
+
+    def test_positions_of_the_wrong_shape(self):
+        """Positions that are not N x 2, or not finite, raise ShapeError."""
+        for xy in (np.zeros((2, 2)), [[0, 0], [1, 0], [2, math.nan]]):
+            with pytest.raises(ShapeError, match="positions"):
+                viz.draw(graphs.line(3), positions=xy)

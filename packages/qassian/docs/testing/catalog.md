@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **579 test functions** in 31 modules,
-**1000 cases** with their parametrisations (Hypothesis tests count
+The suite has **601 test functions** in 32 modules,
+**1044 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -37,6 +37,7 @@ Columns of the tables:
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
+| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 22 (44) | 0 (0) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 50 (118) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -788,7 +789,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestFeatures.test_require_implemented_features` | require() accepts every implemented feature. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_an_input_error` | A misspelt feature name raises InputError that quotes it. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_still_a_value_error` | The same error can be caught as ValueError. | — | — | 1 |
-| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 25 |
+| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 24 |
 | `TestErrors.test_hierarchy` | Each error class derives from QassianError and from the matching built-in exception. | — | — | 5 |
 | `TestErrors.test_one_except_catches_all` | Every qassian error can be caught as QassianError. | — | — | 1 |
 | `TestErrors.test_builtin_errors_are_not_qassian_errors` | A plain ValueError raised by NumPy must not be mistaken for a deliberate qassian error. | — | — | 1 |
@@ -796,7 +797,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestErrors.test_qassian_warnings_fail_tests_unless_expected` | conftest turns qassian warnings into errors; a test that expects one uses pytest.warns. | — | — | 1 |
 | `TestErrors.test_other_warnings_are_untouched` | A warning that is not qassian's is not turned into an error by the test configuration. | — | — | 1 |
 | `TestErrors.test_every_class_is_exported` | Every exception and warning class of qassian.errors is listed in its __all__. | — | — | 1 |
-| `test_doctests` | Run a module's docstring examples (each module listed here must have some). | — | — | 5 |
+| `test_doctests` | Run a module's docstring examples (each module listed here must have some). | — | — | 6 |
 
 (test-photon)=
 ## `test_photon.py`
@@ -930,3 +931,35 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 | `test_every_test_has_a_docstring` | Each test says what it verifies and against what: the docstring is its entry in the catalogue. | — | — | 1 |
 | `test_catalogue_is_up_to_date` | `docs/testing/catalog.md` is what `tools/build_test_catalog.py` generates from this suite. | — | — | 1 |
 | `test_every_tolerance_is_explicit` | No comparison relies on a default tolerance: NumPy's allclose and isclose add rtol=1e-5 to the atol a test states, and pytest.approx uses rel=1e-6 when given none, so a tolerance written in a test could be much looser than it reads. Every such call in the package, the tests, the tools, the book listings and the examples of the guide states its tolerance. The check is first shown to flag both kinds and to accept explicit ones. | — | — | 1 |
+
+(test-viz)=
+## `test_viz.py`
+
+qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
+
+22 test functions, 44 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `TestCircuit.test_every_operation_is_drawn_once_with_its_label` | Each operation owns shapes and exactly one main label equal to label(op), in both styles. | — | — | 4 |
+| `TestCircuit.test_order_rows_and_no_overlap` | On every mode the operations appear left to right in program order; each covers the wires of its modes; two operations in the same column do not overlap. | — | `TOL` | 2 |
+| `TestCircuit.test_feed_forward_lines_run_from_measurement_to_target` | Each operation with an expression owns double lines that start just right of its source measurement, on that measurement's wire, and end on its own box; the outcome label sits on that line. | — | `TOL` | 1 |
+| `TestCircuit.test_a_measurement_ends_its_wire_until_a_new_preparation` | No wire continues to the right of a measurement, except from a later preparation of the same mode. | — | `TOL` | 1 |
+| `TestCircuit.test_everything_is_inside_the_picture` | Every shape, and every label with its estimated width, lies inside the canvas. | — | `TOL` | 4 |
+| `TestCircuit.test_text_shows_every_operation_on_its_modes` | The text rendering writes each operation's label on the line of each of its modes. | — | — | 2 |
+| `TestCircuit.test_optical_table_shapes` | In the optics style a beam splitter is two crossing paths, a phase shift a circle, a loss a mirror and its leak, every detector a D shape; in the gates style CZ and CX are dots joined by a line. | — | — | 1 |
+| `TestCircuit.test_labels` | Labels show the short name and the parameters that differ from their defaults, expressions and free parameters as written, a homodyne its quadrature. | — | — | 1 |
+| `TestGraph.test_nodes_edges_and_weights` | One node and one number per node, one line per edge, weights written only when not all equal to 1. | — | — | 5 |
+| `TestGraph.test_self_loops_of_a_gaussian_graph` | A canonical cluster state's Z has one self-loop per node, labelled i e^{-2r}, outside the node. | — | — | 1 |
+| `TestGraph.test_text_and_isolated_loops` | The text lists neighbours, weights and self-loops; a node without neighbours carries its loop above. | — | — | 1 |
+| `TestGraph.test_given_positions_are_kept` | Given positions are only translated: distances between nodes are those given. | — | `atol=1e-06`, `rtol=0` | 1 |
+| `TestGraph.test_layouts` | Grid, line and circle layouts have their closed forms, neighbours SPACING apart; the spectral layout is deterministic, falls back to the circle for a complete or disconnected graph, and gives distinct nodes. | — | `abs=1e-12`, `atol=1e-12`, `atol=1e-15`, `rtol=0` | 1 |
+| `TestGraph.test_weight_text` | Weights with three significant digits, imaginary parts written with i. | — | — | 1 |
+| `TestRenderers.test_reference_files` | SVG, TikZ and text output equal the committed reference files byte for byte. | — | — | 3 |
+| `TestRenderers.test_guide_images_are_the_reference_files` | The pictures of the guide page are copies of the reference files, so they cannot go stale. | — | — | 3 |
+| `TestRenderers.test_svg_is_valid_and_complete` | The SVG parses as XML, has the scene's size, and one element per shape (two for a double line). | — | — | 3 |
+| `TestRenderers.test_tikz_text_and_compilation` | Labels are escaped for pdfLaTeX; the pictures compile in a minimal document. | — | — | 1 |
+| `TestRenderers.test_matplotlib_draws_one_artist_per_shape` | The matplotlib axes holds one patch per box, circle and polygon, one line per line (two for a double line) and one text per label; the drawing saves as PNG and PDF. | — | — | 1 |
+| `TestRenderers.test_importing_viz_does_not_import_matplotlib` | matplotlib is an optional extra: importing qassian.viz and drawing to SVG leaves it unimported. | — | — | 1 |
+| `TestRenderers.test_invalid` | An unknown style, an option that does not apply, an object that cannot be drawn and an unknown file suffix raise InputError naming the problem. | — | — | 5 |
+| `TestRenderers.test_positions_of_the_wrong_shape` | Positions that are not N x 2, or not finite, raise ShapeError. | — | — | 1 |
