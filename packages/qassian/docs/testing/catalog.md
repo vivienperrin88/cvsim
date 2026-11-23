@@ -7,7 +7,7 @@ kinds of test and the tolerance policy. This page is generated from the tests; t
 fails when it is out of date.
 
 The suite has **579 test functions** in 31 modules,
-**999 cases** with their parametrisations (Hypothesis tests count
+**1000 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -37,7 +37,7 @@ Columns of the tables:
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 50 (117) | 0 (0) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 50 (118) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -777,7 +777,7 @@ qassian.gaussian.measure.
 
 Package surface: metadata, feature flags, errors and warnings, doctests.
 
-16 test functions, 48 cases.
+16 test functions, 49 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -796,7 +796,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestErrors.test_qassian_warnings_fail_tests_unless_expected` | conftest turns qassian warnings into errors; a test that expects one uses pytest.warns. | — | — | 1 |
 | `TestErrors.test_other_warnings_are_untouched` | A warning that is not qassian's is not turned into an error by the test configuration. | — | — | 1 |
 | `TestErrors.test_every_class_is_exported` | Every exception and warning class of qassian.errors is listed in its __all__. | — | — | 1 |
-| `test_doctests` | Run a module's docstring examples (each module listed here must have some). | — | — | 4 |
+| `test_doctests` | Run a module's docstring examples (each module listed here must have some). | — | — | 5 |
 
 (test-photon)=
 ## `test_photon.py`

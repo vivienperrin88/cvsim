@@ -110,7 +110,13 @@ class TestErrors:
 
 
 # ------------------------------------------------------------------------------- doctests
-DOCTEST_MODULES = ["qassian.core.conventions", "qassian.core.linalg", "qassian.core.units", "qassian.ir.expr"]
+DOCTEST_MODULES = [
+    "qassian.core.conventions",
+    "qassian.core.linalg",
+    "qassian.core.units",
+    "qassian.ir.expr",
+    "qassian.mbqc.graphs",
+]
 
 
 @pytest.mark.parametrize("module", DOCTEST_MODULES)
