@@ -136,6 +136,30 @@ class TestQttlindConfinement:
         assert res.returncode == 0 and res.stdout.strip() == "ok", res.stderr
 
 
+# ------------------------------------------------------------------------------- reference libraries
+TESTS = Path(REPO_ROOT) / "tests"
+BRIDGES = ("reference/mrmustard_bridge.py", "reference/qlustrix_bridge.py")
+
+
+def top_level_imports(path: Path) -> set[str]:
+    """The top-level packages that the file at ``path`` imports."""
+    module = Module(path.stem, path.read_text(encoding="utf-8"), False)
+    return {name.split(".")[0] for _, name in imports(module)}
+
+
+class TestReferenceConfinement:
+    def test_qlustrix_only_in_its_bridge(self):
+        """qlustrix (GPL-3.0) is imported by no module of qassian and by no test but its bridge (D13)."""
+        files = sorted(SRC.rglob("*.py")) + sorted(TESTS.rglob("*.py"))
+        users = [str(f.relative_to(REPO_ROOT)) for f in files if "qlustrix" in top_level_imports(f)]
+        assert users == ["tests/reference/qlustrix_bridge.py"]
+
+    @pytest.mark.parametrize("bridge", BRIDGES)
+    def test_bridges_do_not_import_qassian(self, bridge):
+        """A bridge runs in its library's environment, where qassian is absent."""
+        assert "qassian" not in top_level_imports(TESTS / bridge)
+
+
 # ------------------------------------------------------------------------------- numerics
 class TestLapackSeam:
     @pytest.mark.parametrize(

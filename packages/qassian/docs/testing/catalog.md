@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **624 test functions** in 33 modules,
-**1083 cases** with their parametrisations (Hypothesis tests count
+The suite has **636 test functions** in 34 modules,
+**1104 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -38,8 +38,8 @@ Columns of the tables:
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
 | `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 22 (44) | 0 (0) |
-| `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns) | 23 (39) | 0 (0) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 50 (118) | 0 (0) |
+| `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 23 (39) | 10 (18) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (121) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -190,6 +190,26 @@ Contract: qassian.gaussian.ops against qttlind.gaussian.ops (decision D2).
 | `test_single_and_two_mode_gates` | Displacement, rotation, squeezing, beam splitter and two-mode squeezing applied to chosen modes of a random state: same moments as qttlind. | qttlind, property | — | 1 |
 | `test_interferometer_and_symplectic` | A random interferometer on all modes and a random symplectic matrix on a subset of modes in reversed order: same moments as qttlind. | qttlind, property | — | 1 |
 | `test_clements_mesh_runs_on_qttlind` | qassian's mesh, executed gate by gate with qttlind's rotate/beamsplitter, equals the interferometer. | qttlind, property | — | 1 |
+
+(contract-test-contract-patterns)=
+## `contract/test_contract_patterns.py`
+
+Contract: S15 patterns against qlustrix (main commit 11fac38, its MrMustard 1.0 backend).
+
+10 test functions, 18 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_preparation` | `N(1, r, θ)` next to an untouched input: qlustrix's `squeezing_ratio = r` and `squeezing_angle = θ`. | — | `TOL` | 4 |
+| `test_edge` | `E(0, 1, w)` after a squeezed node: qlustrix's `E((0, 1), weight=w)` is `exp(+i w q0 q1)`. | — | `TOL` | 3 |
+| `test_wire` | The wire at finite squeezing: the measurement of `p` and the `X` correction `−m0/w`. | — | `TOL` | 3 |
+| `test_chain` | Three wires (`α = β = 0`): each correction uses the outcome of the step before. | — | `TOL` | 1 |
+| `test_cz_gadget` | The CZ gadget: `X` and `Z` corrections on both outputs, with their domains. | — | `TOL` | 2 |
+| `test_z_correction_and_standard_form` | A standard form with a `Z` correction on an output: the same state on both libraries. | — | `TOL` | 1 |
+| `test_a_wrong_outcome_sign_is_detected` | Control: qassian's state for the outcome `−m` instead of `m` has a fidelity far from 1. | — | — | 1 |
+| `test_measurement_alpha` | `M(0, α)` shifts `p` by `α` before the measurement; qlustrix measures as if `α = 0`. | xfail | `TOL` | 1 |
+| `test_measurement_beta` | `M(0, 0, β)` applies `e^{iβq²}` (`p → p + 2βq`) before the measurement. | xfail | `TOL` | 1 |
+| `test_measurement_beta_is_applied_twice_by_qlustrix` | The diagnosis of the `β` issue: qlustrix's output for `β` is qassian's for `2β`. | — | `TOL` | 1 |
 
 (contract-test-contract-photon)=
 ## `contract/test_contract_photon.py`
@@ -570,7 +590,7 @@ qassian.mbqc (S14): graphs, graph states, nullifiers, graph rules and witnesses.
 
 Architecture guards: each check is first shown to catch synthetic violations, then run on qassian.
 
-23 test functions, 58 cases.
+25 test functions, 61 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -583,6 +603,8 @@ Architecture guards: each check is first shown to catch synthetic violations, th
 | `TestQttlindConfinement.test_flags_outside_backends` | An import of qttlind outside qassian.backends is reported, in a subpackage and in the package root. | — | — | 1 |
 | `TestQttlindConfinement.test_accepts_in_backends` | An import of qttlind inside qassian.backends is accepted. | — | — | 1 |
 | `TestQttlindConfinement.test_qassian_imports_without_qttlind` | Every module except the qttlind adapters imports in an interpreter where qttlind is absent. | — | — | 1 |
+| `TestReferenceConfinement.test_qlustrix_only_in_its_bridge` | qlustrix (GPL-3.0) is imported by no module of qassian and by no test but its bridge (D13). | — | — | 1 |
+| `TestReferenceConfinement.test_bridges_do_not_import_qassian` | A bridge runs in its library's environment, where qassian is absent. | — | — | 2 |
 | `TestLapackSeam.test_flags` | Every way to reach numpy.linalg, scipy.linalg or scipy.sparse.linalg outside the seam is reported: attribute access, from-imports and aliases. | — | — | 9 |
 | `TestLapackSeam.test_allowed_homes` | qassian.core.linalg and the oracles may call LAPACK directly. | — | — | 2 |
 | `TestLapackSeam.test_accepts_plain_numpy` | NumPy calls that are not linear algebra, and calls through qassian.core.linalg, are accepted. | — | — | 1 |

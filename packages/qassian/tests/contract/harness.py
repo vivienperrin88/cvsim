@@ -135,3 +135,71 @@ def to_ref(mean, cov):
 def from_ref(mean, cov):
     """ħ = 2 moments back to qassian's ħ = 1."""
     return np.asarray(mean) / np.sqrt(HBAR_REF), np.asarray(cov) / HBAR_REF
+
+
+# ------------------------------------------------------------------------------- qlustrix bridge
+_QL_BRIDGE = Path(__file__).resolve().parents[1] / "reference" / "qlustrix_bridge.py"
+
+
+def qlustrix_python() -> Path | None:
+    """Interpreter of the qlustrix reference environment: ``$QASSIAN_QLUSTRIX_PYTHON``, else
+    ``<repo>/.reference-envs/qlustrix/bin/python`` (built by ``tools/setup_reference_envs.sh``)."""
+    env = os.environ.get("QASSIAN_QLUSTRIX_PYTHON")
+    path = Path(env) if env else _REPO / ".reference-envs" / "qlustrix" / "bin" / "python"
+    return path if path.exists() else None
+
+
+class Qlustrix(MrMustard):
+    """A persistent qlustrix process (GPL-3.0: a separate program, reached only through its bridge)."""
+
+    def __init__(self, python: Path):
+        self._proc = subprocess.Popen(
+            [str(python), "-I", str(_QL_BRIDGE)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        self.versions = self("versions")
+
+
+_ql: list[Qlustrix] = []
+
+
+def qlustrix() -> Qlustrix:
+    """The shared qlustrix bridge; skips the calling test if the reference environment is missing."""
+    if not _ql:
+        python = qlustrix_python()
+        if python is None:
+            pytest.skip("qlustrix reference environment not found (tools/setup_reference_envs.sh)")
+        _ql.append(Qlustrix(python))
+    return _ql[0]
+
+
+def qlustrix_commands(pattern) -> list:
+    """A qassian pattern as qlustrix commands (CONVENTIONS.md, "Patterns": measured map).
+
+    ``N(r, θ)``, ``E(w)`` and ``M(α, β, γ)`` keep their parameters. A correction ``X(Σ a_j m_j)``
+    becomes ``X`` with domain ``{j: −a_j}`` (qlustrix shifts by ``−Σ c_j m_j``), and the same for
+    ``Z``; a correction with a constant or a non-linear term has no qlustrix form.
+    """
+    from qassian.mbqc import E, M, N, X
+
+    commands = []
+    for c in pattern.commands:
+        if isinstance(c, N):
+            commands.append(["N", {"node": c.node, "r": c.r, "theta": c.theta}])
+        elif isinstance(c, E):
+            commands.append(["E", {"i": c.i, "j": c.j, "w": c.w}])
+        elif isinstance(c, M):
+            values = [c.alpha, c.beta, c.gamma]
+            assert all(isinstance(v, float) for v in values), "qlustrix has no adaptive measurement settings"
+            commands.append(["M", {"node": c.node, "alpha": c.alpha, "beta": c.beta, "gamma": c.gamma}])
+        else:
+            shift = c.s if isinstance(c, X) else c.t
+            domain = {}
+            for mono, coeff in shift.terms:
+                assert len(mono) == 1 and mono[0][1] == 1, f"{c} is not a sum of outcomes"
+                domain[int(mono[0][0].label[1:])] = -coeff
+            commands.append(["X" if isinstance(c, X) else "Z", {"node": c.node, "domain": domain}])
+    return commands

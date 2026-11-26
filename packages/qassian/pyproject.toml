@@ -53,6 +53,7 @@ markers = [
     "qttlind: needs the optional qttlind package (skipped when it is not installed)",
     "thewalrus: compares with The Walrus (optional extra `compare`; skipped when it is not installed)",
     "mrmustard: compares with MrMustard in its own environment (tools/setup_reference_envs.sh; skipped when absent)",
+    "qlustrix: compares with qlustrix (GPL-3.0) in its own environment, as a separate process (tools/setup_reference_envs.sh; skipped when absent)",
     "repro: reproduction of a published experiment (acceptance table in the matching notebook)",
 ]
 filterwarnings = [
