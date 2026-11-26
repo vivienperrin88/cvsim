@@ -81,7 +81,7 @@ def _shape(s: Shape) -> str:
         return f"\\draw[{style}, line width=0.6pt] {path} -- cycle;"
     anchor = {"middle": "", "start": ", anchor=west", "end": ", anchor=east"}[s.anchor]
     colour = f", text={TEXT_COLOURS[s.role]}" if s.role in TEXT_COLOURS else ""
-    size = r"\tiny" if s.role in ("weight", "loop", "classical") else r"\scriptsize"
+    size = r"\tiny" if s.role in ("weight", "loop", "classical", "setting") else r"\scriptsize"
     return f"\\node[inner sep=0pt, font={size}{anchor}{colour}] at {_p(s.x, s.y)} {{{latex_text(s.text)}}};"
 
 

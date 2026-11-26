@@ -27,7 +27,7 @@ from ..errors import InputError
 from ..ir import SPECS, Op, Parameter, Poly, Program
 from .scene import Circle, Line, Polygon, Rect, Scene, Shape, Text
 
-__all__ = ["STYLES", "circuit_scene", "label"]
+__all__ = ["STYLES", "circuit_scene", "label", "value_text"]
 
 STYLES = ("gates", "optics")
 
@@ -55,7 +55,14 @@ _SHORT = {
 }
 
 
-def _value(v: Any) -> str:
+def value_text(v: Any) -> str:
+    """A parameter as drawn: three significant digits, an expression or a free parameter as written.
+
+    Parameters
+    ----------
+    v
+        A number, an ``ir.Poly`` or an ``ir.Parameter``.
+    """
     if isinstance(v, Poly):  # coefficients with three significant digits, like every other number
         return str(Poly({mono: float(f"{c:.3g}") for mono, c in v.terms}))
     if isinstance(v, Parameter):
@@ -80,21 +87,21 @@ def label(o: Op) -> str:
     if o.name == "Fock":
         return f"|{o.params['n']}⟩"
     if o.name == "Coherent":
-        return f"|{_value(o.params['alpha'])}⟩"
+        return f"|{value_text(o.params['alpha'])}⟩"
     if o.name == "Homodyne":
         phi = o.params["phi"]
         if not isinstance(phi, (Poly, Parameter)) and float(phi) == 0.0:
             return "x"
         if not isinstance(phi, (Poly, Parameter)) and math.isclose(float(phi), math.pi / 2, abs_tol=1e-12):
             return "p"
-        return f"x({_value(phi)})"
+        return f"x({value_text(phi)})"
     shown = []
     for name, v in o.params.items():
         if isinstance(v, np.ndarray) or v is None or name in ("outcome", "efficiency", "electronic"):
             continue
         if name in spec.defaults and not isinstance(v, (Poly, Parameter)) and v == spec.defaults[name]:
             continue
-        shown.append(_value(v))
+        shown.append(value_text(v))
     short = _SHORT.get(o.name, o.name)
     return f"{short}({', '.join(shown)})" if shown else short
 

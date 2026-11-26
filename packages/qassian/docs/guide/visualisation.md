@@ -42,10 +42,18 @@ finite squeezing (guide page [graphs](graphs.md)). Node positions come from
 the default, places any graph from its Laplacian, falling back to a circle when that layout is not
 unique. graphix draws open graphs in columns by flow order; that view comes with flows (S16).
 
+**Patterns.** A [pattern](patterns.md) is drawn as the graph of its `E` commands, with the
+pattern's own node numbers. Input nodes are boxed in a square, output nodes have a double ring,
+and the measurements are listed below the graph in time order, one line each: `M2: p` for a plain
+measurement of $p$, otherwise its non-zero parameters, `M1: α=-0.8*m0, β=0.4`. The default layout,
+`viz.layouts.layered`, puts the inputs in the first column and each other node one column further
+than its nearest input, so a wire or a chain reads from left to right.
+
 ## In qassian
 
-- `viz.draw(program, style="gates")` and `viz.draw(graph, positions=None)` return a `Drawing`.
-  Nothing is drawn unless you call `draw`: programs and graphs do not depend on `viz`.
+- `viz.draw(program, style="gates")`, `viz.draw(graph, positions=None)` and
+  `viz.draw(pattern, positions=None)` return a `Drawing`. Nothing is drawn unless you call `draw`:
+  programs, graphs and patterns do not depend on `viz`.
 - `Drawing.svg()`, `.tikz()`, `.text()`, `.matplotlib(ax=None)` (needs the extra `qassian[plot]`),
   `.save(path)` with the suffix `.svg`, `.tex`, `.txt`, `.pdf` or `.png`. In Jupyter a `Drawing`
   displays itself as SVG.
@@ -105,9 +113,21 @@ assert picture.svg().startswith("<svg") and "\\begin{tikzpicture}" in picture.ti
 
 ![A 2 x 3 cluster state with its self-loops](images/cluster_2x3.svg)
 
+The CZ gadget of the [patterns](patterns.md) page: inputs 0 and 1 on the left, outputs 2 and 3 on
+the right, joined by the edge of weight $g = 0.7$.
+
+```python
+from qassian.mbqc import gadgets
+
+gadget = viz.draw(gadgets.cz_gadget(2.0, 0.7))
+assert gadget.text().splitlines()[-4:] == ["inputs: 0, 1", "outputs: 2, 3", "M0: p", "M1: p"]
+```
+
+![The CZ gadget as a pattern](images/cz_gadget.svg)
+
 ## Pitfalls and comparison with other libraries
 
-- **Explicit drawing.** A `Program` or a `Graph` does not display itself in a notebook; call
+- **Explicit drawing.** A `Program`, a `Pattern` or a `Graph` does not display itself in a notebook; call
   `viz.draw(...)` (the last expression of a cell then shows the drawing).
 - **Matplotlib is optional.** SVG, TikZ and text need nothing; `.matplotlib()`, `.pdf` and `.png`
   need `qassian[plot]`.

@@ -7,7 +7,9 @@ figure. Two views exist (V1):
 * an ``ir.Program`` is drawn as a circuit, with ``style="gates"`` (default: labelled boxes) or
   ``style="optics"`` (the optical-table look: couplers, mirrors, detectors);
 * an ``mbqc.Graph``, or an adjacency matrix, is drawn as a graph; a complex graph ``Z`` shows its
-  self-loops. Node positions come from :mod:`qassian.viz.layouts` or are given.
+  self-loops. Node positions come from :mod:`qassian.viz.layouts` or are given;
+* an ``mbqc.Pattern`` is drawn as the graph of its ``E`` commands, with its inputs, outputs and
+  measurements (S15).
 
 Nothing is drawn unless ``draw`` is called: programs and graphs do not depend on this package.
 
@@ -30,10 +32,10 @@ import numpy.typing as npt
 
 from ..errors import InputError
 from ..ir import Program
-from ..mbqc import Graph
+from ..mbqc import Graph, Pattern
 from . import layouts
 from .circuit import STYLES, circuit_scene
-from .graph import graph_scene
+from .graph import graph_scene, pattern_scene
 from .mpl import to_matplotlib
 from .scene import Scene
 from .svg import to_svg
@@ -114,18 +116,19 @@ class Drawing:
 
 
 def draw(
-    obj: Program | Graph | npt.ArrayLike, *, style: str = "gates", positions: npt.ArrayLike | None = None
+    obj: Program | Pattern | Graph | npt.ArrayLike, *, style: str = "gates", positions: npt.ArrayLike | None = None
 ) -> Drawing:
-    """Draw a program as a circuit or a graph as nodes and edges.
+    """Draw a program as a circuit, a graph or a pattern as nodes and edges.
 
     Parameters
     ----------
     obj
-        An ``ir.Program``, an ``mbqc.Graph`` or an adjacency matrix.
+        An ``ir.Program``, an ``mbqc.Pattern``, an ``mbqc.Graph`` or an adjacency matrix.
     style
         For a program: ``"gates"`` or ``"optics"``.
     positions
-        For a graph: ``N x 2`` node positions in units (``y`` down); spectral layout by default.
+        For a graph or a pattern: ``N x 2`` node positions in units (``y`` down), in the order of
+        the nodes (``Pattern.nodes`` for a pattern); spectral layout by default.
 
     Raises
     ------
@@ -136,8 +139,12 @@ def draw(
         if positions is not None:
             raise InputError("positions apply to graphs, not to programs")
         return Drawing(circuit_scene(obj, style))
+    if style != "gates":
+        raise InputError("style applies to programs, not to graphs or patterns")
+    if isinstance(obj, Pattern):
+        return Drawing(pattern_scene(obj, positions))
     if isinstance(obj, (Graph, np.ndarray, list, tuple)):
-        if style != "gates":
-            raise InputError("style applies to programs, not to graphs")
         return Drawing(graph_scene(obj, positions))
-    raise InputError(f"cannot draw a {type(obj).__name__}: give an ir.Program, an mbqc.Graph or an adjacency matrix")
+    raise InputError(
+        f"cannot draw a {type(obj).__name__}: give an ir.Program, an mbqc.Pattern, an mbqc.Graph or an adjacency matrix"
+    )

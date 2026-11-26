@@ -46,6 +46,19 @@ STYLE = (
     + "\n"
 )
 
+#: Rules of the pattern view, written only into drawings of patterns (other drawings stay as they were).
+PATTERN_STYLE = (
+    "\n".join(
+        [
+            _rule("input", "1.2"),
+            _rule("output", "1.2"),
+            f"text.setting{{fill:{TEXT['setting']};font-size:11px;stroke:none}}",
+        ]
+    )
+    + "\n"
+)
+PATTERN_ROLES = frozenset({"input", "output", "setting"})
+
 
 def _n(v: float) -> str:
     """A coordinate in pixels with two decimals and no negative zero."""
@@ -92,9 +105,10 @@ def to_svg(scene: Scene) -> str:
         Any scene.
     """
     w, h = _n(scene.width), _n(scene.height)
+    style = STYLE + (PATTERN_STYLE if any(s.role in PATTERN_ROLES for s in scene.shapes) else "")
     lines = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">',
-        f"<style>\n{STYLE}</style>",
+        f"<style>\n{style}</style>",
     ]
     for shape in scene.shapes:
         lines.extend(_shape(shape))
