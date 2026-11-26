@@ -12,6 +12,7 @@ eigenvalue equal to the fourth, as for a complete graph) or when two nodes would
 from __future__ import annotations
 
 import math
+from collections import deque
 from collections.abc import Sequence
 
 import numpy as np
@@ -126,26 +127,27 @@ def layered(graph: Graph, roots: Sequence[int]) -> FloatArray:
     order = [_checks.integer("root", r, 0) for r in roots]
     if len(set(order)) != len(order) or any(r >= n for r in order):
         raise InputError(f"roots must be distinct nodes among 0 … {n - 1}, got {list(roots)}")
-    column = dict.fromkeys(order, 0)
-    row = {r: k for k, r in enumerate(order)}
-    used: dict[int, set[int]] = {0: set(row.values())}
-    queue = list(order)
+    column: dict[int, int] = {}
+    row: dict[int, int] = {}
+    used: dict[int, set[int]] = {}
+
+    def place(node: int, col: int, wanted_row: int) -> None:
+        column[node] = col
+        row[node] = _free_row(used.setdefault(col, set()), wanted_row)
+
+    for k, r in enumerate(order):
+        place(r, 0, k)
+    queue = deque(order)
     while len(column) < n:
         if not queue:  # a part of the graph no root reaches: start again from its first node
             start = min(j for j in range(n) if j not in column)
-            column[start] = 0
-            row[start] = _free_row(used.setdefault(0, set()), 0)
-            queue = [start]
-        head = 0
-        while head < len(queue):
-            j = queue[head]
-            head += 1
-            for k in sorted(graph.neighbours(j)):
-                if k not in column:
-                    column[k] = column[j] + 1
-                    row[k] = _free_row(used.setdefault(column[k], set()), row[j])
-                    queue.append(k)
-        queue = []
+            place(start, 0, 0)
+            queue.append(start)
+        j = queue.popleft()
+        for k in sorted(graph.neighbours(j)):
+            if k not in column:
+                place(k, column[j] + 1, row[j])
+                queue.append(k)
     return np.array([[SPACING * column[j], SPACING * row[j]] for j in range(n)], dtype=float)
 
 
