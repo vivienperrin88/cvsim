@@ -150,6 +150,17 @@ Command = N | E | M | X | Z
 _COMMANDS = {"N": N, "E": E, "M": M, "X": X, "Z": Z}
 
 
+def _parameters(c: Command) -> tuple[Value, ...]:
+    """The parameters of ``c`` that may depend on outcomes."""
+    if isinstance(c, M):
+        return (c.alpha, c.beta, c.gamma)
+    if isinstance(c, X):
+        return (c.s,)
+    if isinstance(c, Z):
+        return (c.t,)
+    return ()
+
+
 def _refs(v: Value) -> frozenset[Ref]:
     return v.refs if isinstance(v, Poly) else frozenset()
 
@@ -208,16 +219,7 @@ class Pattern:
                 if n not in live:
                     state = "measured" if n in measured else "not prepared"
                     raise InputError(f"{where} acts on node {n}, which is {state}")
-            values = (
-                [c.alpha, c.beta, c.gamma]
-                if isinstance(c, M)
-                else [c.s]
-                if isinstance(c, X)
-                else [c.t]
-                if isinstance(c, Z)
-                else []
-            )
-            for v in values:
+            for v in _parameters(c):
                 for r in _refs(v):
                     source = _measured_node(r)
                     if source is None or source not in measured:
