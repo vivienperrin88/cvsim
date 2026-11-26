@@ -32,6 +32,22 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **S15 — patterns** (`qassian.mbqc`, decisions D13 and D20). The commands `N(r, θ)`, `E(w)`,
+  `M(α, β, γ)`, `X(s)`, `Z(t)` with qlustrix's parameters, defined in qassian's conventions;
+  `Pattern` validates in time order and gives its nodes, measured nodes, outputs, graph and
+  `OpenGraph`, its standard form (`standardize`, the CV rewriting rules re-derived) and its JSON
+  (schema `qassian.pattern/1`); `outcome(j)` refers to a measurement in later parameters.
+  `to_program(pattern, inputs)` lowers a pattern to an `ir.Program` without a target (γ = 0).
+  `mbqc.gadgets`: the wire, a chain of wires and the CZ gadget, their ideal maps (`wire_map`,
+  `chain_map`, `cz_map`) and `fidelity_to_ideal`. Verified by an exact finite-squeezing closed form
+  of the wire, the Fock oracle on a non-Gaussian input, the ideal limits (moments as `e^{−2r}`,
+  fidelity for one outcome as `e^{−4r}`, averaged as `e^{−2r}`), and contract tests against
+  qlustrix, run only as a separate process in its own environment (GPL-3.0; a guard test keeps it
+  out of every other file). Two upstream issues of qlustrix are strict xfails: `α` ignored and `β`
+  doubled. `viz.draw(pattern)`: inputs boxed, outputs with a double ring, measurements listed;
+  `viz.layouts.layered`. The feature `mbqc` is split into `patterns` (implemented) and `cv_flow`
+  (S16). Guide page "Measurement patterns", tutorial 09, guide book chapter "Measurement patterns"
+  (edition 1.10).
 - **V1 — drawings** (`qassian.viz`, decision D19). `viz.draw(program, style="gates" | "optics")`
   draws an `ir.Program` as a circuit: one wire per mode, operations in columns, measurements ending
   their wires, feed-forward as double lines from each measurement to the operations that use its

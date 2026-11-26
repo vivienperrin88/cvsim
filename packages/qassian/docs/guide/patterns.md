@@ -31,11 +31,12 @@ $\tilde\varphi(m_0 - w q_1)$, the Fourier transform of $\varphi = U\psi$. The co
 $m_0$: the output is $\sqrt w\,\tilde\varphi(-w q)$, that is
 
 $$
-\psi \;\mapsto\; S(\ln w)\,F\,U(\alpha, \beta)\,\psi, \qquad
+\psi \;\mapsto\; D(w)\,F\,U(\alpha, \beta)\,\psi, \qquad
 U(\alpha, \beta) = e^{i\alpha q} e^{i\beta q^2} \;(\text{first } P(2\beta), \text{ then } p \to p + \alpha),
 $$
 
-with $F = R(\pi/2)$ ($q \to -p$, $p \to q$) and $S(\ln w)$ the squeezer $q \to q/w$. This is the
+with $F = R(\pi/2)$ ($q \to -p$, $p \to q$) and $D(w)$ the scaling $q \to q/w$, $p \to wp$ (the
+squeezer $S(\ln w)$ when $w > 0$, times the parity $R(\pi)$ when $w < 0$). This is the
 teleportation of Gu et al. (Phys. Rev. A 79, 062318, 2009). At finite $r$ the output's $p$ gets the
 ancilla noise $e^{-2r}/2$: the price of every measurement-based gate.
 
@@ -87,7 +88,7 @@ patterns").
 ## Examples
 
 A wire with $w = 1.3$ on a squeezed coherent input: at $r = 6$ the output is the ideal
-$S(\ln w)\,F\,U(\alpha, \beta)$ of the input, to the order $e^{-2r}$.
+$D(w)\,F\,U(\alpha, \beta)$ of the input, to the order $e^{-2r}$.
 
 ```python
 import math
@@ -149,7 +150,10 @@ assert og.graph.adjacency[2, 3] == 0.7
 - **$\beta$ is the coefficient of $q^2$ in the exponent.** $e^{i\beta q^2}$ is `P(2β)`, since
   `P(s) = exp(i s q²/2)`; it shears $p \to p + 2\beta q$.
 - **Corrections divide by the weight.** A wire of weight $w$ needs $X(-m/w)$ and rescales by
-  $S(\ln w)$; a weight of zero is refused.
+  $D(w)$; a weight of zero is refused.
+- **Which distance to the ideal?** The moments approach the ideal map as $e^{-2r}$. The fidelity of
+  the output for one fixed outcome, a pure state, approaches 1 as $e^{-4r}$; averaged over outcomes
+  the output is mixed and $1 - F$ falls as $e^{-2r}$. Say which one you quote.
 - **Cubic measurements.** `M` with $\gamma \ne 0$ is a valid pattern (and `standardize` handles it),
   but `to_program` refuses it: a cubic phase has no Gaussian lowering until the non-Gaussian
   commands of S32.
