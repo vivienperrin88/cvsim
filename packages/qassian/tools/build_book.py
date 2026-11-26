@@ -40,7 +40,7 @@ from qassian.core import linalg as la
 from qassian.core import units as u
 from qassian.gaussian import GaussianChannel, GaussianState, NoiseLedger, photon
 from qassian.hardware import excess, jsa, sources
-from qassian.mbqc import graph_rules, graph_states, graphs, witnesses
+from qassian.mbqc import Pattern, Z, gadgets, graph_rules, graph_states, graphs, to_program, witnesses
 
 BOOK = Path(__file__).resolve().parents[1] / "docs" / "book"
 MAIN = "qassian-guide"
@@ -127,6 +127,35 @@ def recipes(A: graphs.Graph, rs: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
             )
         )
     return np.array(can), np.array(lab)
+
+
+def wire_sweep(rs: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The wire of S15 (w = 1.3, alpha = 0.3, beta = 0.2) on a squeezed displaced input, outcome 0.37: the largest
+    error of the moments, 1 - F for that outcome, and 1 - F averaged over outcomes, against the ideal map.
+
+    Each run is first asserted against the exact finite-squeezing closed form of the wire (chapter "Measurement
+    patterns"); the averaged state is that closed form with the outcome-dependent mean averaged out.
+    """
+    w, alpha, beta, m0 = 1.3, 0.3, 0.2, 0.37
+    inputs = [ir.op("Squeezed", 0, r=0.4, phi=0.6), ir.op("X", 0, s=0.5), ir.op("Z", 0, t=-0.2)]
+    data = backends.run(ir.Program(["n0"], inputs)).state
+    S, d = gadgets.wire_map(w, alpha, beta)
+    ideal = GaussianState(S @ data.mean + d, S @ data.cov @ S.T)
+    a = np.array([2 * beta, 1.0])
+    moments, single, averaged = [], [], []
+    for r in rs:
+        out = backends.run(to_program(gadgets.wire(float(r), w, alpha, beta), inputs), outcomes={"m0": m0}).state
+        s = a @ data.cov @ a + w**2 * math.exp(2 * r) / 2
+        c = S @ data.cov @ a
+        noise = np.diag([0.0, math.exp(-2 * r) / 2])
+        assert np.allclose(
+            out.mean, ideal.mean + c * (m0 - a @ data.mean - alpha) / s, rtol=0, atol=1e-12 * math.exp(2 * r)
+        )
+        assert np.allclose(out.cov, ideal.cov + noise - np.outer(c, c) / s, rtol=0, atol=1e-12 * math.exp(2 * r))
+        moments.append(max(float(np.abs(out.mean - ideal.mean).max()), float(np.abs(out.cov - ideal.cov).max())))
+        single.append(1 - gadgets.fidelity_to_ideal(out, data, (S, d)))
+        averaged.append(1 - GaussianState(ideal.mean, ideal.cov + noise).fidelity(ideal))
+    return np.array(moments), np.array(single), np.array(averaged)
 
 
 def compute_values() -> dict[str, str]:
@@ -284,6 +313,47 @@ def compute_values() -> dict[str, str]:
     t, theta, rw = 0.4 + 0.7j, 1.1, 1.0
     wire = graph_rules.homodyne(np.array([[t, 1.0], [1.0, 1j * math.exp(-2 * rw)]]), 0, theta).adjacency[0, 0]
     assert abs(wire - (-1 / (t + 1 / math.tan(theta)) + 1j * math.exp(-2 * rw))) < 1e-14
+
+    # patterns (S15): the wire against squeezing; exponents fitted on r in [1.8, 3], where the corrections of
+    # relative size e^{-2r} are a few per cent
+    rs = np.linspace(1.8, 3.0, 6)
+    moments, single, averaged = wire_sweep(rs)
+    slopes = [-np.polyfit(rs, np.log(y), 1)[0] for y in (moments, averaged, single)]
+    assert abs(slopes[0] - 2) < 0.05 and abs(slopes[1] - 2) < 0.05 and abs(slopes[2] - 4) < 0.05
+    out["valPatSlopeMom"], out["valPatSlopeAvg"], out["valPatSlopeOne"] = (f"{v:.2f}" for v in slopes)
+    r15 = float(cv.r_from_db(15.0))
+    _, s15, a15 = wire_sweep(np.array([r15]))
+    out["valPatRFifteen"] = f"{r15:.3f}"
+    out["valPatNoiseFifteen"] = f"{math.exp(-2 * r15) / 2:.4f}"
+    out["valPatFidOneFifteen"] = f"{1 - s15[0]:.5f}"
+    out["valPatFidAvgFifteen"] = f"{1 - a15[0]:.4f}"
+    assert s15[0] < a15[0] ** 1.5  # one outcome is far closer to the ideal than the average
+    # CZ gadget at r = 3, with and without its Z corrections
+    g = 0.7
+    cz = gadgets.cz_gadget(3.0, g)
+    two = [
+        ir.op("Squeezed", 0, r=0.3),
+        ir.op("Squeezed", 1, r=0.5, phi=1.2),
+        ir.op("X", 0, s=0.4),
+        ir.op("Z", 1, t=-0.3),
+    ]
+    pair = backends.run(ir.Program(["n0", "n1"], two)).state
+    values = {"m0": 0.25, "m1": -0.6}
+    f_cz = gadgets.fidelity_to_ideal(backends.run(to_program(cz, two), outcomes=values).state, pair, gadgets.cz_map(g))
+    no_z = Pattern([c for c in cz.commands if not isinstance(c, Z)], cz.inputs)
+    f_no = gadgets.fidelity_to_ideal(
+        backends.run(to_program(no_z, two), outcomes=values).state, pair, gadgets.cz_map(g)
+    )
+    assert 1 - f_cz < 1e-4 and f_no < 0.95
+    out["valPatCzFid"] = f"{f_cz:.6f}"
+    out["valPatCzNoZ"] = f"{f_no:.3f}"
+    # the standard form of a three-step chain gives the same state as the chain
+    chain = gadgets.chain(3.0, [(0.2, -0.1), (0.0, 0.4), (0.5, -0.3)], 1.3)
+    vals = {"m0": 0.3, "m1": -0.8, "m2": 0.5}
+    a_st = backends.run(to_program(chain), outcomes=vals).state
+    b_st = backends.run(to_program(chain.standardize()), outcomes=vals).state
+    gap = max(float(np.abs(a_st.mean - b_st.mean).max()), float(np.abs(a_st.cov - b_st.cov).max()))
+    assert gap < 1e-11 and not chain.is_standard and chain.standardize().is_standard
     return out
 
 
@@ -305,6 +375,17 @@ def drawings() -> dict[str, str]:
     roles = [s.role for s in d.scene.shapes]
     assert roles.count("node") == 6 and roles.count("edge") == 7 and roles.count("loop") == 2 * 6
     out["tikz_cluster.tex"] = d.tikz()
+    cz = gadgets.cz_gadget(2.0, 0.7)
+    d = viz.draw(cz)
+    roles = [s.role for s in d.scene.shapes]
+    assert roles.count("node") == 4 and roles.count("edge") == 3 and roles.count("input") == 2
+    assert roles.count("output") == 2 and roles.count("setting") == 2
+    out["tikz_cz_gadget.tex"] = d.tikz()
+    chain = gadgets.chain(3.0, [(0.2, -0.1), (0.0, 0.4), (0.5, -0.3)], 1.3).standardize()
+    d = viz.draw(chain)
+    settings = [s.text for s in d.scene.shapes if s.role == "setting"]
+    assert len(settings) == 3 and all(t.startswith(f"M{k}:") for k, t in enumerate(settings))
+    out["tikz_chain_standard.tex"] = d.tikz()
     return out
 
 
@@ -624,6 +705,26 @@ def fig_graphs() -> None:
     plt.close(fig)
 
 
+def fig_patterns() -> None:
+    """The wire against the squeezing of its ancilla: moments, and infidelity for one outcome and averaged."""
+    import matplotlib.pyplot as plt
+
+    rs = np.linspace(0.35, 3.0, 14)
+    moments, single, averaged = wire_sweep(rs)
+    db = cv.db_from_r(rs)
+    fig, ax = plt.subplots(figsize=(4.6, 2.8))
+    ax.semilogy(db, moments, color=BLUE)
+    ax.semilogy(db, averaged, color=AQUA, ls="--")
+    ax.semilogy(db, single, color=ORANGE, ls="-.")
+    ax.text(db[5], moments[5] * 1.8, "moments", color=BLUE)
+    ax.text(db[7], averaged[7] / 9, "$1-F$, averaged", color=AQUA)
+    ax.text(db[2], single[2] / 60, "$1-F$, one outcome", color=ORANGE)
+    ax.set_xlabel("ancilla squeezing (dB)")
+    ax.set_ylabel("distance to the ideal wire")
+    _save(fig, "patterns")
+    plt.close(fig)
+
+
 def make_figures() -> None:
     _style()
     (BOOK / "figures").mkdir(exist_ok=True)
@@ -637,6 +738,7 @@ def make_figures() -> None:
     fig_cutoff()
     fig_teleport()
     fig_graphs()
+    fig_patterns()
 
 
 # ------------------------------------------------------------------------------- listings and LaTeX

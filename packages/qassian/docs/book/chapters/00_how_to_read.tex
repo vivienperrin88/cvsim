@@ -10,14 +10,14 @@ against an equation.
 
 \section*{What the book covers, and what it does not}
 
-The book describes \emph{what is in the repository}: sessions S00 to S14 and V1 of the roadmap. That is
+The book describes \emph{what is in the repository}: sessions S00 to S15 and V1 of the roadmap. That is
 the simulator core. It contains the conventions, the linear algebra, Gaussian states, gates,
 channels, the noise ledger, Gaussian measurements, photon counting, the program representation
-with feed-forward, two Gaussian engines and a dense Fock engine chosen from a registry, shots, graph states with their graph rules and witnesses, drawings of programs and graphs, and the first hardware models (the joint spectral
+with feed-forward, two Gaussian engines and a dense Fock engine chosen from a registry, shots, graph states with their graph rules and witnesses, measurement patterns with their standard form and ideal lowering, drawings of programs, graphs and patterns, and the first hardware models (the joint spectral
 amplitude, the synchronously pumped optical parametric oscillator, the single-pass waveguide and
 excess noise).
 
-The measurement-based quantum computing (MBQC) layer, the compiler to a device, the digital twin
+The rest of the measurement-based quantum computing (MBQC) layer (flows, circuits), the compiler to a device, the digital twin
 of the laboratory platform, the non-Gaussian representations and the qubit engine are
 \emph{planned}. They appear only in \cref{ch:roadmap} and in boxes with a dashed border like this
 one:
@@ -70,11 +70,11 @@ what the models leave out.
 \begin{center}
 \begin{tabular}{@{}ll@{}}
 \toprule
-Sessions covered & S00--S14, V1 \\
+Sessions covered & S00--S15, V1 \\
 Implemented features & \code{conventions}, \code{linalg}, \code{gaussian}, \code{channels},
   \code{gaussian_measure}, \\ & \code{ir}, \code{backends}, \code{photon_counting}, \code{sources}, \\
-  & \code{feedforward}, \code{execution}, \code{graphs}, \\ & \code{visualisation} \\
-Test suite & listed in \code{docs/testing/catalog.md}; \\ & 6 expected failures pin upstream errors \\
+  & \code{feedforward}, \code{execution}, \code{graphs}, \\ & \code{visualisation}, \code{patterns} \\
+Test suite & listed in \code{docs/testing/catalog.md}; \\ & 8 expected failures pin upstream errors \\
 Next session & see \code{PROGRESS.md} \\
 \bottomrule
 \end{tabular}

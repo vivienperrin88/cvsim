@@ -1,0 +1,345 @@
+\chapter{Measurement patterns}
+\label{ch:patterns}
+
+A graph state is the resource of a measurement-based computation (\cref{ch:graphs}); a
+\emph{pattern} is the computation: which nodes are prepared, which edges are made, which nodes are
+measured with which settings, and which corrections follow the outcomes. This chapter covers what
+session S15 added to \code{qassian.mbqc}: the five commands, the validation of a pattern, its open
+graph, its standard form, its lowering to a program without a target (decision D20), three ready-made
+patterns (the wire, a chain of wires and the CZ gadget) with their ideal maps, and the cost of finite
+squeezing. Flows, which decide which corrections make a pattern deterministic, come in S16.
+
+The commands and their parameters are those of the CV measurement calculus as written in the public
+documentation of \textsf{qlustrix} (decision D13). Its conventions were \emph{measured}, by running it
+as a black box (\cref{sec:qlustrix}), because its documentation contradicts itself. Every formula of
+this chapter is derived here in \qa's conventions.
+
+\section{The commands}
+\label{sec:commands}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}lXl@{}}
+\toprule
+Command & Operation & Heisenberg map \\
+\midrule
+$N_j(r, \theta)$ & prepare node $j$ in vacuum squeezed by $r$ along $x_\theta = \cos\theta\, q + \sin\theta\, p$ &
+  state $S(r, 2\theta)\lvert0\rangle$ \\
+$E_{ij}(w)$ & $\exp(\ii w\, q_i q_j)$ & $p_i \to p_i + w q_j$, $p_j \to p_j + w q_i$ \\
+$M_j(\alpha, \beta, \gamma)$ & apply $U = \ee^{\ii\alpha q}\ee^{\ii\beta q^2}\ee^{\ii\gamma q^3}$ to $j$, then
+  measure $p_j$; outcome $m_j$ & $p \to p + \alpha + 2\beta q + 3\gamma q^2$ \\
+$X_j(s)$ & $\ee^{-\ii s p}$ & $q \to q + s$ \\
+$Z_j(t)$ & $\ee^{\ii t q}$ & $p \to p + t$ \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Derivations.} $S(r, \varphi)$ squeezes $x_{\varphi/2}$ (\cref{sec:gates}), so the state
+squeezed along $x_\theta$ is $S(r, 2\theta)\lvert 0\rangle$; the default $\theta = \pi/2$ gives
+$S(r, \pi)$, a node squeezed in $p$ as in \cref{ch:graphs}. For a function $f(q)$,
+$\ee^{-\ii f(q)}\, p\, \ee^{\ii f(q)} = p + f'(q)$, because $[p, f(q)] = -\ii f'(q)$ and the series of
+nested commutators stops at the first term. With $f = \alpha q + \beta q^2 + \gamma q^3$ this is the
+map of $M$; with $f = w q_i q_j$ it is the map of $E$. In particular $\ee^{\ii\beta q^2}$ is the shear
+$P(2\beta)$, since \qa's $P(s) = \exp(\ii s q^2/2)$, and $\ee^{\ii\alpha q}$ is the shift $Z(\alpha)$.
+Measuring $p$ after $U$ is measuring $U^\dagger p\, U = p + \alpha + 2\beta q + 3\gamma q^2$ on the state
+before $U$.
+
+\paragraph{Outcomes in parameters.} The parameters of $M$, $X$ and $Z$ may be polynomials of earlier
+outcomes (decision D18, \cref{sec:feedforward}); $m_j$ is the reference \code{outcome(j)}, the label
+\code{m<j>} of the measurement. qlustrix writes a correction as a \emph{domain} $\{j: c_j\}$, the
+shift $-\sum_j c_j m_j$ (measured, \cref{sec:qlustrix}); here the correction is the expression itself.
+
+\paragraph{Validation.} A pattern is a list of commands in time order and a list of input nodes. It is
+valid when, read in order, every node is prepared once (an input is not prepared), every command acts
+on nodes that are prepared and not yet measured, and every outcome in a parameter belongs to a node
+measured earlier. The nodes never measured are the outputs. The graph of the $E$ commands, with the
+inputs and the outputs, is the pattern's \emph{open graph}; repeated edges between the same pair add
+their weights, since $\ee^{\ii w_1 q_i q_j}\ee^{\ii w_2 q_i q_j} = \ee^{\ii(w_1 + w_2) q_i q_j}$.
+
+\begin{incode}
+\code{mbqc.N}, \code{E}, \code{M}, \code{X}, \code{Z} (frozen dataclasses), \code{outcome(j)};
+\code{mbqc.Pattern(commands, inputs)} validates in its constructor and gives \code{nodes},
+\code{measured} (in time order), \code{outputs}, \code{graph()}, \code{open_graph()},
+\code{is_standard}, \code{standardize()}, \code{to_json} and \code{from_json} (schema
+\code{qassian.pattern/1}); \code{mbqc.OpenGraph(graph, inputs, outputs, nodes)}.
+\end{incode}
+
+\section{The wire}
+\label{sec:wire}
+
+The simplest pattern moves the data from node 0 to node 1:
+\begin{equation}
+N_1(r)\; E_{01}(w)\; M_0(\alpha, \beta)\; X_1(-m_0/w) .
+\label{eq:wire}
+\end{equation}
+
+\paragraph{Ideal limit, in wave functions.} Let $\psi$ be the input and $\varphi = U(\alpha,\beta)\psi$.
+As $r \to \infty$ the ancilla becomes $\lvert p = 0\rangle$, the constant function of $q_1$. The edge
+multiplies the joint wave function by $\ee^{\ii w q_0 q_1}$, and $U$ acts on node 0 (it commutes with
+the edge). Projecting node 0 on $\langle p = m\rvert$, whose wave function is
+$\ee^{\ii m q}/\sqrt{2\pi}$, leaves on node 1
+\begin{equation}
+\frac{1}{\sqrt{2\pi}}\int \dd q_0\; \ee^{-\ii m q_0}\, \varphi(q_0)\, \ee^{\ii w q_0 q_1}
+= \tilde\varphi(m - w q_1),
+\qquad \tilde\varphi(k) = \frac{1}{\sqrt{2\pi}}\int \dd q\, \ee^{-\ii k q}\varphi(q) .
+\end{equation}
+$X_1(s)$ maps $\phi(q)$ to $\phi(q - s)$; with $s = -m/w$ the output is $\tilde\varphi(-w q_1)$, and
+$\sqrt{w}\,\tilde\varphi(-wq)$ is normalised. Now $\tilde\varphi(-q)$ is the wave function of
+$F\varphi$ for $F = R(\pi/2)$, which maps $q \to -p$ and $p \to q$, up to a global phase, and
+$\sqrt w\,\phi(wq)$ is $\phi$ rescaled by $D(w)$: $q \to q/w$, $p \to wp$. Hence, for every outcome,
+\begin{equation}
+\psi \;\mapsto\; D(w)\, F\, U(\alpha, \beta)\,\psi, \qquad D(w) = \diag(1/w,\ w),
+\label{eq:wiremap}
+\end{equation}
+with $D(w) = S(\ln w)$ for $w > 0$ and $S(\ln\lvert w\rvert)R(\pi)$ for $w < 0$. On the moments,
+$U(\alpha, \beta)$ is $P(2\beta)$ followed by $p \to p + \alpha$. This is the teleportation of
+Gu, Weedbrook, Menicucci, Ralph and van Loock (Phys.\ Rev.\ A 79, 062318, 2009; cited from memory,
+equation numbers not checked). The CZ wire of \cref{ch:ir} is the case $\alpha = \beta = 0$.
+
+\paragraph{Finite squeezing, in the Heisenberg picture.} Write the ancilla as $q_1 = \ee^{r}q_1^0$,
+$p_1 = \ee^{-r}p_1^0$, with vacuum quadratures of variance $\frac12$. After the edge and $U$,
+$p_0 \to u + \alpha + w q_1$ with $u = 2\beta q_0 + p_0$, and $p_1 \to p_1 + w q_0$. The outcome is
+$m = u + \alpha + w q_1$, so $q_1 = (m - u - \alpha)/w$, and after $X_1(-m/w)$
+\begin{equation}
+q_1^\text{out} = -\frac{u + \alpha}{w}, \qquad p_1^\text{out} = w q_0 + \ee^{-r}p_1^0 :
+\end{equation}
+the ideal map $\vr \to S\vr + \bm d$ of \cref{eq:wiremap} plus the noise $\ee^{-r}p_1^0$ on $p$.
+Both $m$ and the output are linear in the independent Gaussian variables $(q_0, p_0)$, $q_1^0$,
+$p_1^0$, so the output given $m$ is the Gaussian conditional. With $\bm a = (2\beta, 1)$, the input
+moments $\bar{\bm x}$ and $V$, $s = \Var m = \bm a^\T V\bm a + w^2\ee^{2r}/2$ and $\bm c = SV\bm a$
+the covariance of the output with $m$,
+\begin{equation}
+\bar{\bm x}_\text{out} = S\bar{\bm x} + \bm d + \bm c\,\frac{m - \bm a^\T\bar{\bm x} - \alpha}{s},
+\qquad
+V_\text{out} = SVS^\T + \diag\!\big(0, \tfrac12\ee^{-2r}\big) - \frac{\bm c\bm c^\T}{s}
+\label{eq:wireexact}
+\end{equation}
+exactly, for every $r$. As $r \to \infty$, $s \sim w^2\ee^{2r}/2$ and both corrections are
+$O(\ee^{-2r})$.
+
+\paragraph{Three distances to the ideal.} \Cref{fig:patterns} shows them for an input squeezed by
+$0.4$ and displaced, $w = 1.3$, $\alpha = 0.3$, $\beta = 0.2$. The moments differ from the ideal ones
+by $O(\ee^{-2r})$ (fitted exponent $\valPatSlopeMom$, expected 2). The output for one fixed outcome is
+a pure state, as is the ideal one; the fidelity of two pure states is stationary at equality, so it
+loses only the square of their difference: $1 - F = O(\ee^{-4r})$ (fitted $\valPatSlopeOne$, expected
+4). Averaged over outcomes, the outcome-dependent term of the mean averages into the covariance,
+$\bm c\bm c^\T/s$ cancels, and the output is the ideal state with the extra noise
+$\frac12\ee^{-2r}$ in $p$: a mixed state, and $1 - F = O(\ee^{-2r})$ (fitted $\valPatSlopeAvg$). At
+$15\dB$ of ancilla squeezing ($r = \valPatRFifteen$) the extra noise is $\valPatNoiseFifteen$, the
+averaged fidelity $\valPatFidAvgFifteen$, the fidelity for one outcome $\valPatFidOneFifteen$. The
+averaged number describes a gate run many times, as in an experiment.
+
+\begin{figure}[ht]
+\centering
+\includegraphics{figures/patterns.pdf}
+\caption{The wire against the squeezing of its ancilla: largest error of the moments for one outcome,
+and infidelity to the ideal map averaged over outcomes and for one outcome. Every point is first
+checked against \cref{eq:wireexact}.}
+\label{fig:patterns}
+\end{figure}
+
+\section{Chains and the CZ gadget}
+\label{sec:gadgets}
+
+\paragraph{Chain.} Wires in a row, node $k$ feeding node $k+1$, compose: the chain of steps
+$(\alpha_k, \beta_k)$ implements $\prod_k D(w)FU(\alpha_k, \beta_k)$, the first step applied first.
+Each step is a programmable single-mode gate; $F$ and shears generate every single-mode Gaussian
+unitary.
+
+\paragraph{Moving a correction across an edge.} $X_i(s)$ before $E_{ij}(w)$ equals $E_{ij}(w)$
+followed by $X_i(s)$ and $Z_j(ws)$. Proof: $E\,X_i(s)\,E^\dagger = \exp(-\ii s\, E p_i E^\dagger)$, and
+$E\,p_i\,E^\dagger = p_i - w q_j$ (the inverse of the map in the table), so
+$E X_i(s) E^\dagger = \ee^{-\ii s p_i}\ee^{\ii s w q_j} = X_i(s)Z_j(ws)$; the two factors commute.
+$Z_i(t)$ commutes with $E_{ij}$: both are functions of the $q$'s.
+
+\paragraph{CZ gadget.} Inputs 0 and 1 are teleported by wires to nodes 2 and 3, which are joined by
+$E_{23}(g)$. The correction $X_2(-m_0/w)$ of the first wire comes after that edge in time, so it
+must carry $Z_3(-g m_0/w)$; symmetrically for the second wire:
+\begin{equation}
+N_2 N_3\, E_{02}(w) E_{13}(w) E_{23}(g)\, M_0 M_1\, X_2(-\tfrac{m_0}{w}) Z_3(-\tfrac{g m_0}{w})\,
+X_3(-\tfrac{m_1}{w}) Z_2(-\tfrac{g m_1}{w}),
+\end{equation}
+which implements $CZ(g)\,(D(w)F \otimes D(w)F)$. At $r = 3$, $g = 0.7$, $w = 1$ and two squeezed,
+displaced inputs, its fidelity to that map for one outcome is $\valPatCzFid$; without the two $Z$ corrections it falls to
+$\valPatCzNoZ$. \Cref{fig:cz-drawing} shows the gadget as \qa{} draws it.
+
+\begin{figure}[ht]
+\centering
+\input{generated/tikz_cz_gadget.tex}
+\caption{The CZ gadget drawn by \code{viz.draw(gadgets.cz_gadget(2.0, 0.7))}: inputs boxed, outputs
+with a double ring, the measurements listed below.}
+\label{fig:cz-drawing}
+\end{figure}
+
+\begin{incode}
+\code{mbqc.gadgets}: \code{wire(r, w, alpha, beta)}, \code{chain(r, steps, w)},
+\code{cz_gadget(r, g, w)}; their ideal maps \code{wire_map}, \code{chain_map}, \code{cz_map} as
+\code{(S, d)}; \code{fidelity_to_ideal(output, inputs, (S, d))} builds $(S\bar{\bm x} + \bm d,
+SVS^\T)$ and calls \code{GaussianState.fidelity}.
+\end{incode}
+
+\section{The standard form}
+\label{sec:standard}
+
+A pattern is in \emph{standard form} when its commands come in the order: all $N$, all $E$, all $M$,
+then the corrections, which then act on outputs only. The measurement calculus of Danos, Kashefi and
+Panangaden (J.\ ACM 54, 8, 2007, arXiv:quant-ph/0412135; cited from memory) brings a qubit pattern
+there by rewriting rules; the CV rules follow from the maps of \cref{sec:commands}, written in time
+order (left first):
+\begin{align}
+X_i(s)\, E_{ij}(w) &\;\to\; E_{ij}(w)\, X_i(s)\, Z_j(ws), &
+Z_i(t)\, E_{ij}(w) &\;\to\; E_{ij}(w)\, Z_i(t), \label{eq:rule-e}\\
+X_i(s)\, M_i^{\alpha,\beta,\gamma} &\;\to\; M_i^{\alpha + 2\beta s + 3\gamma s^2,\ \beta + 3\gamma s,\ \gamma}, &
+Z_i(t)\, M_i^{\alpha,\beta,\gamma} &\;\to\; M_i^{\alpha + t,\ \beta,\ \gamma} . \label{eq:rule-m}
+\end{align}
+The first pair is the previous section. For the second: after $X_i(s)$, measuring $p$ after $U(q)$ is
+measuring $p$ after $U(q + s)$, because $X(s)^\dagger U(q) X(s) = U(q + s)$ and $X(s)$ commutes with
+$p$, so it only adds a phase to the projected state; expanding
+$\alpha(q+s) + \beta(q+s)^2 + \gamma(q+s)^3$ gives the new parameters up to a constant, a global
+phase. After $Z_i(t)$, the measured $p$ is $p + t$. $N$ and $M$ commute with every command on other
+nodes. Because $s$ and $t$ may be expressions of earlier outcomes, the absorbed parameters become
+expressions too: the standard form of a chain measures node $k + 1$ with
+$\alpha_{k+1} + 2\beta_{k+1}s_k - m_{k-1}$, where $s_k = -m_k/w$, and \cref{fig:chain-drawing}
+shows one. Since every rule is an identity of operators, a pattern and its standard form give the same
+state for the same outcomes.
+
+\begin{algorithm}[ht]
+\caption{\code{Pattern.standardize()}}
+\label{alg:standardize}
+\begin{algorithmic}[1]
+\Require a valid pattern $c_1, \dots, c_K$
+\State $\mathcal N, \mathcal E, \mathcal M \gets$ empty lists; pending$[j] \gets$ empty list for every node
+\For{$k = 1, \dots, K$}
+  \If{$c_k = N_j$} append to $\mathcal N$
+  \ElsIf{$c_k = E_{ij}(w)$} append to $\mathcal E$; for each $X_i(s)$ in pending$[i]$ append $Z_j(ws)$
+     to pending$[j]$, and symmetrically \Comment{\cref{eq:rule-e}}
+  \ElsIf{$c_k = M_j$} fold pending$[j]$ into $M_j$, latest first, by \cref{eq:rule-m}; clear it; append to $\mathcal M$
+  \Else{} append $c_k$ to pending$[\text{node}]$
+  \EndIf
+\EndFor
+\Ensure $\mathcal N, \mathcal E, \mathcal M$, then the pending corrections by node \Comment{cost $O(K^2)$ at worst}
+\end{algorithmic}
+\end{algorithm}
+
+The pending lists are those of corrections that happened \emph{before} the command being read and
+must be moved past it. A $Z$ shift moved past an edge stays where it is, and an $X$ shift moved past an
+edge only adds a $Z$ on the other node, so the corrections reach every later measurement on their
+node. Folding the latest correction first applies the rules in the right order when two shifts meet
+one measurement.
+
+\begin{figure}[ht]
+\centering
+\input{generated/tikz_chain_standard.tex}
+\caption{The standard form of a three-step chain ($w = 1.3$) drawn by \code{viz.draw}: the
+corrections of the first two wires have become parts of the settings of the next measurements.}
+\label{fig:chain-drawing}
+\end{figure}
+
+\section{Ideal lowering}
+\label{sec:lowering}
+
+A pattern runs by being lowered, without any target, to a program that the backends of
+\cref{ch:backends} execute (decision D20). Each node becomes a mode named \code{n<j>}, in increasing
+node order, and the commands become operations one for one, in the same order:
+
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Command & Operations \\
+\midrule
+$N_j(r, \theta)$ & \code{Squeezed(r, phi=2*theta)} \\
+$E_{ij}(w)$ & \code{CZ(g=w)} \\
+$M_j(\alpha, \beta, 0)$ & \code{Z(t=alpha)} if $\alpha \ne 0$, \code{P(s=2*beta)} if $\beta \ne 0$,
+  \code{Homodyne(phi=pi/2, label="m<j>")} \\
+$X_j(s)$, $Z_j(t)$ & \code{X(s)}, \code{Z(t)}, with the same expressions \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The input nodes are prepared by operations given to \code{to_program(pattern, inputs)}:
+preparations and gates acting on input nodes only, by node number. A measurement with $\gamma \ne 0$,
+a cubic phase, has no Gaussian lowering and is refused until the non-Gaussian commands of S32; the
+standard form already handles it. A run fixes outcomes with \code{outcomes={"m0": ...}} or samples
+them; the corrections then follow the samples (\cref{sec:registry}).
+
+\section{The convention map to qlustrix}
+\label{sec:qlustrix}
+
+\textsf{qlustrix} is licensed under the GPL, version 3. \qa{} uses it only as a reference at test
+time: it is installed at a pinned commit (\code{11fac38}) in its own environment, with the MrMustard
+1.0.0a1 pre-release it needs, and runs as a separate process through a bridge that calls its public
+API. None of its source is read into \qa, and a test checks that nothing but the bridge imports it.
+MrMustard 1.0 uses $\hbar = 1$, vacuum covariance $I/2$ and the xxpp order, so states need no
+conversion. The map was established by black-box runs (moments and fidelities of outputs):
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+qlustrix & \qa \\
+\midrule
+\code{N(node, squeezing_ratio=r, squeezing_angle=theta)} & $N(r, \theta)$; the ``squeezing ratio''
+  is the squeezing parameter $r$, not a ratio \\
+\code{E((i, j), weight=w)} & $E_{ij}(w)$, $\exp(+\ii w q_i q_j)$ \\
+\code{M(node)}, its outcome & $M$ with $\alpha = \beta = \gamma = 0$; the outcome is $+p$ \\
+\code{X(node, x_domain={j: c})} & $X(-\sum c\, m_j)$, and the same for \code{Z} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The contract tests (\code{tests/contract/test_contract_patterns.py}) run each pattern on qlustrix
+with a random Gaussian input and seeded outcomes, run \qa's lowering with those outcomes fixed, and
+ask qlustrix for the fidelity of its output with \qa's. Both outputs are pure, so any difference of
+sign, weight or correction shows. Quoted from the test runs (computed by qlustrix, not by \qa, so not
+macros of this book): $\lvert 1 - F\rvert < 10^{-14}$ for preparations at four angles, edges, wires,
+a chain, the CZ gadget and a standard form; $F = 0.77$ for the control with the outcome's sign
+flipped. Two upstream issues were found, each kept as a strict expected failure: qlustrix's
+MrMustard backend ignores $\alpha$ (for $\alpha = 3$ the outcomes have mean $0.07 \pm 0.18$ instead of
+$3.07$; a wire with $\alpha = 0.7$ reaches $F = 0.78$), and it applies $\beta$ as
+$p \to p + 4\beta q$ where $\ee^{\ii\beta q^2}$, as its documentation and its own CV-MX rule write it,
+gives $2\beta q$ (a wire with $\beta = 0.3$ reaches $F = 0.96$, and $F = 1$ with \qa's output for
+$2\beta$).
+
+\section{Simulation and accuracy}
+
+A pattern is data: validation costs $O(K)$ and the standard form $O(K^2)$ at worst for $K$ commands.
+Its lowering has one mode per node, so a Gaussian run costs $O(N^3)$ per operation on $N$ nodes. With
+finite squeezing the moments grow like $\ee^{2r}$; the tests compare with tolerances relative to that
+scale. A Fock run of a lowered pattern is possible for few nodes and modest squeezing only.
+
+\paragraph{How it is verified.} \code{tests/test_patterns.py}: the exact finite-squeezing form
+\cref{eq:wireexact} against the backend at $r = 0.5, 2, 5$ ($10^{-12}$ relative to $\ee^{2r}$); the
+ideal wire on the non-Gaussian input $\lvert0\rangle + 0.6\lvert1\rangle + 0.3\ii\lvert2\rangle$, as a
+Fourier integral on a grid, against the Fock oracle's $D(w)FZ(\alpha)P(2\beta)$ (agreement
+$10^{-10}$); the chain and the CZ gadget against their maps, with the error ratio $\ee^2$ per unit of
+$r$, and the fidelity ratios $\ee^4$ and $\ee^2$; a pattern and its standard form on three random
+patterns; the cubic rule as a polynomial identity; each lowering rule; validation, JSON and the open
+graph. The contract tests against qlustrix are described above.
+
+\section{Pitfalls}
+\label{sec:pattern-pitfalls}
+
+\begin{pitfall}[Patterns]
+\begin{itemize}
+\item The outcome of $M$ is the measured $p$, after $U$; a pattern written for a convention that
+measures $q$ needs a Fourier transform folded in.
+\item $N(r, \theta)$ squeezes $x_\theta$, which is the gate $S(r, 2\theta)$; the default
+$\theta = \pi/2$ squeezes $p$.
+\item $\beta$ multiplies $q^2$ in the exponent: $\ee^{\ii\beta q^2} = P(2\beta)$, a shear
+$p \to p + 2\beta q$.
+\item Corrections divide by the edge weight: $X(-m/w)$; the output is rescaled by $D(w)$, which
+includes a parity $R(\pi)$ when $w < 0$.
+\item Moments approach the ideal as $\ee^{-2r}$, the fidelity for one outcome as $\ee^{-4r}$, the
+fidelity averaged over outcomes as $\ee^{-2r}$: say which one is quoted.
+\item qlustrix's ``squeezing ratio'' is the squeezing parameter $r$; its backend ignores $\alpha$ and
+applies $\beta$ twice.
+\item A cubic measurement ($\gamma \ne 0$) is a valid pattern but has no Gaussian lowering yet.
+\end{itemize}
+\end{pitfall}
+
+\begin{planned}
+CV flow, its correction matrices and the search for a measurement order, and flows drawn in the graph
+view (S16); logical circuits and the Gaussian map of a pattern with its noise attributed step by step
+(S17); an interactive view stepping through a pattern (S18); non-Gaussian measurements (S32).
+\end{planned}
+
+\booklisting{13_patterns.py}{A wire written as commands, a chain in standard form, the lowering and
+the fidelity to the ideal map.}{ex:patterns}

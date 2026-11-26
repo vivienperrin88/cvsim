@@ -65,6 +65,14 @@ Module & Main names \\
 \code{backends} & \code{run}, \code{select_backend}, \code{GaussianBackend}, \code{FockBackend},
   \code{FockState}, \code{Result}, \code{Outcome}, \code{Shots}, \code{Capabilities}, \code{register},
   \code{available}, \code{with_outcomes} \\
+\code{mbqc} & \code{Graph}, \code{graphs} (\code{line}, \code{ring}, \code{star}, \code{complete},
+  \code{grid}), \code{graph_states}, \code{graph_rules}, \code{witnesses}; \code{N}, \code{E},
+  \code{M}, \code{X}, \code{Z}, \code{outcome}, \code{Pattern}, \code{OpenGraph},
+  \code{to_program} \\
+\code{mbqc.gadgets} & \code{wire}, \code{chain}, \code{cz_gadget}, \code{wire_map},
+  \code{chain_map}, \code{cz_map}, \code{fidelity_to_ideal} \\
+\code{viz} & \code{draw}, \code{Drawing}, \code{Scene}, \code{layouts} (\code{grid},
+  \code{circle}, \code{line}, \code{spectral}, \code{layered}) \\
 \code{hardware.jsa} & \code{FrequencyGrid}, \code{Pump}, \code{PhaseMatching},
   \code{joint_spectral_amplitude}, \code{schmidt_decomposition}, \code{supermodes} \\
 \code{hardware.sources} & \code{SPOPO}, \code{Waveguide}, \code{SourceOutput},
@@ -133,6 +141,14 @@ $\bm p - Z^*\bm q$ (\cref{sec:Z}).
 Appendix C is the adjoint of \qa's interferometer matrix (\cref{sec:graph-pitfalls}).
 \item Witness bounds depend on the vacuum variance: ``below 2'' here, ``below 1'' with $\frac14$
 (\cref{sec:witness}).
+\item The outcome of a pattern's $M$ is the measured $p$ after $U$; $N(r, \theta)$ is the gate
+$S(r, 2\theta)$; $\ee^{\ii\beta q^2}$ is $P(2\beta)$ (\cref{sec:commands}).
+\item A wire rescales by $D(w) = \diag(1/w, w)$, with a parity when $w < 0$; corrections divide by
+$w$ (\cref{sec:wire}).
+\item Finite squeezing: moments and averaged fidelity approach the ideal as $\ee^{-2r}$, the fidelity
+for one outcome as $\ee^{-4r}$ (\cref{sec:wire}).
+\item qlustrix's ``squeezing ratio'' is $r$; its backend ignores $\alpha$ and doubles $\beta$
+(\cref{sec:qlustrix}).
 \item Programs and graphs do not draw themselves: call \code{viz.draw}; matplotlib output needs the
 extra \code{plot} (\cref{ch:drawings}).
 \end{enumerate}
