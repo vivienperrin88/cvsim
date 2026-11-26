@@ -103,6 +103,9 @@ def main() -> int:
     if args.prefixes:
         paths = [p for p in paths if any(p.name.startswith(x) for x in args.prefixes)]
     os.environ.setdefault("OMP_NUM_THREADS", "1")
+    # the kernel inherits this environment: an MPLBACKEND set in the shell (e.g. Agg) would replace
+    # the inline figures by warnings, so the backend is fixed here
+    os.environ["MPLBACKEND"] = "module://matplotlib_inline.backend_inline"
     failed = 0
     for p in paths:
         ok, dt, info = run(p, args.timeout, write=not args.check)
