@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **601 test functions** in 32 modules,
-**1044 cases** with their parametrisations (Hypothesis tests count
+The suite has **624 test functions** in 33 modules,
+**1083 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -38,6 +38,7 @@ Columns of the tables:
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
 | `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 22 (44) | 0 (0) |
+| `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns) | 23 (39) | 0 (0) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 50 (118) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -798,6 +799,39 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestErrors.test_other_warnings_are_untouched` | A warning that is not qassian's is not turned into an error by the test configuration. | — | — | 1 |
 | `TestErrors.test_every_class_is_exported` | Every exception and warning class of qassian.errors is listed in its __all__. | — | — | 1 |
 | `test_doctests` | Run a module's docstring examples (each module listed here must have some). | — | — | 6 |
+
+(test-patterns)=
+## `test_patterns.py`
+
+qassian.mbqc (S15): patterns, open graphs, the standard form, the ideal lowering and the gadgets.
+
+23 test functions, 39 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_commands_validate_their_parameters` | Commands reject what has no meaning: a negative node, one node for an edge, non-finite values. | — | — | 1 |
+| `test_pattern_rejects_what_cannot_run` | A pattern is validated in time order: every node live when used, every outcome measured before. | — | — | 8 |
+| `test_pattern_rejects_repeated_inputs` | Inputs are distinct nodes. | — | — | 1 |
+| `test_pattern_records_nodes_measured_and_outputs` | The views of a chain: every node, the measured ones in time order, the outputs sorted. | — | — | 1 |
+| `test_graph_sums_the_weights_of_repeated_edges` | Two `E` on the same pair compose: `exp(i w1 q q') exp(i w2 q q') = exp(i (w1 + w2) q q')`. | — | — | 1 |
+| `test_open_graph_of_a_pattern` | The open graph keeps the node labels, the inputs, the outputs, and which nodes are measured. | — | — | 1 |
+| `test_open_graph_rejects_bad_labels` | Labels must name distinct nodes of the graph. | — | — | 1 |
+| `test_wire_matches_its_exact_finite_squeezing_state` | The wire at finite `r`, against its closed form (derived here, exact for any input). | — | — | 3 |
+| `test_ideal_wire_teleports_a_non_gaussian_wavefunction` | `r → ∞`: the output wavefunction is `√w φ̃(−w q)`, `φ = U(α, β)ψ` (derivation below). | oracle | `atol=1e-10`, `rtol=0` | 1 |
+| `test_fock_oracle_operators_are_the_symplectic_maps_used` | The Fock operators of the previous test are the gates of `wire_map` (Heisenberg maps). | oracle | `atol=1e-08`, `rtol=0` | 1 |
+| `test_chain_tends_to_the_product_of_its_steps_as_exp_minus_2r` | A chain of three wires: the error to `T₂ T₁ T₀` falls by `e²` per unit of `r`. | — | — | 1 |
+| `test_cz_gadget_tends_to_a_logical_cz_as_exp_minus_2r` | The CZ gadget implements `CZ(g) (S(ln w) F)^{⊗2}` on two inputs, error falling as `e^{−2r}`. | — | — | 1 |
+| `test_cz_gadget_without_its_z_corrections_is_wrong` | The `Z` corrections that an `X` leaves across the output edge are needed (a control test). | — | — | 1 |
+| `test_gadgets_reject_a_zero_weight_and_an_empty_chain` | The corrections divide by the edge weight; a chain needs a step. | — | — | 1 |
+| `test_standard_form_of_a_chain_absorbs_corrections_into_later_measurements` | A chain is not standard; its standard form is, and ends with corrections on the output only. | — | `TOL` | 1 |
+| `test_standard_form_gives_the_same_state_for_the_same_outcomes` | A pattern with corrections everywhere and its standard form: the same output state. | — | — | 3 |
+| `test_cubic_rule_of_the_standard_form_is_a_polynomial_identity` | `X(s)` then `M^{α,β,γ}` measures with `U(q + s)`: the new parameters, up to a constant. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_text_of_a_pattern` | `str` lists the commands, omitting default parameters. | — | — | 1 |
+| `test_json_round_trip` | `to_json` then `from_json` gives back an equal pattern, expressions included. | — | — | 1 |
+| `test_json_errors` | Malformed JSON is refused with the reason. | — | — | 6 |
+| `test_lowering_maps_each_command_to_operations` | N → Squeezed(r, 2θ), E → CZ(w), M → Z(α) P(2β) Homodyne(π/2), X and Z → shifts; modes `n<node>`. | — | — | 1 |
+| `test_lowering_measures_p_and_reports_it` | `M` of a node in a known state: the outcomes have the mean `⟨p⟩ + α` and the variance of `p`. | — | — | 1 |
+| `test_lowering_refuses_cubic_measurements_and_bad_inputs` | `γ ≠ 0` has no Gaussian lowering (S32); inputs act on input nodes only, without measuring. | — | — | 1 |
 
 (test-photon)=
 ## `test_photon.py`
