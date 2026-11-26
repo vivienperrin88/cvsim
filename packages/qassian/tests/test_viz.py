@@ -427,6 +427,7 @@ class TestRenderers:
         """Labels are escaped for pdfLaTeX; the pictures compile in a minimal document."""
         assert latex_text("|0.5+0.2i⟩") == "$|$0.5+0.2i$\\rangle$"
         assert latex_text("x_LO 50% & #1") == "x\\_LO 50\\% \\& \\#1"
+        assert latex_text("M1: α=0.3, β=m0, γ=1") == "M1: $\\alpha$=0.3, $\\beta$=m0, $\\gamma$=1"
         assert latex_text("θ→φ") == "$\\theta\\to\\varphi$"
         if shutil.which("pdflatex") is None:
             pytest.skip("pdflatex not installed")

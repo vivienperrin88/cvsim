@@ -28,8 +28,8 @@ TEXT_COLOURS = {role: _rgb(colour) for role, colour in TEXT.items()}
 
 _SPECIAL = {"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "#": r"\#", "$": r"\$", "%": r"\%", "&": r"\&",
             "_": r"\_", "^": r"\^{}", "~": r"\~{}"}  # fmt: skip
-_MATH = {"⟩": r"\rangle", "φ": r"\varphi", "θ": r"\theta", "α": r"\alpha", "η": r"\eta", "κ": r"\kappa",
-         "σ": r"\sigma", "→": r"\to", "²": r"^2", "·": r"\cdot"}  # fmt: skip
+_MATH = {"⟩": r"\rangle", "φ": r"\varphi", "θ": r"\theta", "α": r"\alpha", "β": r"\beta", "γ": r"\gamma",
+         "η": r"\eta", "κ": r"\kappa", "σ": r"\sigma", "→": r"\to", "²": r"^2", "·": r"\cdot"}  # fmt: skip
 
 
 def latex_text(text: str) -> str:
