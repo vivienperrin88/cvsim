@@ -78,7 +78,11 @@ patterns").
   one mode `n<j>` per node, `N` → `Squeezed(r, 2θ)`, `E` → `CZ(w)`, `M` → `Z(α)`, `P(2β)`,
   `Homodyne(π/2)` labelled `m<j>`, `X` and `Z` → the shifts. `inputs` are preparations and gates on
   the input nodes. The program runs on any backend; `outcomes={"m0": …}` fixes outcomes.
-- `qassian.mbqc.gadgets`: `wire(r, w, alpha, beta)`, `chain(r, steps, w)` and `cz_gadget(r, g, w)`.
+- `qassian.mbqc.gadgets`: `wire(r, w, alpha, beta)`, `chain(r, steps, w)` and `cz_gadget(r, g, w)`;
+  their ideal maps `wire_map`, `chain_map`, `cz_map` as `(S, d)`, `x → S x + d`; and
+  `fidelity_to_ideal(output, inputs, (S, d))`.
+- `qassian.viz.draw(pattern)`: the graph of the pattern with its inputs, outputs and measurements
+  ([drawings](visualisation.md)).
 
 ## Examples
 

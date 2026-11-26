@@ -2,31 +2,39 @@
 
 Each is written with its corrections right after the measurement it depends on (a runnable pattern
 that is not in standard form; :meth:`Pattern.standardize` gives the standard form). In the ideal
-limit ``r → ∞`` each implements a Gaussian unitary on its inputs, which every function states with
-its convention; the error of finite squeezing falls as ``e^{−2r}`` (tested in ``tests/test_patterns.py``).
+limit ``r → ∞`` each implements a Gaussian unitary on its inputs, given by the matching ``*_map``
+function as ``x → S x + d`` (xxpp order of the inputs, then of the outputs); the error of finite
+squeezing falls as ``e^{−2r}`` (tested in ``tests/test_patterns.py``).
+:func:`fidelity_to_ideal` compares an output state with the ideal one.
 
 * **Wire** (input 0, output 1): ``N1(r) E0,1(w) M0(α, β) X1(−m0/w)`` implements
-  ``S(ln w) F U(α, β)``, with ``U(α, β) = e^{iαq} e^{iβq²}`` (first ``P(2β)``, then ``p → p + α``),
-  ``F = R(π/2)`` and ``S(ln w)`` the squeezer ``q → q/w``. This is the teleportation of
-  Gu et al., Phys. Rev. A 79, 062318 (2009), in qassian's conventions; qlustrix's documentation writes it
-  ``X(m/w) S(1/w) F`` before the correction, its ``S(η)`` stretching ``q`` by ``η``.
+  ``D(w) F U(α, β)``, with ``U(α, β) = e^{iαq} e^{iβq²}`` (first ``P(2β)``, then ``p → p + α``),
+  ``F = R(π/2)`` and ``D(w)`` the scaling ``q → q/w``, ``p → w p`` (the squeezer ``S(ln w)`` when
+  ``w > 0``). This is the teleportation of Gu et al., Phys. Rev. A 79, 062318 (2009), in qassian's
+  conventions; qlustrix's documentation writes it ``X(m/w) S(1/w) F`` before the correction, its
+  ``S(η)`` stretching ``q`` by ``η``.
 * **Chain**: ``n`` wires in a row, node ``k`` feeding node ``k + 1``; implements the product of the
   ``n`` single-step unitaries, the first step applied first.
 * **CZ gadget** (inputs 0 and 1, outputs 2 and 3): each input teleported by a wire, the two outputs
   joined by ``E2,3(g)``. Because an ``X`` before the edge becomes ``X`` and ``Z`` after it, the
   corrections are ``X2(−m0/w) Z3(−g m0/w)`` and ``X3(−m1/w) Z2(−g m1/w)``; it implements
-  ``CZ(g) (S(ln w) F ⊗ S(ln w) F)``.
+  ``CZ(g) (D(w) F ⊗ D(w) F)``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
+import numpy as np
+
 from ..core import _checks
+from ..core import conventions as cv
+from ..core._types import FloatArray
 from ..errors import InputError
+from ..gaussian import GaussianState
 from .patterns import E, M, N, Pattern, X, Z, outcome
 
-__all__ = ["chain", "cz_gadget", "wire"]
+__all__ = ["chain", "chain_map", "cz_gadget", "cz_map", "fidelity_to_ideal", "wire", "wire_map"]
 
 
 def _weight(w: float) -> float:
@@ -37,7 +45,7 @@ def _weight(w: float) -> float:
 
 
 def wire(r: float, w: float = 1.0, alpha: float = 0.0, beta: float = 0.0) -> Pattern:
-    """The one-edge wire: input node 0, output node 1, ``S(ln w) F U(α, β)`` in the ideal limit.
+    """The one-edge wire: input node 0, output node 1, ``D(w) F U(α, β)`` in the ideal limit.
 
     Parameters
     ----------
@@ -79,7 +87,7 @@ def chain(r: float, steps: Sequence[tuple[float, float]], w: float = 1.0) -> Pat
 
 
 def cz_gadget(r: float, g: float, w: float = 1.0) -> Pattern:
-    """Two wires joined at their outputs: inputs 0 and 1, outputs 2 and 3, ``CZ(g) (S(ln w) F)^{⊗2}``.
+    """Two wires joined at their outputs: inputs 0 and 1, outputs 2 and 3, ``CZ(g) (D(w) F)^{⊗2}``.
 
     Parameters
     ----------
@@ -100,3 +108,90 @@ def cz_gadget(r: float, g: float, w: float = 1.0) -> Pattern:
         ],
         inputs=[0, 1],
     )  # fmt: skip
+
+
+# ----------------------------------------------------------------------------- ideal maps
+def _teleport(w: float) -> FloatArray:
+    """``D(w) F``: ``q → −p/w``, ``p → w q``."""
+    return np.diag([1.0 / w, w]) @ cv.fourier()
+
+
+def wire_map(w: float = 1.0, alpha: float = 0.0, beta: float = 0.0) -> tuple[FloatArray, FloatArray]:
+    """``(S, d)`` of the ideal wire, ``x → S x + d``: ``D(w) F U(α, β)``.
+
+    Parameters
+    ----------
+    w
+        Edge weight (non-zero).
+    alpha, beta
+        Parameters of the measurement.
+    """
+    T = _teleport(_weight(w))
+    return T @ cv.shear(2 * _checks.finite("beta", beta)), T @ np.array([0.0, _checks.finite("alpha", alpha)])
+
+
+def chain_map(steps: Sequence[tuple[float, float]], w: float = 1.0) -> tuple[FloatArray, FloatArray]:
+    """``(S, d)`` of the ideal chain: the product of the wire maps, the first step applied first.
+
+    Parameters
+    ----------
+    steps
+        ``(α, β)`` of each step.
+    w
+        Weight of every edge (non-zero).
+
+    Raises
+    ------
+    InputError
+        ``steps`` is empty.
+    """
+    if not steps:
+        raise InputError("a chain needs at least one step")
+    S, d = np.eye(2), np.zeros(2)
+    for alpha, beta in steps:
+        Sk, dk = wire_map(w, alpha, beta)
+        S, d = Sk @ S, Sk @ d + dk
+    return S, d
+
+
+def cz_map(g: float, w: float = 1.0) -> tuple[FloatArray, FloatArray]:
+    """``(S, d)`` of the ideal CZ gadget on its two inputs: ``CZ(g) (D(w) F ⊗ D(w) F)``, ``d = 0``.
+
+    Parameters
+    ----------
+    g
+        Weight of the edge between the outputs.
+    w
+        Weight of the two wire edges (non-zero).
+    """
+    g_ = _checks.finite("g", g)
+    T = _teleport(_weight(w))
+    both = cv.embed(T, [0], 2) @ cv.embed(T, [1], 2)
+    return cv.cz([[0.0, g_], [g_, 0.0]]) @ both, np.zeros(4)
+
+
+def fidelity_to_ideal(output: GaussianState, inputs: GaussianState, ideal: tuple[FloatArray, FloatArray]) -> float:
+    """Fidelity of a pattern's ``output`` with the ideal map applied to its ``inputs``.
+
+    Parameters
+    ----------
+    output
+        State of the output nodes, in the order of :attr:`Pattern.outputs`.
+    inputs
+        State of the input nodes, in the order of :attr:`Pattern.inputs`.
+    ideal
+        ``(S, d)``, from :func:`wire_map`, :func:`chain_map` or :func:`cz_map`.
+
+    Raises
+    ------
+    InputError
+        ``S`` does not act on as many modes as ``inputs`` and ``output`` have.
+    """
+    S, d = (np.asarray(a, dtype=float) for a in ideal)
+    if not inputs.num_modes == output.num_modes == S.shape[0] // 2:
+        raise InputError(
+            f"the ideal map acts on {S.shape[0] // 2} modes, but inputs have {inputs.num_modes}"
+            f" and output {output.num_modes}"
+        )
+    target = GaussianState(S @ inputs.mean + d, S @ inputs.cov @ S.T)
+    return output.fidelity(target)

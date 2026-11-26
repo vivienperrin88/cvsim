@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **636 test functions** in 34 modules,
-**1104 cases** with their parametrisations (Hypothesis tests count
+The suite has **642 test functions** in 34 modules,
+**1113 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -37,8 +37,8 @@ Columns of the tables:
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
-| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 22 (44) | 0 (0) |
-| `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 23 (39) | 10 (18) |
+| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 25 (50) | 0 (0) |
+| `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 26 (42) | 10 (18) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (121) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -827,7 +827,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 
 qassian.mbqc (S15): patterns, open graphs, the standard form, the ideal lowering and the gadgets.
 
-23 test functions, 39 cases.
+26 test functions, 42 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -845,6 +845,9 @@ qassian.mbqc (S15): patterns, open graphs, the standard form, the ideal lowering
 | `test_cz_gadget_tends_to_a_logical_cz_as_exp_minus_2r` | The CZ gadget implements `CZ(g) (S(ln w) F)^{⊗2}` on two inputs, error falling as `e^{−2r}`. | — | — | 1 |
 | `test_cz_gadget_without_its_z_corrections_is_wrong` | The `Z` corrections that an `X` leaves across the output edge are needed (a control test). | — | — | 1 |
 | `test_gadgets_reject_a_zero_weight_and_an_empty_chain` | The corrections divide by the edge weight; a chain needs a step. | — | — | 1 |
+| `test_ideal_maps_of_the_gadgets` | `wire_map`, `chain_map` and `cz_map` are the maps derived in this file (checked above by the Fock oracle and the ideal limits). | — | — | 1 |
+| `test_wire_with_a_negative_weight_tends_to_its_map` | `w < 0`: `D(w)` is `q → q/w`, `p → wp` (a squeezer times `R(π)`); the wire tends to it. | — | — | 1 |
+| `test_fidelity_to_the_ideal_output` | `1 − F` of the wire for a fixed outcome falls as `e^{−4r}`; the ideal state has fidelity 1. | — | — | 1 |
 | `test_standard_form_of_a_chain_absorbs_corrections_into_later_measurements` | A chain is not standard; its standard form is, and ends with corrections on the output only. | — | `TOL` | 1 |
 | `test_standard_form_gives_the_same_state_for_the_same_outcomes` | A pattern with corrections everywhere and its standard form: the same output state. | — | — | 3 |
 | `test_cubic_rule_of_the_standard_form_is_a_polynomial_identity` | `X(s)` then `M^{α,β,γ}` measures with `U(q + s)`: the new parameters, up to a constant. | — | `atol=TOL`, `rtol=0` | 1 |
@@ -993,7 +996,7 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 
 qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 
-22 test functions, 44 cases.
+25 test functions, 50 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -1011,9 +1014,12 @@ qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 | `TestGraph.test_given_positions_are_kept` | Given positions are only translated: distances between nodes are those given. | — | `atol=1e-06`, `rtol=0` | 1 |
 | `TestGraph.test_layouts` | Grid, line and circle layouts have their closed forms, neighbours SPACING apart; the spectral layout is deterministic, falls back to the circle for a complete or disconnected graph, and gives distinct nodes. | — | `abs=1e-12`, `atol=1e-12`, `atol=1e-15`, `rtol=0` | 1 |
 | `TestGraph.test_weight_text` | Weights with three significant digits, imaginary parts written with i. | — | — | 1 |
-| `TestRenderers.test_reference_files` | SVG, TikZ and text output equal the committed reference files byte for byte. | — | — | 3 |
-| `TestRenderers.test_guide_images_are_the_reference_files` | The pictures of the guide page are copies of the reference files, so they cannot go stale. | — | — | 3 |
-| `TestRenderers.test_svg_is_valid_and_complete` | The SVG parses as XML, has the scene's size, and one element per shape (two for a double line). | — | — | 3 |
+| `TestPattern.test_inputs_outputs_and_measurements` | One node per pattern node with its own number, a square per input, a second ring per output, one line per measurement in time order (`p` when every parameter is zero). | — | — | 1 |
+| `TestPattern.test_layered_layout_reads_from_inputs_to_outputs` | A chain lies on one row; the CZ gadget is a square, inputs in column 0 and outputs in column 1. | — | `atol=1e-15`, `rtol=0` | 1 |
+| `TestPattern.test_pattern_drawings_keep_the_other_drawings_unchanged` | The pattern rules enter the SVG style only for patterns; positions are given in node order. | — | — | 1 |
+| `TestRenderers.test_reference_files` | SVG, TikZ and text output equal the committed reference files byte for byte. | — | — | 4 |
+| `TestRenderers.test_guide_images_are_the_reference_files` | The pictures of the guide page are copies of the reference files, so they cannot go stale. | — | — | 4 |
+| `TestRenderers.test_svg_is_valid_and_complete` | The SVG parses as XML, has the scene's size, and one element per shape (two for a double line). | — | — | 4 |
 | `TestRenderers.test_tikz_text_and_compilation` | Labels are escaped for pdfLaTeX; the pictures compile in a minimal document. | — | — | 1 |
 | `TestRenderers.test_matplotlib_draws_one_artist_per_shape` | The matplotlib axes holds one patch per box, circle and polygon, one line per line (two for a double line) and one text per label; the drawing saves as PNG and PDF. | — | — | 1 |
 | `TestRenderers.test_importing_viz_does_not_import_matplotlib` | matplotlib is an optional extra: importing qassian.viz and drawing to SVG leaves it unimported. | — | — | 1 |

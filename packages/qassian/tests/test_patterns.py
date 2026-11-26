@@ -32,6 +32,7 @@ import pytest
 from qassian import backends, ir
 from qassian.core import conventions as cv
 from qassian.errors import InputError
+from qassian.gaussian import GaussianState
 from qassian.gaussian import symplectic as sy
 from qassian.mbqc import E, Graph, M, N, OpenGraph, Pattern, X, Z, gadgets, lowering, outcome, to_program
 from qassian.reference import fock_dense as fd
@@ -281,6 +282,70 @@ def test_gadgets_reject_a_zero_weight_and_an_empty_chain():
         gadgets.chain(1.0, [])
     with pytest.raises(InputError, match="g"):
         gadgets.cz_gadget(1.0, math.nan)
+    with pytest.raises(InputError, match="at least one step"):
+        gadgets.chain_map([])
+
+
+def test_ideal_maps_of_the_gadgets():
+    """``wire_map``, ``chain_map`` and ``cz_map`` are the maps derived in this file (checked above by
+    the Fock oracle and the ideal limits)."""
+    steps = [(0.2, -0.1), (0.0, 0.4)]
+    for got, expected in [
+        (gadgets.wire_map(1.7, 0.3, 0.2), wire_map(1.7, 0.3, 0.2)),
+        (gadgets.chain_map(steps, 1.3), affine_chain(1.3, steps)),
+    ]:
+        assert close(got[0], expected[0]) and close(got[1], expected[1])
+    T = cv.squeezing(math.log(1.2)) @ cv.fourier()
+    S, d = gadgets.cz_map(0.7, 1.2)
+    assert close(S, cv.cz([[0.0, 0.7], [0.7, 0.0]]) @ cv.embed(T, [0], 2) @ cv.embed(T, [1], 2))
+    assert close(d, np.zeros(4))
+
+
+def test_wire_with_a_negative_weight_tends_to_its_map():
+    """``w < 0``: ``D(w)`` is ``q → q/w``, ``p → wp`` (a squeezer times ``R(π)``); the wire tends to it."""
+    w, values = -0.8, {0: 0.6}
+    mean_in, V = input_moments(13, [0])
+    S, d = gadgets.wire_map(w, 0.1, -0.2)
+    assert close(S, -cv.squeezing(math.log(-w)) @ cv.fourier() @ cv.shear(2 * -0.2))  # R(π) = −I
+    errors = [
+        error_to_ideal(run(gadgets.wire(r, w, 0.1, -0.2), random_input(13, [0]), values), S @ mean_in + d, S @ V @ S.T)
+        for r in (4.0, 5.0, 6.0)
+    ]
+    for e1, e2 in zip(errors, errors[1:], strict=False):
+        assert abs(e1 / e2 / math.e**2 - 1) < 0.02
+
+
+def test_fidelity_to_the_ideal_output():
+    """``1 − F`` of the wire for a fixed outcome falls as ``e^{−4r}``; the ideal state has fidelity 1.
+
+    The moments differ from the ideal ones by ``O(e^{−2r})`` (exact closed form above), but the
+    output for a fixed outcome is pure and so is the ideal state: their fidelity is maximal at zero
+    difference and loses only the square, ``O(e^{−4r})``. (Averaged over outcomes the output is
+    mixed, and the loss is ``O(e^{−2r})``.) The losses at ``r = 3, 4, 5`` are 1e-6 to 1e-9, far above
+    the fidelity's accuracy (1e-12 here), so the ratio ``e⁴`` per unit of ``r`` holds to 2 %.
+    """
+    w, alpha, beta = 1.3, 0.3, 0.2
+    mean_in, V = input_moments(17, [0])
+    inputs = GaussianState(mean_in, V)
+    ideal = gadgets.wire_map(w, alpha, beta)
+    S, d = ideal
+    assert math.isclose(gadgets.fidelity_to_ideal(GaussianState(S @ mean_in + d, S @ V @ S.T), inputs, ideal), 1.0)
+    outputs = [run(gadgets.wire(r, w, alpha, beta), random_input(17, [0]), {0: 0.2}) for r in (3.0, 4.0, 5.0)]
+    losses = [1 - gadgets.fidelity_to_ideal(out, inputs, ideal) for out in outputs]
+    for l1, l2 in zip(losses, losses[1:], strict=False):
+        assert abs(l1 / l2 / math.e**4 - 1) < 0.02
+    # averaged over m, the closed form gives the mixed state B V Bᵀ + diag(0, e^{−2r}/2) around B μ + b
+    averaged = [
+        1
+        - GaussianState(S @ mean_in + d, S @ V @ S.T + np.diag([0.0, math.exp(-2 * r) / 2])).fidelity(
+            GaussianState(S @ mean_in + d, S @ V @ S.T)
+        )
+        for r in (3.0, 4.0, 5.0)
+    ]
+    for l1, l2 in zip(averaged, averaged[1:], strict=False):
+        assert abs(l1 / l2 / math.e**2 - 1) < 0.02
+    with pytest.raises(InputError, match="acts on 2 modes"):
+        gadgets.fidelity_to_ideal(inputs, inputs, gadgets.cz_map(0.5))
 
 
 # ----------------------------------------------------------------------------- standard form
