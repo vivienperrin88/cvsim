@@ -77,7 +77,9 @@ measured error in its docstring.
 - Hypothesis runs with the profile `qassian`: derandomised, so every run and every machine draws
   the same examples, and a failure prints the blob that replays it.
 - Any `QassianWarning` raised inside a test is an error unless the test expects it.
-- Dependencies are pinned by `uv.lock`, the MrMustard environment by its set-up script.
+- Dependencies are pinned by `uv.lock`, the MrMustard and qlustrix environments by their set-up
+  script (qlustrix at a fixed commit, with its MrMustard pre-release pinned); qlustrix's sampling is
+  seeded.
 - Decompositions have a fixed gauge, so results do not depend on the basis LAPACK returns.
 
 ## Running the tests
@@ -88,7 +90,7 @@ From `packages/qassian`:
 uv run pytest --cov                                  # the suite; coverage floor 90 %
 uv run pytest --runslow                              # also tests marked slow (none yet)
 uv run pytest tests/contract -m qttlind
-uv run pytest tests/contract -m "thewalrus or mrmustard" -rs -p no:cacheprovider
+uv run pytest tests/contract -m "thewalrus or mrmustard or qlustrix" -rs -p no:cacheprovider
 uv run python tools/check_doc_examples.py
 uv run python tools/run_notebooks.py --check
 uv run python tools/build_book.py --check
@@ -101,6 +103,7 @@ uv run python tools/build_test_catalog.py --check
 | `qttlind` | compares with qttlind; skipped when it is not installed |
 | `thewalrus` | compares with The Walrus; skipped when it is not installed |
 | `mrmustard` | compares with MrMustard through the bridge; skipped when its environment is absent |
+| `qlustrix` | compares with qlustrix (GPL-3.0) through its bridge, a separate process; skipped when its environment is absent |
 | `repro` | reproduction of a published experiment |
 
 A bare installation of the wheel passes the suite with the library comparisons skipped. In the

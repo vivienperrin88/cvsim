@@ -109,6 +109,47 @@ and errata" says otherwise.
   `Var o₁ + Var o₂ >= Σ_P |a_Pᵀ Ω b_P|`; for neighbouring nullifiers across a cut the bound is
   `2 |A_jk|` (vacuum variance `½`; "below 1" in papers whose vacuum variance is `¼`).
 
+## Patterns **[tested]**
+
+`qassian.mbqc`, roadmap S15, decisions D13 and D20. The commands and their parameters are those of
+qlustrix's documentation, each defined here in qassian's conventions (ħ = 1, `[q, p] = i`):
+
+* **`N(j, r, θ)`** prepares node `j` squeezed by `r` along `x_θ = cos θ q + sin θ p`: the state
+  `S(r, 2θ)|0⟩`, since `S(r, φ)` squeezes `x_{φ/2}`. The default `θ = π/2` squeezes `p` (a cluster
+  node, `S(r, π)`).
+* **`E(i, j, w)`** is `exp(i w q_i q_j)`: `p_i → p_i + w q_j`, `p_j → p_j + w q_i`. Repeated edges add.
+* **`M(j, α, β, γ)`** applies `U = e^{iαq} e^{iβq²} e^{iγq³}` to node `j`, then measures `p`. The
+  outcome `m_j` is the measured value of `p` (label `m<j>`, `outcome(j)`). `e^{iβq²}` is `P(2β)`
+  (`p → p + 2βq`) and `e^{iαq}` is `Z(α)` (`p → p + α`).
+* **`X(j, s)`** is `e^{−isp}` (`q → q + s`); **`Z(j, t)`** is `e^{itq}` (`p → p + t`). Their
+  parameters, and those of `M`, may be polynomials of earlier outcomes.
+* **Validation, in time order**: a node is prepared once (inputs are not prepared), used only while
+  prepared and not yet measured, and an outcome is used only after its measurement. Outputs are the
+  nodes left unmeasured, sorted.
+* **Standard form** `N…E…M…(X, Z)`: `X_i(s) E_ij(w) → E_ij(w) X_i(s) Z_j(ws)`; `Z` commutes with `E`;
+  `X_i(s) M_i^{α,β,γ} → M_i^{α+2βs+3γs², β+3γs, γ}`; `Z_i(t) M_i^{α,β,γ} → M_i^{α+t,β,γ}` (left
+  first). Several shifts before one `M` are absorbed latest first.
+* **Lowering** (D20): node `j` is mode `n<j>`, in increasing node order; `N` → `Squeezed(r, 2θ)`,
+  `E` → `CZ(w)`, `M` → `Z(α)`, `P(2β)`, `Homodyne(π/2)` labelled `m<j>`; `X`, `Z` → the shifts. `γ ≠ 0`
+  is refused until S32.
+* **Wire** `N1(r) E0,1(w) M0(α, β) X1(−m0/w)` → `D(w) F U(α, β)` as `r → ∞`, with
+  `D(w) = diag(1/w, w)` (`S(ln w)` for `w > 0`) and `F = R(π/2)`. **CZ gadget**: corrections
+  `X2(−m0/w) Z3(−g m0/w) X3(−m1/w) Z2(−g m1/w)`, map `CZ(g) (D(w) F)^{⊗2}`.
+* **Finite squeezing**: the moments differ from the ideal map by `O(e^{−2r})` (the wire's output `p`
+  gets `e^{−2r}/2`); for a fixed outcome the output is pure and `1 − F = O(e^{−4r})`; averaged over
+  outcomes `1 − F = O(e^{−2r})`.
+* **JSON**: schema `qassian.pattern/1`, `{"schema", "inputs", "commands": [{"N": {...}}, …]}`, a
+  polynomial as `{"poly": …}` in the form of `ir.Poly.to_json`.
+* **qlustrix map** (measured, main commit `11fac38`; `tests/contract/test_contract_patterns.py`):
+
+  | qlustrix | qassian |
+  | --- | --- |
+  | `N(node, squeezing_ratio=r, squeezing_angle=θ)` | `N(node, r, θ)`; `squeezing_ratio` is the squeezing parameter `r`, not a ratio |
+  | `E((i, j), weight=w)` | `E(i, j, w)` |
+  | `M(node, alpha, beta, gamma)`, outcome | `M(node, α, β, γ)`, outcome `+p`; its backend ignores `α` and applies `β` twice (upstream issues) |
+  | `X(node, x_domain={j: c})`, `Z(node, z_domain={j: c})` | `X(node, −Σ c m_j)`, `Z(node, −Σ c m_j)` |
+  | states (MrMustard 1.0) | ħ = 1, vacuum `I/2`, xxpp: no conversion |
+
 ## Drawings **[tested]**
 
 `qassian.viz`, session V1, decision D19. A drawing is a scene of shapes in abstract units (one
@@ -130,6 +171,11 @@ circuit column or one layout unit), `y` pointing down; renderers map each shape'
   digits, imaginary parts as `i0.135`), self-loops into the widest free angle. Layouts `grid` (row
   by row), `circle` (node 0 at the top, clockwise), `line`, `spectral` (eigenvectors 2 and 3 of
   `D − |A|`, signs fixed, closest pair `1.4` apart; a circle when not unique).
+* **Pattern** (S15). The graph of the `E` commands with the pattern's node numbers; inputs boxed in
+  a square, outputs with a double ring; the measurements listed below in time order (`M<j>: p`, or
+  the non-zero parameters). Layout `layered`: inputs in column 0, each other node one column
+  further than its nearest input, rows following the parent's. The SVG rules of these roles are
+  written only into pattern drawings.
 * **Colours** (all renderers): blue operations and nodes, orange classical lines and self-loops,
   aqua measurements, grey channels and wires.
 * **Output.** SVG at 48 px per unit, TikZ at 0.8 cm per unit, two decimals; an unchanged scene gives
@@ -318,7 +364,10 @@ fail with the printed version.
 | Waveguide with distributed loss | own derivation (`dV/dz = A V + V Aᵀ + (κ/2) I`) | — | Van Loan oracle `reference.sources.lossy_multimode_squeezer` |
 | Coherent-state teleportation, unit gain: output = input + `e^{−2r}` per quadrature | S. L. Braunstein, H. J. Kimble, Phys. Rev. Lett. 80, 869 (1998) | ħ = 1; corrections `X(√2 u)`, `Z(√2 v)` for the beam-splitter and two-mode-squeezing conventions above (derived in the guide book) | re-derived; Fock oracle, 5σ sampling and MrMustard; citation from memory, equation numbers not checked |
 | Teleportation with gain `tanh r` gives `\|tanh(r) α⟩` for every outcome | own derivation (Gaussian conditioning, guide book) | — | exact, Gaussian engines and Fock oracle |
-| One-edge CZ wire: output `X(m/w) S(ln w) F` applied to the input | own derivation; agrees with the teleportation formula in qlustrix's public documentation, in its conventions (`S(η)` stretches `q` by `η`) | `S(r)` with `r = ln w` | ideal limit, error `∝ e^{−2r}` |
+| One-edge CZ wire: output `X(m/w) S(ln w) F` applied to the input | own derivation; agrees with the teleportation formula in qlustrix's public documentation, in its conventions (`S(η)` stretches `q` by `η`) | `S(r)` with `r = ln w`; with the correction `X(−m/w)`, `D(w) F U(α, β)`, `D(w) = diag(1/w, w)` for any `w ≠ 0` | ideal limit, error `∝ e^{−2r}`; wavefunction of a non-Gaussian input against the Fock oracle; exact finite-`r` closed form; qlustrix |
+| Wire as teleportation, `ψ → F U ψ` | M. Gu, C. Weedbrook, N. C. Menicucci, T. C. Ralph, P. van Loock, Phys. Rev. A 79, 062318 (2009) | ħ = 1; measurement of `p` after `U`; outcome-dependent `X` correction | re-derived; citation from memory, equation numbers not checked |
+| Measurement calculus, standard form | V. Danos, E. Kashefi, P. Panangaden, J. ACM 54, 8 (2007), arXiv:quant-ph/0412135 (qubits) | the CV rewriting rules of "Patterns", re-derived from `E p_i E† = p_i − w q_j` and `U(q + s)` | re-derived; same state for a pattern and its standard form; citation from memory |
+| CV pattern commands `N`, `E`, `M(α, β, γ)`, `X`, `Z` | qlustrix documentation (main commit `11fac38`) | map of "Patterns". **Differences:** the documentation calls `r` a "squeezing ratio"; its CV-MX rule gives `p → p + 2βq` but its MrMustard backend applies `4βq`, and it ignores `α` | measured by black-box runs; strict xfails in `tests/contract/test_contract_patterns.py` |
 | Gaussian graph `Z`, graph rules, canonical and H-graph states | N. C. Menicucci, S. T. Flammia, P. van Loock, Phys. Rev. A 83, 042335 (2011), arXiv:1007.0725 | same ħ = 1, vacuum `I/2`, xxpp and `ψ ∝ exp(i/2 qᵀZq)`. **Differences:** the paper's phase shift `S_phase(θ) = [[cos, sin], [−sin, cos]]` (Eq. 3.17) is qassian's `R(−θ)`; its `S_squeeze(r) = diag(e^r, e^{−r})` (Eq. 3.15) squeezes `p` and is qassian's `S(r, π)`; in Appendix C (Eqs. C15–C17) its `L` is the adjoint of the matrix given to `ops.interferometer` | equations 2.19–2.42, 3.7–3.23, 4.2–4.29, 4.39–4.41 and C15–C17 checked (`tests/test_graphs.py`, `TestPaperResults`); no error found |
 | Separability bound `Var u + Var v >= Σ_P \|Σ_{k∈P} h_k g_k\|` | P. van Loock, A. Furusawa, Phys. Rev. A 67, 052315 (2003), arXiv:quant-ph/0212052, Eqs. (17)–(21) | the paper has `[q, p] = i/2` and the bound `(…)/2`; in qassian's units the factor ½ disappears. Extended here to any two quadrature combinations (derivation in `qassian.mbqc.witnesses`) | re-derived; Eqs. 18–21 checked after conversion; random product states never violate it |
 | Squeezers and one interferometer give a cluster state | P. van Loock, C. Weedbrook, M. Gu, Phys. Rev. A 76, 032321 (2007) (reference [14] of MFvL) | `L = exp(i arctan A) O`; the closed form `Z = (A + iε)(I − iεA)⁻¹` is derived here from MFvL Eq. 2.24 | derived; Bloch–Messiah spectrum, The Walrus; the 2007 paper not re-read |
