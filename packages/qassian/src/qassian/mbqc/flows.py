@@ -221,8 +221,7 @@ class CVFlow:
 
     def _check(self) -> None:
         og = self.open_graph
-        A = _adjacency(og)
-        index = {n: k for k, n in enumerate(og.nodes)}
+        _adjacency(og)  # real weights, no self-loops
         flat = [n for layer in self.layers for n in layer]
         if not self.layers or set(self.layers[0]) != set(og.outputs) or sorted(flat) != sorted(og.nodes):
             raise InputError(
@@ -235,20 +234,23 @@ class CVFlow:
             later = {n for lay in self.layers[:k] for n in lay} - set(og.inputs)
             past = [n for lay in self.layers[k:] for n in lay]
             for j in layer:
-                cj = self.corrections[j]
-                if not set(cj) <= later:
-                    raise InputError(
-                        f"the correction of node {j} acts on {sorted(set(cj) - later)}, measured or inputs"
-                    )
-                c = np.zeros(len(index))
-                for node, value in cj.items():
-                    c[index[node]] = value
-                rows = A[[index[n] for n in past]]
-                back = rows @ c
-                target = np.array([1.0 if n == j else 0.0 for n in past])
-                if not _solves(rows, c, target):
-                    worst = past[int(np.argmax(np.abs(back - target)))]
-                    raise InputError(f"the correction of node {j} leaves (A c)_{worst} = {back[past.index(worst)]:.3g}")
+                self._check_equation(j, later, past)
+
+    def _check_equation(self, j: int, later: set[int], past: list[int]) -> None:
+        """The correction of ``j`` acts on ``later`` only and gives ``(A c)_l = δ_jl`` on ``past`` (eq. 40)."""
+        cj = self.corrections[j]
+        if not set(cj) <= later:
+            raise InputError(f"the correction of node {j} acts on {sorted(set(cj) - later)}, measured or inputs")
+        index = {n: k for k, n in enumerate(self.open_graph.nodes)}
+        c = np.zeros(len(index))
+        for node, value in cj.items():
+            c[index[node]] = value
+        rows = _adjacency(self.open_graph)[[index[n] for n in past]]
+        target = np.array([1.0 if n == j else 0.0 for n in past])
+        if not _solves(rows, c, target):
+            back = rows @ c
+            worst = int(np.argmax(np.abs(back - target)))
+            raise InputError(f"the correction of node {j} leaves (A c)_{past[worst]} = {back[worst]:.3g}")
 
     # ------------------------------------------------------------------------- views
     @property
