@@ -186,11 +186,11 @@ def circuit_scene(program: Program, style: str = "gates") -> Scene:
                 if start is not None and touched[r]:  # the state it replaces was used: draw it up to here
                     shapes.append(Line(start, y_of(r), x_of(col), y_of(r), "wire"))
                 live_from[r] = x_of(col)
-        elif o.kind == "measure":
+        elif o.kind == "measure":  # a program never measures a mode twice without preparing it again
             for r in o.modes:
                 start = live_from[r]
-                if start is not None:
-                    shapes.append(Line(start, y_of(r), x_of(col), y_of(r), "wire"))
+                assert start is not None
+                shapes.append(Line(start, y_of(r), x_of(col), y_of(r), "wire"))
                 live_from[r] = None
         for r in o.modes:
             touched[r] = True
@@ -210,8 +210,7 @@ def circuit_scene(program: Program, style: str = "gates") -> Scene:
             rows = sorted(o.modes)
             y1 = y_of(rows[0]) - BOX_H / 2 if y_of(rows[0]) > y0 else y_of(rows[-1]) + BOX_H / 2
             shapes.append(Line(x0, y0, x1, y0, "classical", owner=k, double=True))
-            if not math.isclose(y0, y1):
-                shapes.append(Line(x1, y0, x1, y1, "classical", owner=k, double=True))
+            shapes.append(Line(x1, y0, x1, y1, "classical", owner=k, double=True))  # y1 is a box edge, never y0
 
     for k, (o, col, text) in enumerate(zip(ops, columns, labels, strict=True)):
         shapes.extend(_operation(k, o, x_of(col), widths[col], [y_of(r) for r in sorted(o.modes)], text, style))
