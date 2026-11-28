@@ -355,3 +355,39 @@ def test_measurements_are_the_given_ones():
     ms = [c for c in p.commands if isinstance(c, M)]
     assert [(c.node, c.alpha, c.beta) for c in ms] == [(0, 0.0, 0.0), (1, 0.5, 0.25)]
     assert [c.r for c in p.commands if type(c).__name__ == "N"] == [1.0, 2.0]
+
+
+# ----------------------------------------------------------------------------- errata of the paper
+def test_the_papers_teleportation_correction_is_corrected():
+    """Erratum (1): Booth and Markham print the correction ``X(−w m)`` and the output ``S(w) F U`` for the wire. With
+    ``w = 2`` at ``r = 5`` their correction leaves the output mean moving with the outcome (by ``(w − 1/w) Δm``),
+    eq. (30)'s ``X(−m/w)`` does not; and the output's ``q`` variance of a vacuum input is ``1/(2w²)`` (``q → −p/w``),
+    not the ``w²/2`` of ``S(w)``, which stretches ``q`` by ``w``."""
+    from qassian.mbqc import E, M, N, Pattern, X, outcome
+
+    w, r = 2.0, 5.0
+    printed = Pattern([N(1, r), E(0, 1, w), M(0), X(1, -w * outcome(0))], inputs=[0])
+    flow = find_cv_flow(OpenGraph(graphs.line(2, w), [0], [1]))
+    assert flow is not None
+    corrected = flow.to_pattern(r)
+
+    def means(p: Pattern) -> list[np.ndarray]:
+        return [backends.run(to_program(p), outcomes={"m0": m}).state.mean for m in (0.0, 1.0)]
+
+    a, b = means(printed)
+    assert abs((b - a)[0] - (1 / w - w)) < 1e-3
+    c, d = means(corrected)
+    assert np.abs(d - c).max() < 1e-4
+    out = backends.run(to_program(corrected), outcomes={"m0": 0.3}).state
+    assert abs(out.cov[0, 0] - 1 / (2 * w**2)) < 1e-3
+
+
+def test_the_papers_z_sum_must_leave_out_measured_nodes():
+    """Erratum (2): eq. (39) sums the ``Z`` corrections over every node; the term on the measured node itself is
+    ``Z_j(−m_j)``, which no pattern can apply (the node is gone): qassian leaves the measured nodes out."""
+    from qassian.mbqc import M, Pattern, Z, outcome
+
+    with pytest.raises(InputError, match="measured"):
+        Pattern([M(0), Z(0, -outcome(0))], inputs=[0])
+    flow = find_cv_flow(OpenGraph(graphs.line(3, 1.5), [0], [2]))
+    assert flow is not None and set(flow.z_corrections(0)) == {2}

@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **682 test functions** in 36 modules,
-**1360 cases** with their parametrisations (Hypothesis tests count
+The suite has **684 test functions** in 36 modules,
+**1362 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -39,7 +39,7 @@ Columns of the tables:
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
 | `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 29 (57) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
-| `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 16 (98) | 12 (130) |
+| `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (120) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -515,7 +515,7 @@ Feed-forward (IR v2, decisions D10 and D18): programs whose parameters depend on
 
 qassian.mbqc.flows (S16): CV flow, its search and check, causal flow, and the pattern of a flow.
 
-16 test functions, 98 cases.
+18 test functions, 100 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -535,6 +535,8 @@ qassian.mbqc.flows (S16): CV flow, its search and check, causal flow, and the pa
 | `test_invalid_inputs` | Complex weights, self-loops, an unknown method, an order that is not the measured nodes, a past naming an unknown node, and `to_pattern` arguments naming the wrong nodes raise InputError naming the problem. | — | — | 1 |
 | `test_check_order_refuses_an_order_that_cannot_be_corrected` | On a line read backwards (output side first) the first node measured has no node left to correct onto. | — | — | 1 |
 | `test_measurements_are_the_given_ones` | `to_pattern` measures each node with its `(α, β)` and the others with zeros; `r` may differ per node. | — | — | 1 |
+| `test_the_papers_teleportation_correction_is_corrected` | Erratum (1): Booth and Markham print the correction `X(−w m)` and the output `S(w) F U` for the wire. With `w = 2` at `r = 5` their correction leaves the output mean moving with the outcome (by `(w − 1/w) Δm`), eq. (30)'s `X(−m/w)` does not; and the output's `q` variance of a vacuum input is `1/(2w²)` (`q → −p/w`), not the `w²/2` of `S(w)`, which stretches `q` by `w`. | — | — | 1 |
+| `test_the_papers_z_sum_must_leave_out_measured_nodes` | Erratum (2): eq. (39) sums the `Z` corrections over every node; the term on the measured node itself is `Z_j(−m_j)`, which no pattern can apply (the node is gone): qassian leaves the measured nodes out. | — | — | 1 |
 
 (test-gaussian-states)=
 ## `test_gaussian_states.py`
