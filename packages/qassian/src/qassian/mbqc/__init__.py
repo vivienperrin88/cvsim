@@ -11,13 +11,42 @@ Implemented (S14):
   ``Z``;
 * :mod:`~qassian.mbqc.witnesses` -- entanglement witnesses from nullifier variances.
 
-Planned: open graphs and patterns (S15), CV flow (S16), logical circuits (S17), the qubit patterns
-and flows (Q2–Q4) and the GKP encoding (Q7).
+Implemented (S15):
+
+* :mod:`~qassian.mbqc.patterns` -- the commands N, E, M, X, Z, patterns, their validation, standard
+  form and JSON; :mod:`~qassian.mbqc.open_graphs` -- graphs with inputs and outputs;
+* :mod:`~qassian.mbqc.lowering` -- the ideal lowering of a pattern to an ``ir.Program`` (D20);
+* :mod:`~qassian.mbqc.gadgets` -- the wire, a chain of wires and the CZ gadget.
+
+Planned: CV flow (S16), logical circuits (S17), the qubit patterns and flows (Q2–Q4) and the GKP
+encoding (Q7).
 """
 
 from __future__ import annotations
 
-from . import graph_rules, graph_states, graphs, witnesses
+from . import gadgets, graph_rules, graph_states, graphs, lowering, open_graphs, patterns, witnesses
 from .graphs import Graph
+from .lowering import to_program
+from .open_graphs import OpenGraph
+from .patterns import E, M, N, Pattern, X, Z, outcome
 
-__all__ = ["Graph", "graph_rules", "graph_states", "graphs", "witnesses"]
+__all__ = [
+    "E",
+    "Graph",
+    "M",
+    "N",
+    "OpenGraph",
+    "Pattern",
+    "X",
+    "Z",
+    "gadgets",
+    "graph_rules",
+    "graph_states",
+    "graphs",
+    "lowering",
+    "open_graphs",
+    "outcome",
+    "patterns",
+    "to_program",
+    "witnesses",
+]

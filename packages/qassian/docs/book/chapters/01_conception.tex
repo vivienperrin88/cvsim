@@ -50,7 +50,7 @@ imports of every module, so the diagram cannot drift from the code.
   \node[done,minimum width=\w,below=7mm of hardware] (gaussian) {\code{gaussian}\\[-1pt]\footnotesize states, channels, ledger};
   \node[todo,minimum width=\w,right=of gaussian] (fock) {\code{fock}, \code{lcg},\\[-1pt]\code{polygauss}, \code{qubit}\\[-1pt]\footnotesize other representations};
   \node[todo,minimum width=\w,right=of fock] (lindblad) {\code{lindblad}\\[-1pt]\footnotesize open systems};
-  \node[done,minimum width=\w,right=of lindblad] (mbqc) {\code{mbqc}\\[-1pt]\footnotesize graph states (S14)};
+  \node[done,minimum width=\w,right=of lindblad] (mbqc) {\code{mbqc}\\[-1pt]\footnotesize graph states, patterns};
   % layer 1
   \node[done,minimum width=\w,below=7mm of gaussian] (core) {\code{core}\\[-1pt]\footnotesize conventions, linalg, units};
   \node[done,minimum width=\w,right=of core] (ir) {\code{ir}\\[-1pt]\footnotesize programs, feed-forward};
@@ -82,11 +82,11 @@ conversions of laboratory units. \code{ir} defines programs as data, with no phy
 \item[Layer 2, \code{gaussian}] States, gates, channels, the noise ledger, homodyne and
 heterodyne measurements, photon statistics of Gaussian states.
 \item[Layer 2, \code{mbqc}] Weighted graphs, finitely squeezed cluster states, the Gaussian graph
-of a pure state, graph rules and entanglement witnesses (\cref{ch:graphs}); patterns and flows
-are planned.
+of a pure state, graph rules and entanglement witnesses (\cref{ch:graphs}); measurement patterns,
+their standard form and their ideal lowering to programs (\cref{ch:patterns}); flows are planned.
 \item[Layer 3, \code{hardware}] Component models that produce states and ledgers: the joint
 spectral amplitude and its supermodes, the SPOPO, the waveguide, excess noise.
-\item[Layer 4, \code{viz}] Drawings of programs and graphs as SVG, Ti\emph{k}Z, text or matplotlib
+\item[Layer 4, \code{viz}] Drawings of programs, graphs and patterns as SVG, Ti\emph{k}Z, text or matplotlib
 figures (\cref{ch:drawings}); imported by no other subpackage.
 \item[Layer 4, \code{backends}] Executors of programs: the Gaussian backend on \qa's engine or
 on \textsf{qttlind}'s, the dense Fock backend, and the registry that chooses the first able to run a program; shots
@@ -116,7 +116,7 @@ run on three independent engines.
 \begin{tikzpicture}[x=1cm,y=1cm]
   \node[todo] (device) at (2.9,1.5) {device / target\\[-1pt]\footnotesize data file};
   \node[done] (graph) at (0,0) {graph state\\[-1pt]\footnotesize \code{mbqc}, S14};
-  \node[todo] (pattern) at (3.1,0) {pattern, flow\\[-1pt]\footnotesize N, E, M, X, Z};
+  \node[done] (pattern) at (3.1,0) {pattern\\[-1pt]\footnotesize N, E, M, X, Z (S15)};
   \node[todo] (compiler) at (6.1,0) {compiler\\[-1pt]\footnotesize passes, target};
   \node[done] (program) at (9.6,0) {\code{ir.Program}\\[-1pt]\footnotesize ops, modes, JSON};
   \node[done] (hardware) at (0,-2) {hardware models\\[-1pt]\footnotesize pump, crystal, cavity};
@@ -125,8 +125,9 @@ run on three independent engines.
   \node[done] (fb) at (11.3,-2) {Fock backend\\[-1pt]\footnotesize dense, cutoff};
   \node[done] (ledger) at (0,-4) {\code{SourceOutput}\\[-1pt]\footnotesize state + \code{NoiseLedger}};
   \node[done] (result) at (8.1,-4) {\code{Result}\\[-1pt]\footnotesize state, outcomes, ledger};
-  \draw[flow,dashed,draw=qmuted] (graph) -- (pattern);
+  \draw[flow] (graph) -- (pattern);
   \draw[flow,dashed,draw=qmuted] (pattern) -- (compiler);
+  \draw[flow] (pattern.north east) to[bend left=18] node[lab,pos=0.86,above left]{ideal lowering} (program.north west);
   \draw[flow,dashed,draw=qmuted] (compiler) -- (program);
   \draw[flow,dashed,draw=qmuted] (device.east) -| (compiler.north);
   \draw[flow,dashed,draw=qmuted] (device.west) -- (-1.75,1.5) |- (hardware.west);
@@ -139,8 +140,9 @@ run on three independent engines.
   \draw[flow] (hardware) -- (ledger);
 \end{tikzpicture}
 \caption{From a description to a result. Solid: implemented. Dashed: planned
-(\cref{ch:roadmap}). Today a program is written by hand with \code{ir.op}, and the hardware
-models are called directly.}
+(\cref{ch:roadmap}). Today a program is written by hand with \code{ir.op} or lowered from a
+pattern without a target (decision D20); a pattern is written by hand on the graph of its $E$
+commands, the planned flow will derive its corrections; the hardware models are called directly.}
 \label{fig:flow}
 \end{figure}
 
@@ -158,11 +160,13 @@ share no code (\cref{fig:verify}); \cref{ch:verification} gives the details.
   \node[box,minimum width=2.6cm,below left=10mm and 18mm of q] (qtt) {\textsf{qttlind}\\[-1pt]\footnotesize same conventions};
   \node[box,minimum width=2.6cm,below=10mm of q] (tw) {The Walrus\\[-1pt]\footnotesize $\hbar = 2$};
   \node[box,minimum width=2.6cm,below right=10mm and 18mm of q] (mm) {MrMustard 0.7.3\\[-1pt]\footnotesize own environment};
+  \node[box,minimum width=2.6cm,right=12mm of q] (ql) {qlustrix\\[-1pt]\footnotesize patterns, own process};
   \draw[flow,<->] (q) -- node[lab,left=1mm]{unit tests} (oracle);
   \draw[flow,<->] (q) -- node[lab,right=1mm]{unit tests} (srcoracle);
   \draw[flow,<->] (q) -- (qtt);
   \draw[flow,<->] (q) -- node[lab,right]{contract tests} (tw);
   \draw[flow,<->] (q) -- (mm);
+  \draw[flow,<->] (q) -- (ql);
 \end{tikzpicture}
 \caption{Independent computations of the same quantities. The oracles (green) are part of the
 repository but import nothing from \qa; the reference libraries (white) are independent
@@ -228,8 +232,10 @@ uv run python tools/build_book.py        # rebuilds this book
 \end{lstlisting}
 
 MrMustard 0.7.3 needs Python 3.11 and is installed in its own environment by
-\code{tools/setup_reference_envs.sh}; the tests talk to it through a small bridge process. It is
-needed only to run the comparison tests.
+\code{tools/setup_reference_envs.sh}; the tests talk to it through a small bridge process. The same
+script installs qlustrix, at a pinned commit with Python 3.12, in another environment; being under the
+GPL, it is only ever run as a separate process (\cref{sec:qlustrix}). Both are needed only to run the
+comparison tests.
 
 \section{Map of the repository}
 
@@ -240,8 +246,9 @@ needed only to run the comparison tests.
 \code{packages/qassian/src/qassian/} & the library (\cref{fig:layers}) \\
 \code{packages/qassian/tests/} & unit tests, one file per module; \code{test_guards.py} for the
   architecture rules \\
-\code{packages/qassian/tests/contract/} & comparisons with \textsf{qttlind}, The Walrus, MrMustard \\
-\code{packages/qassian/tests/reference/} & the MrMustard bridge \\
+\code{packages/qassian/tests/contract/} & comparisons with \textsf{qttlind}, The Walrus, MrMustard,
+  qlustrix \\
+\code{packages/qassian/tests/reference/} & the MrMustard and qlustrix bridges, the reference drawings \\
 \code{packages/qassian/docs/} & Sphinx documentation; \code{design/} holds the architecture,
   roadmap and equivalence report; \code{book/} holds this book \\
 \code{packages/qassian/CONVENTIONS.md} & the normative statement of every convention \\

@@ -24,7 +24,7 @@ import pytest
 from qassian import ir, viz
 from qassian.errors import InputError, ShapeError
 from qassian.ir import SPECS, op
-from qassian.mbqc import Graph, graph_states, graphs
+from qassian.mbqc import E, Graph, M, N, Pattern, gadgets, graph_states, graphs, outcome
 from qassian.viz import layouts
 from qassian.viz.circuit import CHAR, label
 from qassian.viz.graph import weight_text
@@ -330,11 +330,59 @@ class TestGraph:
         ]  # fmt: skip
 
 
+# ------------------------------------------------------------------------------- pattern view
+class TestPattern:
+    def test_inputs_outputs_and_measurements(self):
+        """One node per pattern node with its own number, a square per input, a second ring per output, one
+        line per measurement in time order (``p`` when every parameter is zero)."""
+        p = Pattern([N(4, 1.0), N(7, 1.0), E(2, 4, 0.5), E(4, 7), M(2), M(4, 0.3, outcome(2))], inputs=[2])
+        scene = viz.draw(p).scene
+        assert sorted(t.text for t in scene.with_role("label")) == ["2", "4", "7"]
+        assert [s.owner for s in scene.with_role("input")] == [2]
+        assert [s.owner for s in scene.with_role("output")] == [7]
+        assert all(isinstance(s, Rect) for s in scene.with_role("input"))
+        settings = [t.text for t in scene.with_role("setting")]
+        assert settings == ["M2: p", "M4: α=0.3, β=m2"]
+        nodes = {s.owner: s for s in scene.with_role("node") if isinstance(s, Circle)}
+        ring = scene.with_role("output")[0]
+        assert isinstance(ring, Circle) and ring.r > nodes[7].r and (ring.cx, ring.cy) == (nodes[7].cx, nodes[7].cy)
+        legend = [t for t in scene.with_role("setting") if isinstance(t, Text)]
+        assert all(t.y > max(n.cy + n.r for n in nodes.values()) for t in legend)
+        assert viz.draw(p).text().endswith("inputs: 2\noutputs: 7\nM2: p\nM4: α=0.3, β=m2\n")
+
+    def test_layered_layout_reads_from_inputs_to_outputs(self):
+        """A chain lies on one row; the CZ gadget is a square, inputs in column 0 and outputs in column 1."""
+        s = layouts.SPACING
+        chain = gadgets.chain(1.0, [(0.0, 0.0)] * 3)
+        assert np.allclose(layouts.layered(chain.graph(), [0]), layouts.line(4), rtol=0, atol=1e-15)
+        cz = gadgets.cz_gadget(1.0, 0.5)
+        assert np.allclose(layouts.layered(cz.graph(), [0, 1]), [[0, 0], [0, s], [s, 0], [s, s]], rtol=0, atol=1e-15)
+        unreached = Graph.from_edges(5, [(0, 1), (3, 4)])
+        assert np.allclose(
+            layouts.layered(unreached, [0]), [[0, 0], [s, 0], [0, s], [0, 2 * s], [s, 2 * s]], rtol=0, atol=1e-15
+        )
+        with pytest.raises(InputError, match="distinct nodes"):
+            layouts.layered(unreached, [0, 0])
+        with pytest.raises(InputError, match="distinct nodes"):
+            layouts.layered(unreached, [5])
+
+    def test_pattern_drawings_keep_the_other_drawings_unchanged(self):
+        """The pattern rules enter the SVG style only for patterns; positions are given in node order."""
+        wire = gadgets.wire(1.0)
+        assert ".input{" in viz.draw(wire).svg() and ".input{" not in viz.draw(graphs.line(2)).svg()
+        xy = [[0.0, 0.0], [0.0, 2.0]]
+        nodes = sorted((s.owner, s.cx, s.cy) for s in viz.draw(wire, positions=xy).scene.with_role("node"))
+        assert math.isclose(nodes[1][2] - nodes[0][2], 2.0) and math.isclose(nodes[1][1], nodes[0][1])
+        with pytest.raises(InputError, match="style applies"):
+            viz.draw(wire, style="optics")
+
+
 # ------------------------------------------------------------------------------- renderers
 CASES = {
     "teleportation_gates": lambda: viz.draw(teleportation()),
     "teleportation_optics": lambda: viz.draw(teleportation(), style="optics"),
     "cluster_2x3": lambda: viz.draw(graph_states.canonical_graph(graphs.grid(2, 3), 1.0), positions=layouts.grid(2, 3)),
+    "cz_gadget": lambda: viz.draw(gadgets.cz_gadget(2.0, 0.7)),
 }
 
 
@@ -355,7 +403,7 @@ class TestRenderers:
         check_reference(f"{case}.tex", d.tikz())
         check_reference(f"{case}.txt", d.text())
 
-    @pytest.mark.parametrize("case", ["teleportation_gates", "teleportation_optics", "cluster_2x3"])
+    @pytest.mark.parametrize("case", ["teleportation_gates", "teleportation_optics", "cluster_2x3", "cz_gadget"])
     def test_guide_images_are_the_reference_files(self, case):
         """The pictures of the guide page are copies of the reference files, so they cannot go stale."""
         guide = Path(__file__).parents[1] / "docs" / "guide" / "images" / f"{case}.svg"
@@ -379,6 +427,7 @@ class TestRenderers:
         """Labels are escaped for pdfLaTeX; the pictures compile in a minimal document."""
         assert latex_text("|0.5+0.2i⟩") == "$|$0.5+0.2i$\\rangle$"
         assert latex_text("x_LO 50% & #1") == "x\\_LO 50\\% \\& \\#1"
+        assert latex_text("M1: α=0.3, β=m0, γ=1") == "M1: $\\alpha$=0.3, $\\beta$=m0, $\\gamma$=1"
         assert latex_text("θ→φ") == "$\\theta\\to\\varphi$"
         if shutil.which("pdflatex") is None:
             pytest.skip("pdflatex not installed")

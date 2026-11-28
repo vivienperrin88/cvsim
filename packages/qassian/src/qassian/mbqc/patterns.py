@@ -1,0 +1,372 @@
+"""Measurement patterns for continuous variables: commands, validation, standard form, JSON (roadmap S15).
+
+A pattern is a list of commands in time order on numbered nodes, with some nodes given as inputs.
+The commands and their parameters are those of the CV measurement calculus as written by qlustrix's
+documentation (D13), each defined here in qassian's conventions (ħ = 1, ``[q, p] = i``;
+CONVENTIONS.md, "Patterns"):
+
+* ``N(node, r, theta)``: prepare ``node`` in vacuum squeezed by ``r`` along the quadrature
+  ``x_θ = cos θ q + sin θ p``, i.e. the gate ``S(r, 2θ)``; ``θ = π/2`` (default) squeezes ``p``;
+* ``E(i, j, w)``: the controlled-Z ``exp(i w q_i q_j)``;
+* ``M(node, alpha, beta, gamma)``: apply ``U = e^{iαq} e^{iβq²} e^{iγq³}`` to ``node``, then measure
+  ``p``; the outcome is the measured value of ``p``, named :func:`outcome`\\ ``(node)``;
+* ``X(node, s)``: the shift ``e^{−isp}`` (``q → q + s``); ``Z(node, t)``: the shift ``e^{itq}``
+  (``p → p + t``).
+
+Parameters of ``M``, ``X`` and ``Z`` may be polynomials of earlier outcomes (decision D18): this is
+how corrections depend on measurements. qlustrix writes a correction as a domain ``{j: c}``, the
+shift ``−Σ_j c m_j``; here it is the expression itself.
+
+**Standard form** (Danos, Kashefi, Panangaden, "The measurement calculus", quant-ph/0412135, for
+qubits; the CV rules as in qlustrix's documentation, re-derived here): all ``N``, then all ``E``,
+then all ``M``, then the corrections left on output nodes. Three rewriting rules suffice, written in
+time order (the command on the left happens first):
+
+* ``X_i(s), E_ij(w)  →  E_ij(w), X_i(s), Z_j(w s)``: from ``E p_i E† = p_i − w q_j``;
+* ``Z_i(t), E_ij(w)  →  E_ij(w), Z_i(t)``: both are diagonal in ``q``;
+* ``X_i(s), M_i^{α,β,γ}  →  M_i^{α + 2βs + 3γs², β + 3γs, γ}`` and ``Z_i(t), M_i^{α,β,γ}  →  M_i^{α + t, β, γ}``:
+  from ``X(s)† q X(s) = q + s`` inside ``U``, and ``Z(t)`` adding ``t`` to ``p``.
+
+``N`` commutes with every command on other nodes, and ``M`` with every command on other nodes, so
+these rules bring any runnable pattern to standard form without changing what it does.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+from ..core import _checks
+from ..errors import InputError
+from ..ir import Poly, Ref, ref
+from .graphs import Graph
+from .open_graphs import OpenGraph
+
+__all__ = ["SCHEMA", "E", "M", "N", "Pattern", "X", "Z", "outcome"]
+
+#: Schema name of the JSON form of a pattern.
+SCHEMA = "qassian.pattern/1"
+
+Value = float | Poly
+
+
+def outcome(node: int) -> Poly:
+    """The outcome of the measurement of ``node``, to use in later parameters (the label ``m<node>``).
+
+    Parameters
+    ----------
+    node
+        A measured node.
+    """
+    return ref(f"m{_checks.integer('node', node, 0)}")
+
+
+def _node(value: object) -> int:
+    return _checks.integer("node", value, 0)
+
+
+def _value(name: str, v: object) -> Value:
+    if isinstance(v, Poly):
+        return v.constant if not v.refs else v
+    return _checks.finite(name, v)
+
+
+@dataclass(frozen=True)
+class N:
+    """Prepare ``node`` squeezed by ``r`` along ``x_θ`` (the gate ``S(r, 2θ)``; ``θ = π/2`` squeezes ``p``)."""
+
+    node: int
+    r: float
+    theta: float = math.pi / 2
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "node", _node(self.node))
+        object.__setattr__(self, "r", _checks.finite("r", self.r))
+        object.__setattr__(self, "theta", _checks.finite("theta", self.theta))
+
+
+@dataclass(frozen=True)
+class E:
+    """Entangle nodes ``i`` and ``j`` with ``exp(i w q_i q_j)``."""
+
+    i: int
+    j: int
+    w: float = 1.0
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "i", _node(self.i))
+        object.__setattr__(self, "j", _node(self.j))
+        object.__setattr__(self, "w", _checks.finite("w", self.w))
+        if self.i == self.j:
+            raise InputError(f"E needs two different nodes, got {self.i} twice")
+
+
+@dataclass(frozen=True)
+class M:
+    """Apply ``e^{iαq} e^{iβq²} e^{iγq³}`` to ``node``, then measure ``p``.
+
+    The outcome, the measured ``p``, is :func:`outcome` of ``node``.
+    """
+
+    node: int
+    alpha: Value = 0.0
+    beta: Value = 0.0
+    gamma: Value = 0.0
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "node", _node(self.node))
+        for name in ("alpha", "beta", "gamma"):
+            object.__setattr__(self, name, _value(name, getattr(self, name)))
+
+
+@dataclass(frozen=True)
+class X:
+    """Shift ``node`` by ``e^{−isp}``: ``q → q + s``."""
+
+    node: int
+    s: Value = 0.0
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "node", _node(self.node))
+        object.__setattr__(self, "s", _value("s", self.s))
+
+
+@dataclass(frozen=True)
+class Z:
+    """Shift ``node`` by ``e^{itq}``: ``p → p + t``."""
+
+    node: int
+    t: Value = 0.0
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "node", _node(self.node))
+        object.__setattr__(self, "t", _value("t", self.t))
+
+
+Command = N | E | M | X | Z
+_COMMANDS = {"N": N, "E": E, "M": M, "X": X, "Z": Z}
+
+
+def _parameters(c: Command) -> tuple[Value, ...]:
+    """The parameters of ``c`` that may depend on outcomes."""
+    if isinstance(c, M):
+        return (c.alpha, c.beta, c.gamma)
+    if isinstance(c, X):
+        return (c.s,)
+    if isinstance(c, Z):
+        return (c.t,)
+    return ()
+
+
+def _refs(v: Value) -> frozenset[Ref]:
+    return v.refs if isinstance(v, Poly) else frozenset()
+
+
+def _measured_node(r: Ref) -> int | None:
+    label = r.label
+    return int(label[1:]) if label.startswith("m") and label[1:].isdigit() and not r.quadrature else None
+
+
+@dataclass(frozen=True)
+class Pattern:
+    """Commands in time order on numbered nodes; ``inputs`` start in a state given when the pattern runs.
+
+    Parameters
+    ----------
+    commands
+        ``N``, ``E``, ``M``, ``X`` and ``Z`` commands, first command first.
+    inputs
+        Input nodes (not prepared by ``N``).
+
+    Raises
+    ------
+    InputError
+        The pattern cannot run: a node prepared twice or used before its preparation, an operation on
+        a measured node, or a parameter that refers to an outcome not measured earlier.
+    """
+
+    commands: tuple[Command, ...]
+    inputs: tuple[int, ...] = ()
+    measured: tuple[int, ...] = field(init=False, repr=False)
+    outputs: tuple[int, ...] = field(init=False, repr=False)
+
+    def __init__(self, commands: Iterable[Command], inputs: Sequence[int] = ()):
+        object.__setattr__(self, "commands", tuple(commands))
+        object.__setattr__(self, "inputs", tuple(_node(n) for n in inputs))
+        self._validate()
+
+    def _validate(self) -> None:
+        if len(set(self.inputs)) != len(self.inputs):
+            raise InputError(f"inputs must be distinct, got {list(self.inputs)}")
+        live = set(self.inputs)
+        prepared = set(self.inputs)
+        measured: list[int] = []
+        for k, c in enumerate(self.commands):
+            if not isinstance(c, (N, E, M, X, Z)):
+                raise InputError(f"command {k} is not N, E, M, X or Z: {c!r}")
+            where = f"command {k} ({type(c).__name__})"
+            if isinstance(c, N):
+                if c.node in prepared:
+                    raise InputError(f"{where}: node {c.node} is an input or already prepared")
+                prepared.add(c.node)
+                live.add(c.node)
+                continue
+            nodes = (c.i, c.j) if isinstance(c, E) else (c.node,)
+            for n in nodes:
+                if n not in live:
+                    state = "measured" if n in measured else "not prepared"
+                    raise InputError(f"{where} acts on node {n}, which is {state}")
+            for v in _parameters(c):
+                for r in _refs(v):
+                    source = _measured_node(r)
+                    if source is None or source not in measured:
+                        raise InputError(f"{where} refers to outcome {r}, which no earlier measurement gives")
+            if isinstance(c, M):
+                live.discard(c.node)
+                measured.append(c.node)
+        object.__setattr__(self, "measured", tuple(measured))
+        object.__setattr__(self, "outputs", tuple(sorted(live)))
+
+    # ------------------------------------------------------------------------- views
+    @property
+    def nodes(self) -> tuple[int, ...]:
+        """Every node, sorted."""
+        return tuple(sorted(set(self.inputs) | {c.node for c in self.commands if isinstance(c, N)}))
+
+    def open_graph(self) -> OpenGraph:
+        """The open graph of the pattern: the graph of its ``E`` commands, its inputs and its outputs."""
+        return OpenGraph(self.graph(), self.inputs, self.outputs, self.nodes)
+
+    def graph(self) -> Graph:
+        """The weighted graph of the ``E`` commands on :attr:`nodes` (row ``k`` is node ``nodes[k]``)."""
+        index = {n: k for k, n in enumerate(self.nodes)}
+        weights: dict[tuple[int, int], float] = {}
+        for c in self.commands:
+            if isinstance(c, E):
+                key = (min(index[c.i], index[c.j]), max(index[c.i], index[c.j]))
+                weights[key] = weights.get(key, 0.0) + c.w
+        return Graph.from_edges(len(index), [(a, b, w) for (a, b), w in weights.items()])
+
+    @property
+    def is_standard(self) -> bool:
+        """Whether the commands are in the order N, E, M, then corrections (on output nodes only)."""
+        order = {N: 0, E: 1, M: 2, X: 3, Z: 3}
+        ranks = [order[type(c)] for c in self.commands]
+        return ranks == sorted(ranks)
+
+    def __str__(self) -> str:
+        return " ".join(_text(c) for c in self.commands)
+
+    # ------------------------------------------------------------------------- standard form
+    def standardize(self) -> Pattern:
+        """The same computation in standard form: N, E, M, then the corrections left on outputs.
+
+        Corrections on a node that is measured later are absorbed into its measurement (``M``'s
+        parameters become expressions of earlier outcomes); an ``X`` moved past an ``E`` leaves a ``Z``
+        on the other node. See the module docstring for the rules.
+        """
+        preparations: list[Command] = []
+        entanglers: list[Command] = []
+        measurements: list[Command] = []
+        pending: dict[int, list[X | Z]] = {}
+        for c in self.commands:
+            if isinstance(c, N):
+                preparations.append(c)
+            elif isinstance(c, E):
+                entanglers.append(c)
+                for a, b in ((c.i, c.j), (c.j, c.i)):
+                    shifts = [p for p in pending.get(a, []) if isinstance(p, X)]
+                    pending.setdefault(b, []).extend(Z(b, c.w * x.s) for x in shifts)
+            elif isinstance(c, M):
+                m = c
+                for p in reversed(pending.pop(c.node, [])):
+                    m = _absorb(m, p)
+                measurements.append(m)
+            else:
+                pending.setdefault(c.node, []).append(c)
+        corrections = [p for n in sorted(pending) for p in pending[n]]
+        return Pattern([*preparations, *entanglers, *measurements, *corrections], self.inputs)
+
+    # ------------------------------------------------------------------------- JSON
+    def to_dict(self) -> dict[str, Any]:
+        """The pattern as plain data (schema ``qassian.pattern/1``)."""
+        return {"schema": SCHEMA, "inputs": list(self.inputs), "commands": [_encode(c) for c in self.commands]}
+
+    def to_json(self, indent: int | None = 2) -> str:
+        """The pattern as JSON text."""
+        return json.dumps(self.to_dict(), indent=indent)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Pattern:
+        """Read a pattern written by :meth:`to_dict`.
+
+        Raises
+        ------
+        InputError
+            The schema is not ``qassian.pattern/1`` or a command is malformed.
+        """
+        if not isinstance(data, dict) or data.get("schema") != SCHEMA:
+            raise InputError(f"not a {SCHEMA} pattern")
+        try:
+            return cls([_decode(c) for c in data["commands"]], data.get("inputs", []))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise InputError(f"malformed {SCHEMA} pattern: {exc}") from exc
+
+    @classmethod
+    def from_json(cls, text: str) -> Pattern:
+        """Read a pattern written by :meth:`to_json`."""
+        try:
+            return cls.from_dict(json.loads(text))
+        except json.JSONDecodeError as exc:
+            raise InputError(f"not JSON: {exc}") from exc
+
+
+def _absorb(m: M, p: X | Z) -> M:
+    """``p`` (a shift that happens just before ``m``, on the same node) folded into the measurement."""
+    if isinstance(p, Z):
+        return replace(m, alpha=m.alpha + p.t)
+    s = p.s
+    return replace(m, alpha=m.alpha + 2 * m.beta * s + 3 * m.gamma * s * s, beta=m.beta + 3 * m.gamma * s)
+
+
+def _num(v: Value) -> str:
+    return str(v) if isinstance(v, Poly) else f"{v:g}"
+
+
+def _text(c: Command) -> str:
+    if isinstance(c, N):
+        theta = "" if c.theta == math.pi / 2 else f", θ={c.theta:g}"
+        return f"N{c.node}(r={c.r:g}{theta})"
+    if isinstance(c, E):
+        return f"E{c.i},{c.j}" + ("" if c.w == 1.0 else f"(w={c.w:g})")
+    if isinstance(c, M):
+        args = [f"{k}={_num(getattr(c, k))}" for k in ("alpha", "beta", "gamma") if getattr(c, k) != 0.0]
+        return f"M{c.node}" + (f"({', '.join(args)})" if args else "")
+    if isinstance(c, X):
+        return f"X{c.node}({_num(c.s)})"
+    return f"Z{c.node}({_num(c.t)})"
+
+
+def _encode(c: Command) -> dict[str, Any]:
+    def enc(v: object) -> object:
+        return {"poly": v.to_json()} if isinstance(v, Poly) else v
+
+    fields = {k: enc(v) for k, v in vars(c).items()}
+    return {type(c).__name__: fields}
+
+
+def _decode(data: dict[str, Any]) -> Command:
+    if not isinstance(data, dict) or len(data) != 1:
+        raise InputError(f"a command is a one-key object, got {data!r}")
+    ((name, fields),) = data.items()
+    if name not in _COMMANDS:
+        raise InputError(f"unknown command {name!r}")
+
+    def dec(v: object) -> object:
+        return Poly.from_json(v["poly"]) if isinstance(v, dict) and "poly" in v else v
+
+    command: Command = _COMMANDS[name](**{k: dec(v) for k, v in fields.items()})
+    return command

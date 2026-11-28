@@ -28,8 +28,8 @@ TEXT_COLOURS = {role: _rgb(colour) for role, colour in TEXT.items()}
 
 _SPECIAL = {"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "#": r"\#", "$": r"\$", "%": r"\%", "&": r"\&",
             "_": r"\_", "^": r"\^{}", "~": r"\~{}"}  # fmt: skip
-_MATH = {"⟩": r"\rangle", "φ": r"\varphi", "θ": r"\theta", "α": r"\alpha", "η": r"\eta", "κ": r"\kappa",
-         "σ": r"\sigma", "→": r"\to", "²": r"^2", "·": r"\cdot"}  # fmt: skip
+_MATH = {"⟩": r"\rangle", "φ": r"\varphi", "θ": r"\theta", "α": r"\alpha", "β": r"\beta", "γ": r"\gamma",
+         "η": r"\eta", "κ": r"\kappa", "σ": r"\sigma", "→": r"\to", "²": r"^2", "·": r"\cdot"}  # fmt: skip
 
 
 def latex_text(text: str) -> str:
@@ -81,7 +81,7 @@ def _shape(s: Shape) -> str:
         return f"\\draw[{style}, line width=0.6pt] {path} -- cycle;"
     anchor = {"middle": "", "start": ", anchor=west", "end": ", anchor=east"}[s.anchor]
     colour = f", text={TEXT_COLOURS[s.role]}" if s.role in TEXT_COLOURS else ""
-    size = r"\tiny" if s.role in ("weight", "loop", "classical") else r"\scriptsize"
+    size = r"\tiny" if s.role in ("weight", "loop", "classical", "setting") else r"\scriptsize"
     return f"\\node[inner sep=0pt, font={size}{anchor}{colour}] at {_p(s.x, s.y)} {{{latex_text(s.text)}}};"
 
 

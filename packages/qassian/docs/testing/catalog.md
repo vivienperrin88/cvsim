@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **601 test functions** in 32 modules,
-**1044 cases** with their parametrisations (Hypothesis tests count
+The suite has **642 test functions** in 34 modules,
+**1113 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -37,8 +37,9 @@ Columns of the tables:
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
-| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 22 (44) | 0 (0) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 50 (118) | 0 (0) |
+| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 25 (50) | 0 (0) |
+| `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 26 (42) | 10 (18) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (121) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -189,6 +190,26 @@ Contract: qassian.gaussian.ops against qttlind.gaussian.ops (decision D2).
 | `test_single_and_two_mode_gates` | Displacement, rotation, squeezing, beam splitter and two-mode squeezing applied to chosen modes of a random state: same moments as qttlind. | qttlind, property | — | 1 |
 | `test_interferometer_and_symplectic` | A random interferometer on all modes and a random symplectic matrix on a subset of modes in reversed order: same moments as qttlind. | qttlind, property | — | 1 |
 | `test_clements_mesh_runs_on_qttlind` | qassian's mesh, executed gate by gate with qttlind's rotate/beamsplitter, equals the interferometer. | qttlind, property | — | 1 |
+
+(contract-test-contract-patterns)=
+## `contract/test_contract_patterns.py`
+
+Contract: S15 patterns against qlustrix (main commit 11fac38, its MrMustard 1.0 backend).
+
+10 test functions, 18 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_preparation` | `N(1, r, θ)` next to an untouched input: qlustrix's `squeezing_ratio = r` and `squeezing_angle = θ`. | — | `TOL` | 4 |
+| `test_edge` | `E(0, 1, w)` after a squeezed node: qlustrix's `E((0, 1), weight=w)` is `exp(+i w q0 q1)`. | — | `TOL` | 3 |
+| `test_wire` | The wire at finite squeezing: the measurement of `p` and the `X` correction `−m0/w`. | — | `TOL` | 3 |
+| `test_chain` | Three wires (`α = β = 0`): each correction uses the outcome of the step before. | — | `TOL` | 1 |
+| `test_cz_gadget` | The CZ gadget: `X` and `Z` corrections on both outputs, with their domains. | — | `TOL` | 2 |
+| `test_z_correction_and_standard_form` | A standard form with a `Z` correction on an output: the same state on both libraries. | — | `TOL` | 1 |
+| `test_a_wrong_outcome_sign_is_detected` | Control: qassian's state for the outcome `−m` instead of `m` has a fidelity far from 1. | — | — | 1 |
+| `test_measurement_alpha` | `M(0, α)` shifts `p` by `α` before the measurement; qlustrix measures as if `α = 0`. | xfail | `TOL` | 1 |
+| `test_measurement_beta` | `M(0, 0, β)` applies `e^{iβq²}` (`p → p + 2βq`) before the measurement. | xfail | `TOL` | 1 |
+| `test_measurement_beta_is_applied_twice_by_qlustrix` | The diagnosis of the `β` issue: qlustrix's output for `β` is qassian's for `2β`. | — | `TOL` | 1 |
 
 (contract-test-contract-photon)=
 ## `contract/test_contract_photon.py`
@@ -569,7 +590,7 @@ qassian.mbqc (S14): graphs, graph states, nullifiers, graph rules and witnesses.
 
 Architecture guards: each check is first shown to catch synthetic violations, then run on qassian.
 
-23 test functions, 58 cases.
+25 test functions, 61 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -582,6 +603,8 @@ Architecture guards: each check is first shown to catch synthetic violations, th
 | `TestQttlindConfinement.test_flags_outside_backends` | An import of qttlind outside qassian.backends is reported, in a subpackage and in the package root. | — | — | 1 |
 | `TestQttlindConfinement.test_accepts_in_backends` | An import of qttlind inside qassian.backends is accepted. | — | — | 1 |
 | `TestQttlindConfinement.test_qassian_imports_without_qttlind` | Every module except the qttlind adapters imports in an interpreter where qttlind is absent. | — | — | 1 |
+| `TestReferenceConfinement.test_qlustrix_only_in_its_bridge` | qlustrix (GPL-3.0) is imported by no module of qassian and by no test but its bridge (D13). | — | — | 1 |
+| `TestReferenceConfinement.test_bridges_do_not_import_qassian` | A bridge runs in its library's environment, where qassian is absent. | — | — | 2 |
 | `TestLapackSeam.test_flags` | Every way to reach numpy.linalg, scipy.linalg or scipy.sparse.linalg outside the seam is reported: attribute access, from-imports and aliases. | — | — | 9 |
 | `TestLapackSeam.test_allowed_homes` | qassian.core.linalg and the oracles may call LAPACK directly. | — | — | 2 |
 | `TestLapackSeam.test_accepts_plain_numpy` | NumPy calls that are not linear algebra, and calls through qassian.core.linalg, are accepted. | — | — | 1 |
@@ -799,6 +822,42 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestErrors.test_every_class_is_exported` | Every exception and warning class of qassian.errors is listed in its __all__. | — | — | 1 |
 | `test_doctests` | Run a module's docstring examples (each module listed here must have some). | — | — | 6 |
 
+(test-patterns)=
+## `test_patterns.py`
+
+qassian.mbqc (S15): patterns, open graphs, the standard form, the ideal lowering and the gadgets.
+
+26 test functions, 42 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_commands_validate_their_parameters` | Commands reject what has no meaning: a negative node, one node for an edge, non-finite values. | — | — | 1 |
+| `test_pattern_rejects_what_cannot_run` | A pattern is validated in time order: every node live when used, every outcome measured before. | — | — | 8 |
+| `test_pattern_rejects_repeated_inputs` | Inputs are distinct nodes. | — | — | 1 |
+| `test_pattern_records_nodes_measured_and_outputs` | The views of a chain: every node, the measured ones in time order, the outputs sorted. | — | — | 1 |
+| `test_graph_sums_the_weights_of_repeated_edges` | Two `E` on the same pair compose: `exp(i w1 q q') exp(i w2 q q') = exp(i (w1 + w2) q q')`. | — | — | 1 |
+| `test_open_graph_of_a_pattern` | The open graph keeps the node labels, the inputs, the outputs, and which nodes are measured. | — | — | 1 |
+| `test_open_graph_rejects_bad_labels` | Labels must name distinct nodes of the graph. | — | — | 1 |
+| `test_wire_matches_its_exact_finite_squeezing_state` | The wire at finite `r`, against its closed form (derived here, exact for any input). | — | — | 3 |
+| `test_ideal_wire_teleports_a_non_gaussian_wavefunction` | `r → ∞`: the output wavefunction is `√w φ̃(−w q)`, `φ = U(α, β)ψ` (derivation below). | oracle | `atol=1e-10`, `rtol=0` | 1 |
+| `test_fock_oracle_operators_are_the_symplectic_maps_used` | The Fock operators of the previous test are the gates of `wire_map` (Heisenberg maps). | oracle | `atol=1e-08`, `rtol=0` | 1 |
+| `test_chain_tends_to_the_product_of_its_steps_as_exp_minus_2r` | A chain of three wires: the error to `T₂ T₁ T₀` falls by `e²` per unit of `r`. | — | — | 1 |
+| `test_cz_gadget_tends_to_a_logical_cz_as_exp_minus_2r` | The CZ gadget implements `CZ(g) (S(ln w) F)^{⊗2}` on two inputs, error falling as `e^{−2r}`. | — | — | 1 |
+| `test_cz_gadget_without_its_z_corrections_is_wrong` | The `Z` corrections that an `X` leaves across the output edge are needed (a control test). | — | — | 1 |
+| `test_gadgets_reject_a_zero_weight_and_an_empty_chain` | The corrections divide by the edge weight; a chain needs a step. | — | — | 1 |
+| `test_ideal_maps_of_the_gadgets` | `wire_map`, `chain_map` and `cz_map` are the maps derived in this file (checked above by the Fock oracle and the ideal limits). | — | — | 1 |
+| `test_wire_with_a_negative_weight_tends_to_its_map` | `w < 0`: `D(w)` is `q → q/w`, `p → wp` (a squeezer times `R(π)`); the wire tends to it. | — | — | 1 |
+| `test_fidelity_to_the_ideal_output` | `1 − F` of the wire for a fixed outcome falls as `e^{−4r}`; the ideal state has fidelity 1. | — | — | 1 |
+| `test_standard_form_of_a_chain_absorbs_corrections_into_later_measurements` | A chain is not standard; its standard form is, and ends with corrections on the output only. | — | `TOL` | 1 |
+| `test_standard_form_gives_the_same_state_for_the_same_outcomes` | A pattern with corrections everywhere and its standard form: the same output state. | — | — | 3 |
+| `test_cubic_rule_of_the_standard_form_is_a_polynomial_identity` | `X(s)` then `M^{α,β,γ}` measures with `U(q + s)`: the new parameters, up to a constant. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_text_of_a_pattern` | `str` lists the commands, omitting default parameters. | — | — | 1 |
+| `test_json_round_trip` | `to_json` then `from_json` gives back an equal pattern, expressions included. | — | — | 1 |
+| `test_json_errors` | Malformed JSON is refused with the reason. | — | — | 6 |
+| `test_lowering_maps_each_command_to_operations` | N → Squeezed(r, 2θ), E → CZ(w), M → Z(α) P(2β) Homodyne(π/2), X and Z → shifts; modes `n<node>`. | — | — | 1 |
+| `test_lowering_measures_p_and_reports_it` | `M` of a node in a known state: the outcomes have the mean `⟨p⟩ + α` and the variance of `p`. | — | — | 1 |
+| `test_lowering_refuses_cubic_measurements_and_bad_inputs` | `γ ≠ 0` has no Gaussian lowering (S32); inputs act on input nodes only, without measuring. | — | — | 1 |
+
 (test-photon)=
 ## `test_photon.py`
 
@@ -937,7 +996,7 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 
 qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 
-22 test functions, 44 cases.
+25 test functions, 50 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -955,9 +1014,12 @@ qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 | `TestGraph.test_given_positions_are_kept` | Given positions are only translated: distances between nodes are those given. | — | `atol=1e-06`, `rtol=0` | 1 |
 | `TestGraph.test_layouts` | Grid, line and circle layouts have their closed forms, neighbours SPACING apart; the spectral layout is deterministic, falls back to the circle for a complete or disconnected graph, and gives distinct nodes. | — | `abs=1e-12`, `atol=1e-12`, `atol=1e-15`, `rtol=0` | 1 |
 | `TestGraph.test_weight_text` | Weights with three significant digits, imaginary parts written with i. | — | — | 1 |
-| `TestRenderers.test_reference_files` | SVG, TikZ and text output equal the committed reference files byte for byte. | — | — | 3 |
-| `TestRenderers.test_guide_images_are_the_reference_files` | The pictures of the guide page are copies of the reference files, so they cannot go stale. | — | — | 3 |
-| `TestRenderers.test_svg_is_valid_and_complete` | The SVG parses as XML, has the scene's size, and one element per shape (two for a double line). | — | — | 3 |
+| `TestPattern.test_inputs_outputs_and_measurements` | One node per pattern node with its own number, a square per input, a second ring per output, one line per measurement in time order (`p` when every parameter is zero). | — | — | 1 |
+| `TestPattern.test_layered_layout_reads_from_inputs_to_outputs` | A chain lies on one row; the CZ gadget is a square, inputs in column 0 and outputs in column 1. | — | `atol=1e-15`, `rtol=0` | 1 |
+| `TestPattern.test_pattern_drawings_keep_the_other_drawings_unchanged` | The pattern rules enter the SVG style only for patterns; positions are given in node order. | — | — | 1 |
+| `TestRenderers.test_reference_files` | SVG, TikZ and text output equal the committed reference files byte for byte. | — | — | 4 |
+| `TestRenderers.test_guide_images_are_the_reference_files` | The pictures of the guide page are copies of the reference files, so they cannot go stale. | — | — | 4 |
+| `TestRenderers.test_svg_is_valid_and_complete` | The SVG parses as XML, has the scene's size, and one element per shape (two for a double line). | — | — | 4 |
 | `TestRenderers.test_tikz_text_and_compilation` | Labels are escaped for pdfLaTeX; the pictures compile in a minimal document. | — | — | 1 |
 | `TestRenderers.test_matplotlib_draws_one_artist_per_shape` | The matplotlib axes holds one patch per box, circle and polygon, one line per line (two for a double line) and one text per label; the drawing saves as PNG and PDF. | — | — | 1 |
 | `TestRenderers.test_importing_viz_does_not_import_matplotlib` | matplotlib is an optional extra: importing qassian.viz and drawing to SVG leaves it unimported. | — | — | 1 |

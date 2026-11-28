@@ -33,3 +33,8 @@ jupyter_execute/
 # Local assistant files: kept on each machine, never committed
 CLAUDE.md
 .claude/
+
+# Local files of the owner at the repository root, never committed
+claude-memory-2026-11-25.zip
+course_review.pdf
+cvmbqc_ch01-06.pdf

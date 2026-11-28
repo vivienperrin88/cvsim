@@ -51,8 +51,9 @@ jobs:
         run: uv run pytest --cov ${{ github.event_name == 'schedule' && '--runslow' || '' }}
 
   reference-baselines:
-    # qassian against The Walrus (in the main environment) and MrMustard (its own environment):
-    # every session's Gaussian / CV features are compared with both (CONTRIBUTING.md).
+    # qassian against The Walrus (in the main environment), MrMustard and qlustrix (their own
+    # environments; qlustrix, GPL-3.0, only as a separate process): every session's Gaussian / CV
+    # features are compared with them (CONTRIBUTING.md).
     needs: lint
     runs-on: ubuntu-latest
     defaults:
@@ -71,11 +72,11 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .reference-envs
-          key: reference-envs-mrmustard-0.7.3-${{ runner.os }}
+          key: reference-envs-mrmustard-0.7.3-qlustrix-11fac38-mm1.0.0a1-${{ runner.os }}
       - run: PYTHON311=python3.11 tools/setup_reference_envs.sh
-      - name: Contract tests against The Walrus and MrMustard (no skips allowed)
+      - name: Contract tests against The Walrus, MrMustard and qlustrix (no skips allowed)
         shell: bash
-        run: uv run pytest tests/contract -m "thewalrus or mrmustard" -v -rs -p no:cacheprovider | tee baseline.log && ! grep -q SKIPPED baseline.log
+        run: uv run pytest tests/contract -m "thewalrus or mrmustard or qlustrix" -v -rs -p no:cacheprovider | tee baseline.log && ! grep -q SKIPPED baseline.log
 
   docs:
     needs: lint

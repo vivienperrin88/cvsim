@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="172.32" height="224.16" viewBox="0 0 172.32 224.16">
+<style>
+.wire{stroke:#6b6a64;stroke-width:1.2;fill:none}
+.classical{stroke:#eb6834;stroke-width:1;fill:none}
+.prepare{stroke:#2a78d6;stroke-width:1.2;fill:#eaf2fc}
+.gate{stroke:#2a78d6;stroke-width:1.2;fill:#eaf2fc}
+.gate.dot{fill:#2a78d6}
+.channel{stroke:#898781;stroke-width:1.2;fill:#f4f3ef;stroke-dasharray:4 3}
+.measure{stroke:#1baf7a;stroke-width:1.2;fill:#e6f6ef}
+.node{stroke:#2a78d6;stroke-width:1.4;fill:#eaf2fc}
+.edge{stroke:#2a78d6;stroke-width:1.4;fill:none}
+.loop{stroke:#eb6834;stroke-width:1.2;fill:none}
+text{font-family:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;font-size:12px;fill:#0b0b0b;
+ dominant-baseline:central}
+text.mode{fill:#6b6a64}
+text.weight{fill:#2a78d6;font-size:11px}
+text.loop{fill:#eb6834;font-size:11px;stroke:none}
+text.classical{fill:#eb6834;font-size:11px;stroke:none}
+.input{stroke:#2a78d6;stroke-width:1.2;fill:none}
+.output{stroke:#2a78d6;stroke-width:1.2;fill:none}
+text.setting{fill:#1baf7a;font-size:11px;stroke:none}
+</style>
+<line class="edge" x1="52.80" y1="52.80" x2="120.00" y2="52.80"/>
+<text class="weight" x="86.40" y="61.44" text-anchor="middle">1</text>
+<line class="edge" x1="52.80" y1="120.00" x2="120.00" y2="120.00"/>
+<text class="weight" x="86.40" y="128.64" text-anchor="middle">1</text>
+<line class="edge" x1="120.00" y1="52.80" x2="120.00" y2="120.00"/>
+<text class="weight" x="111.36" y="86.40" text-anchor="middle">0.7</text>
+<circle class="node" cx="52.80" cy="52.80" r="10.56"/>
+<text class="label" x="52.80" y="52.80" text-anchor="middle">0</text>
+<circle class="node" cx="52.80" cy="120.00" r="10.56"/>
+<text class="label" x="52.80" y="120.00" text-anchor="middle">1</text>
+<circle class="node" cx="120.00" cy="52.80" r="10.56"/>
+<text class="label" x="120.00" y="52.80" text-anchor="middle">2</text>
+<circle class="node" cx="120.00" cy="120.00" r="10.56"/>
+<text class="label" x="120.00" y="120.00" text-anchor="middle">3</text>
+<text class="setting" x="42.24" y="159.36" text-anchor="start">M0: p</text>
+<text class="setting" x="42.24" y="178.56" text-anchor="start">M1: p</text>
+<rect class="input" x="38.40" y="38.40" width="28.80" height="28.80" rx="3"/>
+<rect class="input" x="38.40" y="105.60" width="28.80" height="28.80" rx="3"/>
+<circle class="output" cx="120.00" cy="52.80" r="13.92"/>
+<circle class="output" cx="120.00" cy="120.00" r="13.92"/>
+</svg>

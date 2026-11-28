@@ -77,6 +77,11 @@ def _graph(scene: Scene) -> str:
         lines.append("weights: " + ", ".join(f"{a}-{b} {w}" for (a, b), w in zip(edges, weights, strict=True)))
     if loops:
         lines.append("self-loops: " + ", ".join(f"{t.owner} {t.text}" for t in loops))
+    for role, name in (("input", "inputs"), ("output", "outputs")):
+        marked = sorted(s.owner for s in scene.with_role(role) if s.owner is not None)
+        if marked:
+            lines.append(f"{name}: " + ", ".join(str(n) for n in marked))
+    lines += [t.text for t in scene.with_role("setting") if isinstance(t, Text)]
     return "\n".join(lines) + "\n"
 
 

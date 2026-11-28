@@ -6,20 +6,24 @@ Each function returns an ``N x 2`` array of ``(x, y)`` positions in units, ``y``
 (Hall 1970; Koren 2005, cited from memory), with the signs fixed so that the result does not depend
 on LAPACK's choices; it falls back to :func:`circle` when the layout is not unique (a disconnected graph, or a third
 eigenvalue equal to the fourth, as for a complete graph) or when two nodes would come too close.
+:func:`layered` places nodes in columns by their distance from given roots (the default for patterns).
 """
 
 from __future__ import annotations
 
 import math
+from collections import deque
+from collections.abc import Sequence
 
 import numpy as np
 
 from ..core import _checks
 from ..core import linalg as la
 from ..core._types import FloatArray
+from ..errors import InputError
 from ..mbqc import Graph
 
-__all__ = ["SPACING", "circle", "grid", "line", "spectral"]
+__all__ = ["SPACING", "circle", "grid", "layered", "line", "spectral"]
 
 SPACING = 1.4  # distance between neighbouring nodes of the regular layouts, in units
 
@@ -96,3 +100,61 @@ def spectral(graph: Graph) -> FloatArray:
     if min(gaps) < 0.15 * spread / math.sqrt(n):
         return circle(n)
     return xy * (SPACING / min(gaps))
+
+
+def layered(graph: Graph, roots: Sequence[int]) -> FloatArray:
+    """Columns by distance from ``roots``, left to right; within a column, by the row of the parent.
+
+    Column ``c`` holds the nodes at graph distance ``c`` from the nearest root (a breadth-first
+    search). A node keeps the row of its first parent when that row is free in its column, and
+    otherwise takes the next free row below; roots take rows ``0, 1, …`` in the order given. Nodes
+    that no root reaches start new searches, from the lowest-numbered one. For a pattern the roots
+    are its inputs: a wire, a chain or a gadget reads from inputs (left) to outputs (right).
+
+    Parameters
+    ----------
+    graph
+        Any graph (edges of any weight count).
+    roots
+        Nodes of column 0, in row order.
+
+    Raises
+    ------
+    InputError
+        A root is not a node of the graph, or is repeated.
+    """
+    n = graph.num_nodes
+    order = [_checks.integer("root", r, 0) for r in roots]
+    if len(set(order)) != len(order) or any(r >= n for r in order):
+        raise InputError(f"roots must be distinct nodes among 0 … {n - 1}, got {list(roots)}")
+    column: dict[int, int] = {}
+    row: dict[int, int] = {}
+    used: dict[int, set[int]] = {}
+
+    def place(node: int, col: int, wanted_row: int) -> None:
+        column[node] = col
+        row[node] = _free_row(used.setdefault(col, set()), wanted_row)
+
+    for k, r in enumerate(order):
+        place(r, 0, k)
+    queue = deque(order)
+    while len(column) < n:
+        if not queue:  # a part of the graph no root reaches: start again from its first node
+            start = min(j for j in range(n) if j not in column)
+            place(start, 0, 0)
+            queue.append(start)
+        j = queue.popleft()
+        for k in sorted(graph.neighbours(j)):
+            if k not in column:
+                place(k, column[j] + 1, row[j])
+                queue.append(k)
+    return np.array([[SPACING * column[j], SPACING * row[j]] for j in range(n)], dtype=float)
+
+
+def _free_row(taken: set[int], wanted: int) -> int:
+    """The first row from ``wanted`` down that is free, marked as taken."""
+    r = wanted
+    while r in taken:
+        r += 1
+    taken.add(r)
+    return r

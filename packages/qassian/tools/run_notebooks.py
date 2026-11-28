@@ -36,6 +36,27 @@ assert not _bad, f"checks failed: {_bad}"
 """
 
 
+def merge_adjacent_streams(nb: nbformat.NotebookNode) -> None:
+    """Join consecutive stream outputs of the same name (stdout, stderr) into one, in place.
+
+    The kernel sends what a cell prints every 0.2 s, so a cell that computes for longer between two
+    prints (or is stalled on a loaded machine) gives two outputs instead of one. Joining them makes
+    the saved file independent of timing. Outputs separated by a figure stay apart, in their order
+    (nbclient's ``coalesce_streams`` would move them before the figure).
+    """
+    for cell in nb.cells:
+        if cell.cell_type != "code":
+            continue
+        merged: list[nbformat.NotebookNode] = []
+        for out in cell.outputs:
+            prev = merged[-1] if merged else None
+            if prev is not None and out.output_type == prev.output_type == "stream" and out.name == prev.name:
+                prev.text += out.text
+            else:
+                merged.append(out)
+        cell.outputs = merged
+
+
 def run(path: Path, timeout: int, write: bool) -> tuple[bool, float, str]:
     committed = path.read_text(encoding="utf-8")
     nb = nbformat.read(path, as_version=4)
@@ -61,6 +82,7 @@ def run(path: Path, timeout: int, write: bool) -> tuple[bool, float, str]:
         if out.get("name") == "stdout" and "QASSIAN_CHECKS" in out.get("text", ""):
             summary = out["text"].strip()
     nb.cells.pop()  # never save the probe
+    merge_adjacent_streams(nb)
     if write and ok:
         nbformat.write(nb, path)
     elif ok and nbformat.writes(nb) + "\n" != committed:
@@ -81,6 +103,9 @@ def main() -> int:
     if args.prefixes:
         paths = [p for p in paths if any(p.name.startswith(x) for x in args.prefixes)]
     os.environ.setdefault("OMP_NUM_THREADS", "1")
+    # the kernel inherits this environment: an MPLBACKEND set in the shell (e.g. Agg) would replace
+    # the inline figures by warnings, so the backend is fixed here
+    os.environ["MPLBACKEND"] = "module://matplotlib_inline.backend_inline"
     failed = 0
     for p in paths:
         ok, dt, info = run(p, args.timeout, write=not args.check)

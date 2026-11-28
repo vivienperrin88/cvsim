@@ -26,7 +26,9 @@ SHAPES: dict[str, tuple[str, str | None]] = {
     "node": (BLUE, BLUE_FILL),
     "edge": (BLUE, None),
     "loop": (ORANGE, None),
+    "input": (BLUE, None),
+    "output": (BLUE, None),
 }
 
 #: Colour of text per role; text of any other role is ``INK``.
-TEXT: dict[str, str] = {"mode": WIRE, "weight": BLUE, "loop": ORANGE, "classical": ORANGE}
+TEXT: dict[str, str] = {"mode": WIRE, "weight": BLUE, "loop": ORANGE, "classical": ORANGE, "setting": AQUA}

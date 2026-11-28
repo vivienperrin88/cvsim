@@ -102,6 +102,40 @@ nodes are 1.4 units apart. The layout is not unique when the graph is disconnect
 returns the circle, and it also does when two nodes would nearly coincide (two leaves of the same
 node, for instance).
 
+\section{The pattern view}
+\label{sec:pattern-view}
+
+A pattern (\cref{ch:patterns}) is drawn as the graph of its $E$ commands, with the pattern's own node
+numbers. An input node is boxed in a square, an output node has a double ring, and the measurements
+are listed below the graph in time order, one line each: \code{M2: p} for a plain measurement of $p$,
+otherwise the parameters that are not zero, expressions included (\cref{fig:cz-drawing,fig:chain-drawing}).
+The settings are listed rather than written under their nodes because the settings of a standard form
+are expressions of earlier outcomes, too long to sit between neighbours.
+
+\paragraph{Layered layout.} The default places the inputs in column 0, in the order given, and every
+other node one column further than its nearest input (\cref{alg:layered}); a wire or a chain then
+reads from left to right, and the CZ gadget is a square. Graphix draws open graphs in columns by flow
+order; the flow-based layout comes with flows (S16).
+
+\begin{algorithm}[ht]
+\caption{\code{viz.layouts.layered(graph, roots)}}
+\label{alg:layered}
+\begin{algorithmic}[1]
+\Require graph on $N$ nodes, distinct roots $\rho_1, \dots, \rho_k$
+\State column$[\rho_i] \gets 0$, row$[\rho_i] \gets i - 1$; queue $\gets (\rho_1, \dots, \rho_k)$
+\While{some node has no column}
+  \If{the queue is empty} start it with the lowest-numbered unplaced node, column 0, first free row \EndIf
+  \For{$j$ taken from the queue, in order (breadth first)}
+    \For{each neighbour $k$ of $j$ without a column, in increasing order}
+      \State column$[k] \gets$ column$[j] + 1$; row$[k] \gets$ first free row of that column from row$[j]$ down
+      \State append $k$ to the queue
+    \EndFor
+  \EndFor
+\EndWhile
+\Ensure positions $(1.4\,\text{column}, 1.4\,\text{row})$ \Comment{cost $O(N + \lvert E\rvert)$ plus the row search}
+\end{algorithmic}
+\end{algorithm}
+
 \section{Verification}
 
 \code{tests/test_viz.py} checks, on a program that uses every registered operation and on the
@@ -110,7 +144,9 @@ on each mode, covering its modes, without overlap in a column; feed-forward line
 target with the outcome label; no wire after a measurement until a new preparation; every shape
 inside the canvas; the text rendering showing each operation on each of its modes. For graphs: one
 node, edge and self-loop per entry of the matrix, given positions kept, the layouts' closed forms and
-the fallbacks. The renderers: SVG parses as XML with one element per shape, Ti\emph{k}Z compiles
+the fallbacks. For patterns: the node numbers, one square per input, one ring per output, one
+line per measurement in time order, the layered layout's closed forms, and every other drawing
+unchanged (the pattern's style rules are written only into pattern drawings). The renderers: SVG parses as XML with one element per shape, Ti\emph{k}Z compiles
 with pdfLaTeX, matplotlib creates one artist per shape, and SVG, Ti\emph{k}Z and text equal reference
 files byte for byte. The pictures of this chapter are themselves checked by structure before the
 book is built.
@@ -128,8 +164,8 @@ part, or a thresholded matrix, to see the cluster.
 \end{pitfall}
 
 \begin{planned}
-Patterns and flows in the graph view, in graphix's layered style (S15, S16); an interactive view
-that steps through a pattern (S18); the platform view of compiled jobs (V2).
+Flows and their correction arrows in the graph view (S16); an interactive view that steps through
+a pattern (S18); the platform view of compiled jobs (V2).
 \end{planned}
 
 \booklisting{12_drawings.py}{Drawing a program and a graph, and reading the drawings by

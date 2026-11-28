@@ -45,7 +45,8 @@ KNOWN_FEATURES: frozenset[str] = frozenset(
         "execution",  # S13 (shots, outcome policies, backend registry)
         "graphs",  # S14
         "visualisation",  # V1 (scene, renderers, circuit and graph views)
-        "mbqc",  # S15-S16 (patterns, open graphs, CV flow)
+        "patterns",  # S15 (commands, open graphs, standard form, ideal lowering, gadgets)
+        "cv_flow",  # S16
         "circuits",  # S17 (circuits, transpilation, Gaussian map of a pattern)
         "qubit",  # Q1
         "qubit_mbqc",  # Q2-Q4, Q6 (patterns, flows, Pauli preprocessing, noise)
@@ -87,6 +88,7 @@ _implemented: set[str] = {
     "execution",
     "graphs",
     "visualisation",
+    "patterns",
 }
 
 FEATURES: frozenset[str] = frozenset(_implemented)

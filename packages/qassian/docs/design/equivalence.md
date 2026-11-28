@@ -1,6 +1,6 @@
-# Equivalence report: qassian against qttlind, The Walrus and MrMustard
+# Equivalence report: qassian against qttlind, The Walrus, MrMustard and qlustrix
 
-Updated every session (CONTRIBUTING.md, "Reference baselines"); state after V1.
+Updated every session (CONTRIBUTING.md, "Reference baselines"); state after S15.
 
 qassian is compared with three independent implementations:
 
@@ -11,6 +11,10 @@ qassian is compared with three independent implementations:
 * **MrMustard 0.7.3** (marker `mrmustard`, own environment built by
   `tools/setup_reference_envs.sh`, ħ = 2): reached through `tests/reference/mrmustard_bridge.py`,
   because it pins NumPy < 2.
+* **qlustrix** (main commit `11fac38`, marker `qlustrix`, own environment with MrMustard 1.0.0a1,
+  ħ = 1): CV measurement patterns. It is GPL-3.0, so it runs only as a separate process through
+  `tests/reference/qlustrix_bridge.py`, which uses its public API; none of its source is read into
+  qassian (decision D13; `tests/test_guards.py` checks that nothing else imports it).
 
 When two of them disagree, the Fock oracle (`qassian.reference`) or a closed form decides. A
 confirmed upstream error is kept as an `xfail(strict=True)` test naming it, so that a fix upstream
@@ -54,7 +58,8 @@ mixed, squeezed up to `r = 1` per mode.
 
 Test files: `test_contract_{conventions,states,ops,channels,measure}.py` (qttlind),
 `test_contract_thewalrus.py` and `test_contract_thewalrus_gaussian.py` (The Walrus),
-`test_contract_mrmustard.py` (MrMustard), `test_contract_graphs.py` (both, S14).
+`test_contract_mrmustard.py` (MrMustard), `test_contract_graphs.py` (both, S14),
+`test_contract_patterns.py` (qlustrix, S15).
 
 ## Upstream issues found
 
@@ -69,6 +74,8 @@ Each is reproduced by a test; qassian's value is confirmed by the Fock oracle or
 | MrMustard 0.7.3 | `Measurement.__lshift__` never returns its result and then fails building its error message | `detector << state` raises `AttributeError`; `detector.primal(state)` works | read in the source and reproduced by hand; the bridge uses `primal` |
 | MrMustard 0.7.3 | `ThresholdDetector` with dark clicks builds `P(no click | n) = (1 − η)ⁿ − p_dark` instead of `(1 − η)ⁿ (1 − p_dark)` | right for `n = 0`, wrong for `n ≥ 1`: click probabilities off by up to 0.02 for `p_dark = 0.05`; its numbers are reproduced exactly by that kernel on qassian's photon statistics | `test_mrmustard_threshold_dark_counts` (xfail), `test_mrmustard_threshold_dark_formula_reproduced` |
 | MrMustard 0.7.3 | `PNRDetector` always convolves with the dark-count prior, implemented only in the TensorFlow math backend | `PNRDetector` fails on the default NumPy backend even with `dark_counts = 0` | the bridge runs a second process on the TensorFlow backend |
+| qlustrix `11fac38` | `MRMustardBackend` ignores `α` of `M(node, α, β, γ)` | the measured quadrature is `p` instead of `p + α`: the outcomes for `α = 3` have mean 0.07 ± 0.18 where 3.07 is expected, and a wire with `α = 0.7` reaches fidelity 0.78 with the right output | `test_measurement_alpha` (xfail) |
+| qlustrix `11fac38` | `MRMustardBackend` applies `β` of `M` as `p → p + 4βq`; `e^{iβq²}`, as its documentation and its own CV-MX rule write it, gives `p → p + 2βq` (MrMustard 1.0's `Pgate(s)` is `p → p + sq`, checked) | a wire with `β = 0.3` reaches fidelity 0.96 with the right output, and fidelity 1 with qassian's output for `2β` | `test_measurement_beta` (xfail), `test_measurement_beta_is_applied_twice_by_qlustrix` |
 | The Walrus 0.22 | `reduced_gaussian` returns the state unchanged when every mode is listed | `reduced_gaussian(…, [1, 0])` does not reorder; qassian's `reduce([1, 0])` does | `test_reduced_gaussian_ignores_the_order_of_a_full_mode_list` |
 | The Walrus 0.22, Strawberry Fields 0.23 | decomposition ordering and gauge left to LAPACK | see CONVENTIONS.md, "Comparison with other libraries" | `test_contract_thewalrus.py` |
 
@@ -211,10 +218,42 @@ program or graph they draw, and against fixed reference files (`tests/test_viz.p
 | --- | --- | --- |
 | Circuit view | each operation of a program using every registered operation drawn once with its label, in program order per mode, covering its modes, without overlap; feed-forward lines from measurement to target; wires ended by measurements; every shape inside the canvas; both styles | exact |
 | Graph view | one node per node, one line per edge, weights and self-loops as in the matrix; given positions kept; layouts' closed forms; spectral fallback | exact; 1e-12 |
+| Pattern view (S15) | node numbers, one square per input, one ring per output, one line per measurement in time order; `layered` layout's closed forms; other drawings unchanged | exact |
 | Renderers | SVG parses as XML with one element per shape; TikZ compiles with pdfLaTeX; matplotlib creates one artist per shape; SVG, TikZ and text equal their reference files byte for byte | exact |
 
 The conventions are mapped to graphix's graph drawings and to Perceval's physical and symbolic skins
 in the guide page "Drawings of programs and graphs"; no output is compared with theirs.
+
+## S15: patterns
+
+qlustrix is the reference for CV measurement patterns; The Walrus and MrMustard 0.7.3 have none.
+qlustrix's conventions were measured, not read: its documentation calls the squeezing parameter a
+"squeezing ratio" and its implementation departs from it on `α` and `β`. The map is in
+CONVENTIONS.md, "Patterns". Each comparison runs a pattern on qlustrix with a random Gaussian input
+and seeded outcomes; qassian runs its lowering with qlustrix's outcomes fixed, and qlustrix computes
+the fidelity of its output with qassian's. Both outputs are pure, so any difference in a sign, a
+weight or a correction shows; the wrong-sign control gives 0.77.
+
+| Comparison | Test | Agreement |
+| --- | --- | --- |
+| `N(r, θ)` at four angles, as `S(r, 2θ)` | `test_preparation` | `1 − F < 1e-14` (tolerance 1e-10) |
+| `E(w)`, three weights including a negative one | `test_edge` | same |
+| The wire at `r = 0.5, 1, 1.5`, measurement of `p`, correction domains | `test_wire` | same |
+| A chain of three wires; the CZ gadget with its `X` and `Z` corrections | `test_chain`, `test_cz_gadget` | same |
+| A pattern and its standard form (a `Z` correction on an output) | `test_z_correction_and_standard_form` | same |
+| `α` and `β` of `M` | xfails above | upstream issues |
+
+What qlustrix does not offer, or not through its public API, is checked otherwise
+(`tests/test_patterns.py`):
+
+| Feature | Check | Agreement |
+| --- | --- | --- |
+| The wire at finite `r` | exact closed form, derived by hand (Gaussian conditioning of a linear model), any `α`, `β` | 1e-12 relative to `e^{2r}` |
+| The ideal wire on a non-Gaussian input | the projection as a Fourier integral on a grid against the Fock oracle's `D(w) F Z(α) P(2β)` | 1e-10 (measured 3e-14) |
+| Ideal limits of the wire, chain and CZ gadget | moments against `wire_map`, `chain_map`, `cz_map`, error ratio `e²` per unit of `r`; fidelity ratio `e⁴` for a fixed outcome, `e²` averaged | 2 % |
+| Standard form | same state for the same outcomes on three random patterns; the cubic rule as a polynomial identity | 1e-11 |
+| Lowering | each command's operations; the outcome statistics of `M` at 5σ | exact; 5σ |
+| JSON, validation, open graphs | round trips; every invalid pattern refused with its reason | exact |
 
 ## Only in qassian, and how it is checked
 
@@ -231,6 +270,7 @@ in the guide page "Drawings of programs and graphs"; no output is compared with 
 | Registry, outcome policy, shots, shaped local oscillator (S13) | definitions, exact statistics at 5σ, `general_dyne`, see "S13: execution model" |
 | Gaussian graphs, graph rules, nullifiers, witnesses (S14) | Fock oracle, homodyne conditioning, closed forms of Menicucci et al. 2011, see "S14: graphs and graph states" |
 | Drawings of programs and graphs (V1) | structure against the program or graph, reference files, XML and pdfLaTeX, see "V1: drawings" |
+| Standard form with cubic measurements, exact finite-squeezing wire, ideal maps and fidelity to them, pattern drawings (S15) | polynomial identity, closed forms, Fock oracle, see "S15: patterns" |
 
 ## Only in the references (for now)
 
@@ -241,8 +281,8 @@ engine stay in qttlind (decision D1).
 ## Running the comparisons
 
 ```bash
-packages/qassian/tools/setup_reference_envs.sh   # once: the MrMustard environment
+packages/qassian/tools/setup_reference_envs.sh   # once: the MrMustard and qlustrix environments
 cd packages/qassian
 uv run pytest tests/contract -m qttlind -v
-uv run pytest tests/contract -m "thewalrus or mrmustard" -v -rs
+uv run pytest tests/contract -m "thewalrus or mrmustard or qlustrix" -v -rs
 ```
