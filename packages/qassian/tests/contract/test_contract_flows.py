@@ -48,6 +48,7 @@ import math
 
 import numpy as np
 import pytest
+from flow_cases import figure_2, hexagon_with_inputs, proposition_25, proposition_26, random_open_graph
 from harness import from_qlustrix_commands, qlustrix, qlustrix_open_graph
 
 from qassian import backends, ir
@@ -56,24 +57,6 @@ from qassian.mbqc import CVFlow, Graph, OpenGraph, Z, causal_flow, check_order, 
 
 TOL = 1e-10
 SOLVE_TOL = 1e-9
-
-
-def random_open_graph(rng: np.random.Generator, n: int, weighted: bool = True, disjoint: bool = False) -> OpenGraph:
-    """Edge probability ½, weights in ``±[0.5, 2]`` (or 1), random outputs (at least one) and inputs, the inputs
-    among the measured nodes if ``disjoint``."""
-    edges = []
-    for j in range(n):
-        for k in range(j + 1, n):
-            if rng.random() < 0.5:
-                w = float(rng.choice([-1, 1]) * rng.uniform(0.5, 2)) if weighted else 1.0
-                edges.append((j, k, w))
-    nodes = rng.permutation(n)
-    n_out = int(rng.integers(1, n))
-    outputs = sorted(int(v) for v in nodes[:n_out])
-    pool = [int(v) for v in nodes[n_out:]] if disjoint else list(range(n))
-    size = int(rng.integers(0, min(n_out, len(pool)) + 1))
-    inputs = sorted(int(v) for v in rng.choice(pool, size=size, replace=False))
-    return OpenGraph(Graph.from_edges(n, edges), inputs=inputs, outputs=outputs)
 
 
 def qlustrix_raw_flow(og: OpenGraph, method: str = "l2") -> tuple[list[tuple[int, ...]], dict] | None:
@@ -207,13 +190,6 @@ def test_qlustrix_flow_is_deterministic_when_an_input_is_an_output():
     assert outcome_spread(theirs, ops) < 1e-3
 
 
-def figure_2() -> OpenGraph:
-    """Booth and Markham, Fig. 2: inputs 0-2, middle nodes 3-5, outputs 6-8."""
-    edges = [(0, 3, 3), (0, 4, 1), (1, 4, 1), (1, 5, 1), (2, 3, 6), (2, 5, 4),
-             (3, 6, 3), (3, 7, 1), (4, 6, 2), (4, 8, 4), (5, 7, 1), (5, 8, 1)]  # fmt: skip
-    return OpenGraph(Graph.from_edges(9, edges), inputs=[0, 1, 2], outputs=[6, 7, 8])
-
-
 @pytest.mark.qlustrix
 def test_qlustrix_keeps_one_term_of_a_summed_z_correction():
     """The diagnosis of the second upstream issue, on Fig. 2: after ``M0`` node 7 needs
@@ -242,7 +218,7 @@ def test_qlustrix_flow_pattern_is_deterministic_on_figure_2():
 
 
 FLOW_GRAPHS = {
-    "hexagon": lambda: OpenGraph(graphs.ring(6), inputs=[0, 2, 4], outputs=[1, 3, 5]),
+    "hexagon": hexagon_with_inputs,
     "grid_2x3": lambda: OpenGraph(graphs.grid(2, 3, 0.8), inputs=[0, 3], outputs=[2, 5]),
 }
 
@@ -339,10 +315,9 @@ def test_the_papers_examples_of_g_flow_and_cv_flow():
     """Prop. 26: the hexagon has a CV flow but no g-flow (graphix and the brute force agree with the paper). Prop. 25:
     the cube without a vertex has no CV flow, and no g-flow either (graphix and the brute force), against the paper,
     whose proof corrects the third outer node onto one output whose neighbourhood holds an earlier node."""
-    hexagon = OpenGraph(graphs.ring(6), inputs=[], outputs=[1, 3, 5])
+    hexagon = proposition_26()
     assert find_cv_flow(hexagon) is not None
     assert graphix_open_graph(hexagon).to_gflow_or_none() is None and not gf2_gflow_exists(hexagon)
-    edges = [(0, 4), (0, 5), (0, 6), (1, 4), (1, 5), (2, 4), (2, 6), (3, 5), (3, 6)]
-    cube = OpenGraph(Graph.from_edges(7, edges), inputs=[], outputs=[4, 5, 6])
+    cube = proposition_25()
     assert find_cv_flow(cube) is None
     assert graphix_open_graph(cube).to_gflow_or_none() is None and not gf2_gflow_exists(cube)

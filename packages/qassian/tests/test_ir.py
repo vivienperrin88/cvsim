@@ -372,8 +372,8 @@ class TestExpressions:
         assert hash(a + b) == hash(b + a) and (a == 1.0) is False
 
     @SETTINGS
-    @given(poly=polynomials(), a=st.floats(-2, 2), b=st.floats(-2, 2), c=st.floats(-2, 2))
-    def test_substitute_is_composition(self, poly, a, b, c):
+    @given(poly=polynomials(), b=st.floats(-2, 2), c=st.floats(-2, 2))
+    def test_substitute_is_composition(self, poly, b, c):
         """Replacing ``a`` by ``1 + 2c`` and ``b`` by the number ``b``: the result evaluated at ``c`` equals the
         original evaluated at ``a = 1 + 2c``; an outcome without a replacement is kept."""
         sub = poly.substitute({Ref("a"): 1 + 2 * ref("c"), Ref("b"): b})

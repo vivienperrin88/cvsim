@@ -29,6 +29,7 @@ import math
 
 import numpy as np
 import pytest
+from flow_cases import figure_2
 
 from qassian import backends, ir
 from qassian.core import conventions as cv
@@ -486,10 +487,8 @@ def least_space(pattern: Pattern) -> int:
 
 
 def flow_pattern() -> Pattern:
-    """The pattern of the CV flow of the open graph of Booth and Markham's Fig. 2 (see ``test_flows.py``)."""
-    edges = [(0, 3, 3), (0, 4, 1), (1, 4, 1), (1, 5, 1), (2, 3, 6), (2, 5, 4),
-             (3, 6, 3), (3, 7, 1), (4, 6, 2), (4, 8, 4), (5, 7, 1), (5, 8, 1)]  # fmt: skip
-    flow = find_cv_flow(OpenGraph(Graph.from_edges(9, edges), [0, 1, 2], [6, 7, 8]))
+    """The pattern of the CV flow of the open graph of Booth and Markham's Fig. 2 (``flow_cases.py``)."""
+    flow = find_cv_flow(figure_2())
     assert flow is not None
     return flow.to_pattern(1.0, {j: (0.1 * j, 0.05) for j in range(6)})
 
