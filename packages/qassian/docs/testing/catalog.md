@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **642 test functions** in 34 modules,
-**1113 cases** with their parametrisations (Hypothesis tests count
+The suite has **643 test functions** in 34 modules,
+**1114 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -27,7 +27,7 @@ Columns of the tables:
 | --- | --- | --- | --- | --- |
 | `conventions` | [conventions.md](../guide/conventions.md) | [`test_conventions.py`](#test-conventions), [`contract/test_contract_conventions.py`](#contract-test-contract-conventions) | 58 (95) | 17 (20) |
 | `linalg` | [gates.md](../guide/gates.md) | [`test_linalg.py`](#test-linalg), [`contract/test_contract_thewalrus.py`](#contract-test-contract-thewalrus) | 47 (64) | 6 (10) |
-| `gaussian` | [states.md](../guide/states.md) | [`test_gaussian_states.py`](#test-gaussian-states), [`test_symplectic.py`](#test-symplectic), [`contract/test_contract_states.py`](#contract-test-contract-states), [`contract/test_contract_ops.py`](#contract-test-contract-ops), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 71 (111) | 39 (58) |
+| `gaussian` | [states.md](../guide/states.md) | [`test_gaussian_states.py`](#test-gaussian-states), [`test_symplectic.py`](#test-symplectic), [`contract/test_contract_states.py`](#contract-test-contract-states), [`contract/test_contract_ops.py`](#contract-test-contract-ops), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 72 (112) | 39 (58) |
 | `channels` | [channels.md](../guide/channels.md) | [`test_channels.py`](#test-channels), [`contract/test_contract_channels.py`](#contract-test-contract-channels), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 27 (52) | 32 (51) |
 | `gaussian_measure` | [measurements.md](../guide/measurements.md) | [`test_measure.py`](#test-measure), [`contract/test_contract_measure.py`](#contract-test-contract-measure), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 14 (25) | 23 (42) |
 | `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (80) | 0 (0) |
@@ -492,7 +492,7 @@ Feed-forward (IR v2, decisions D10 and D18): programs whose parameters depend on
 
 qassian.gaussian.states: GaussianState against the Fock-space oracle and its own identities.
 
-44 test functions, 72 cases.
+45 test functions, 73 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -528,6 +528,7 @@ qassian.gaussian.states: GaussianState against the Fock-space oracle and its own
 | `TestFidelity.test_product_states_multiply` | Two-mode products, pure factors included, against single-mode exact values; then the same pair after a common entangling symplectic map and displacement (fidelity is invariant), so that pure modes are entangled with mixed ones in the input covariances. | property | — | 1 |
 | `TestFidelity.test_pure_tol_threshold` | ν − ½ below the threshold counts as pure (the overlap); clearly above, the closed form. | — | — | 1 |
 | `TestFidelity.test_fidelity_never_exceeds_one` | The fidelity of a mixed state with itself is one within 1e-10 and never above one. | — | — | 1 |
+| `TestFidelity.test_banchi_formula_rejects_a_covariance_below_the_uncertainty_bound` | The guard of the closed form: `V = 0.1 I` (below `I/2`) gives a complex `F_tot⁴` and raises. | — | — | 1 |
 | `TestValidation.test_uncertainty_principle` | A covariance below the uncertainty bound raises PhysicalityError that names the principle; a minimum- uncertainty one is accepted. | — | — | 1 |
 | `TestValidation.test_physicality_error_is_an_input_error` | PhysicalityError can be caught as InputError. | — | — | 1 |
 | `TestValidation.test_rejects` | Mismatched shapes raise ShapeError; a non-symmetric, complex or NaN covariance raises InputError. | — | — | 5 |
@@ -1021,7 +1022,7 @@ qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 | `TestRenderers.test_guide_images_are_the_reference_files` | The pictures of the guide page are copies of the reference files, so they cannot go stale. | — | — | 4 |
 | `TestRenderers.test_svg_is_valid_and_complete` | The SVG parses as XML, has the scene's size, and one element per shape (two for a double line). | — | — | 4 |
 | `TestRenderers.test_tikz_text_and_compilation` | Labels are escaped for pdfLaTeX; the pictures compile in a minimal document. | — | — | 1 |
-| `TestRenderers.test_matplotlib_draws_one_artist_per_shape` | The matplotlib axes holds one patch per box, circle and polygon, one line per line (two for a double line) and one text per label; the drawing saves as PNG and PDF. | — | — | 1 |
+| `TestRenderers.test_matplotlib_draws_one_artist_per_shape` | The matplotlib axes holds one patch per box, circle and polygon, one line per line (two for a double line) and one text per label, on a new axes or on the axes given; the drawing saves as PNG and PDF. | — | — | 1 |
 | `TestRenderers.test_importing_viz_does_not_import_matplotlib` | matplotlib is an optional extra: importing qassian.viz and drawing to SVG leaves it unimported. | — | — | 1 |
 | `TestRenderers.test_invalid` | An unknown style, an option that does not apply, an object that cannot be drawn and an unknown file suffix raise InputError naming the problem. | — | — | 5 |
 | `TestRenderers.test_positions_of_the_wrong_shape` | Positions that are not N x 2, or not finite, raise ShapeError. | — | — | 1 |

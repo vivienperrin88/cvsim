@@ -449,7 +449,7 @@ class TestRenderers:
 
     def test_matplotlib_draws_one_artist_per_shape(self, tmp_path):
         """The matplotlib axes holds one patch per box, circle and polygon, one line per line (two for a double
-        line) and one text per label; the drawing saves as PNG and PDF."""
+        line) and one text per label, on a new axes or on the axes given; the drawing saves as PNG and PDF."""
         import matplotlib
 
         matplotlib.use("Agg")
@@ -462,6 +462,9 @@ class TestRenderers:
         assert len(ax.lines) == sum((2 if s.double else 1) for s in shapes if isinstance(s, Line))
         assert len(ax.texts) == sum(isinstance(s, Text) for s in shapes)
         plt.close(ax.figure)
+        _, given = plt.subplots()
+        assert d.matplotlib(given) is given and len(given.texts) == sum(isinstance(s, Text) for s in shapes)
+        plt.close(given.figure)
         for suffix in (".png", ".pdf", ".svg", ".tex", ".txt"):
             assert d.save(tmp_path / f"drawing{suffix}").stat().st_size > 0
         assert (tmp_path / "drawing.svg").read_text(encoding="utf-8") == d.svg()
