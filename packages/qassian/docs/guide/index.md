@@ -21,6 +21,7 @@ programs
 feedforward
 graphs
 patterns
+flows
 visualisation
 photon_counting
 sources

@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **643 test functions** in 34 modules,
-**1114 cases** with their parametrisations (Hypothesis tests count
+The suite has **660 test functions** in 35 modules,
+**1212 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -30,7 +30,7 @@ Columns of the tables:
 | `gaussian` | [states.md](../guide/states.md) | [`test_gaussian_states.py`](#test-gaussian-states), [`test_symplectic.py`](#test-symplectic), [`contract/test_contract_states.py`](#contract-test-contract-states), [`contract/test_contract_ops.py`](#contract-test-contract-ops), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 72 (112) | 39 (58) |
 | `channels` | [channels.md](../guide/channels.md) | [`test_channels.py`](#test-channels), [`contract/test_contract_channels.py`](#contract-test-contract-channels), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 27 (52) | 32 (51) |
 | `gaussian_measure` | [measurements.md](../guide/measurements.md) | [`test_measure.py`](#test-measure), [`contract/test_contract_measure.py`](#contract-test-contract-measure), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 14 (25) | 23 (42) |
-| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (80) | 0 (0) |
+| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 34 (81) | 0 (0) |
 | `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 15 (26) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
@@ -39,7 +39,8 @@ Columns of the tables:
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
 | `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 25 (50) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 26 (42) | 10 (18) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (121) | 0 (0) |
+| `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows) | 16 (98) | 0 (0) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (120) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -487,6 +488,32 @@ Feed-forward (IR v2, decisions D10 and D18): programs whose parameters depend on
 | `TestEvaluation.test_outcomes_carry_their_labels` | Result.outcome finds a measurement by its label; an unknown label raises InputError listing the labels. | — | — | 1 |
 | `TestEvaluation.test_invalid_value_at_run_time` | A feed-forward value that is not finite stops the run with an InputError naming the operation. | — | — | 1 |
 
+(test-flows)=
+## `test_flows.py`
+
+qassian.mbqc.flows (S16): CV flow, its search and check, causal flow, and the pattern of a flow.
+
+16 test functions, 98 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_figure_2_corrections_are_the_papers` | The search finds the two layers of Fig. 2 and the corrections printed there: `c(1_a) = (2/9, 1/3, −1/3)`, `c(1_b) = (−2/9, 2/3, 1/3)`, `c(1_c) = (1/18, −1/6, 1/6)` on d, e, f, and `c(1_d) = (2/7, 1/7, −1/7)`, `c(1_e) = (1/14, −3/14, 3/14)`, `c(1_f) = (−2/7, 6/7, 1/7)` on g, h, i. The matrices are invertible, so both methods give them. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_figure_2_correction_matrix_of_layer_2` | The correction matrix of the past `{a, b, c}` is the `A_{L2}` printed in Fig. 2(a). | — | — | 1 |
+| `test_proposition_25_has_no_cv_flow` | The cube without a vertex has no CV flow: neither the search nor any of the 24 orders corrects it. | — | — | 1 |
+| `test_proposition_26_has_a_cv_flow_of_depth_one` | The hexagon has a CV flow, and it measures its three nodes at once: each corrected by `±½` on the three outputs (`c = (½, −½, ½)` for node 0 on outputs 1, 3, 5). The paper calls its depth-2 flow unique up to rotations: it is not the only one (CONVENTIONS.md, errata). Measured one by one, the last node gets the correction of the figure, `(−½, ½, ½)` on outputs 1, 3, 5 (the figure labels the stabiliser it completes, `X(+m/2)`, where eq. 38 applies `X(−c m)`). | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_search_agrees_with_brute_force` | On random open graphs of 3 to 6 nodes, the search finds a flow exactly when some total order can be corrected; every flow it returns satisfies the flow equations (they are checked when it is built), and so does the flow of every order the brute force accepts. | — | — | 40 |
+| `test_l1_and_l2_corrections` | Both methods solve the same equations, the L2 correction has the least Euclidean norm and the L1 correction the least sum of absolute values, each compared with the other. | — | — | 40 |
+| `test_l1_correction_is_sparse_where_l2_is_not` | Node 0 joined to outputs 1 and 2 with weights 1 and 2: the minimum-norm correction is `(1, 2)/5`, the least-L1 one `(0, ½)`, both with `(A c)_0 = 1`. | — | `abs=TOL`, `atol=TOL`, `rtol=0` | 1 |
+| `test_causal_flow_of_a_line_and_of_a_grid` | A line from input 0 to output 3 has the causal flow `f(j) = j + 1`, corrected by `1/w`; a causal flow is a CV flow (its corrections pass the check) with corrections on one node each. | — | — | 1 |
+| `test_a_cv_flow_without_causal_flow_is_not_causal` | The CV flow of the hexagon corrects onto three nodes: not causal. | — | — | 1 |
+| `test_the_flow_of_a_line_is_the_wire_and_the_chain` | The pattern of the flow of one edge is S15's wire; of three edges, the chain, with the measurements given. | — | — | 3 |
+| `test_the_flow_of_the_cz_gadget_graph_is_the_cz_gadget` | Inputs 0, 1 wired to outputs 2, 3 joined by `g`: the flow's pattern is S15's CZ gadget, its `Z` corrections `−g m/w` coming from eq. (39). | — | `abs=TOL` | 2 |
+| `test_flow_patterns_are_deterministic_in_the_ideal_limit` | The output state of the flow's pattern for three sets of outcomes differs by an amount that falls as `e^{−2r}` (ratio `e²` from `r = 4` to `r = 5`, within 2 %); without the corrections it does not fall (it stays above 0.1). Measurements carry `α, β` so that the corrections matter through the standard-form rules. | — | `rel=0.02` | 2 |
+| `test_a_wrong_flow_is_rejected` | Building a flow checks it: outputs not first, a node missing, a correction on a measured node or an input, and a correction with back-action are each refused with a message naming the problem. | — | — | 1 |
+| `test_invalid_inputs` | Complex weights, self-loops, an unknown method, an order that is not the measured nodes, a past naming an unknown node, and `to_pattern` arguments naming the wrong nodes raise InputError naming the problem. | — | — | 1 |
+| `test_check_order_refuses_an_order_that_cannot_be_corrected` | On a line read backwards (output side first) the first node measured has no node left to correct onto. | — | — | 1 |
+| `test_measurements_are_the_given_ones` | `to_pattern` measures each node with its `(α, β)` and the others with zeros; `r` may differ per node. | — | — | 1 |
+
 (test-gaussian-states)=
 ## `test_gaussian_states.py`
 
@@ -626,7 +653,7 @@ Architecture guards: each check is first shown to catch synthetic violations, th
 
 qassian.ir: operations, programs, binding, JSON round trips, validation; expressions of outcomes.
 
-33 test functions, 80 cases.
+34 test functions, 81 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -656,6 +683,7 @@ qassian.ir: operations, programs, binding, JSON round trips, validation; express
 | `TestProgramValidationAndEquality.test_name_and_comparison` | The label is kept and takes part in equality; other types are not equal. | — | — | 1 |
 | `TestExpressions.test_arithmetic_against_hand_values` | Sums, products, powers, negation and division of references evaluate to the values computed by hand at a = 0.7, b = −1.3, h.x = 0.4. | — | `rel=1e-14` | 1 |
 | `TestExpressions.test_structure` | Like terms are collected and zero terms dropped; degree, affinity, references and the constant term are read from the terms; printing lists the terms in order; equal polynomials hash alike and a polynomial is never equal to a number. | — | — | 1 |
+| `TestExpressions.test_substitute_is_composition` | Replacing `a` by `1 + 2c` and `b` by the number `b`: the result evaluated at `c` equals the original evaluated at `a = 1 + 2c`; an outcome without a replacement is kept. | property | `abs=1e-12`, `rel=1e-12` | 1 |
 | `TestExpressions.test_json_round_trip` | A random polynomial written to JSON and read back is equal to the original and has the same value. | property | — | 1 |
 | `TestExpressions.test_invalid` | Complex, boolean and non-finite numbers, negative or fractional powers, division by zero, bad labels and quadratures, missing values and undecodable JSON raise InputError naming the problem. | — | — | 11 |
 | `TestFeedforwardPrograms.test_references_and_properties` | References to earlier labelled outcomes are accepted; the program lists its labels, says it has feed-forward, and whether all of it is affine and acts through X and Z. | — | — | 1 |
@@ -802,7 +830,7 @@ qassian.gaussian.measure.
 
 Package surface: metadata, feature flags, errors and warnings, doctests.
 
-16 test functions, 49 cases.
+16 test functions, 48 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -813,7 +841,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestFeatures.test_require_implemented_features` | require() accepts every implemented feature. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_an_input_error` | A misspelt feature name raises InputError that quotes it. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_still_a_value_error` | The same error can be caught as ValueError. | — | — | 1 |
-| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 24 |
+| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 23 |
 | `TestErrors.test_hierarchy` | Each error class derives from QassianError and from the matching built-in exception. | — | — | 5 |
 | `TestErrors.test_one_except_catches_all` | Every qassian error can be caught as QassianError. | — | — | 1 |
 | `TestErrors.test_builtin_errors_are_not_qassian_errors` | A plain ValueError raised by NumPy must not be mistaken for a deliberate qassian error. | — | — | 1 |
