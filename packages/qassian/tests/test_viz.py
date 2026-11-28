@@ -24,7 +24,7 @@ import pytest
 from qassian import ir, viz
 from qassian.errors import InputError, ShapeError
 from qassian.ir import SPECS, op
-from qassian.mbqc import E, Graph, M, N, Pattern, gadgets, graph_states, graphs, outcome
+from qassian.mbqc import E, Graph, M, N, OpenGraph, Pattern, find_cv_flow, gadgets, graph_states, graphs, outcome
 from qassian.viz import layouts
 from qassian.viz.circuit import CHAR, label
 from qassian.viz.graph import weight_text
@@ -377,12 +377,74 @@ class TestPattern:
             viz.draw(wire, style="optics")
 
 
+def cz_flow():
+    """The flow of the CZ-gadget graph: inputs 0, 1 wired by 1.3 to outputs 2, 3 joined by 0.7."""
+    og = OpenGraph(Graph.from_edges(4, [(0, 2, 1.3), (1, 3, 1.3), (2, 3, 0.7)]), inputs=[0, 1], outputs=[2, 3])
+    flow = find_cv_flow(og)
+    assert flow is not None
+    return flow
+
+
+def hexagon_flow():
+    """The depth-one flow of the hexagon of Booth and Markham's Prop. 26 (three corrections per node)."""
+    flow = find_cv_flow(OpenGraph(graphs.ring(6), inputs=[], outputs=[1, 3, 5]))
+    assert flow is not None
+    return flow
+
+
+class TestFlow:
+    def test_one_arrow_per_correction_from_its_node_to_its_target(self):
+        """Each correction ``c_k`` of node ``j`` is one line, one arrowhead and one label, owned by ``j``; the line
+        starts at the rim of ``j``, the arrowhead's tip ends before the ring of ``k``, and the label is ``c_k``."""
+        flow = hexagon_flow()
+        scene = viz.draw(flow).scene
+        nodes = {s.owner: s for s in scene.with_role("node") if isinstance(s, Circle)}
+        lines = [s for s in scene.with_role("correction") if isinstance(s, Line)]
+        heads = [s for s in scene.with_role("correction") if isinstance(s, Polygon)]
+        labels = [s for s in scene.with_role("correction") if isinstance(s, Text)]
+        expected = [(j, k, c) for j, cj in flow.corrections.items() for k, c in cj.items()]
+        assert len(lines) == len(heads) == len(labels) == len(expected) == 9
+        for line, head, text, (j, k, c) in zip(lines, heads, labels, expected, strict=True):
+            assert line.owner == head.owner == text.owner == j and text.text == weight_text(c)
+            source, target = nodes[j], nodes[k]
+            assert math.isclose(math.dist((line.x1, line.y1), (source.cx, source.cy)), source.r, abs_tol=1e-5)
+            tip = math.dist(head.points[0], (target.cx, target.cy))
+            assert target.r + 0.05 < tip < target.r + 0.2
+
+    def test_layers_are_columns_and_edges_are_dashed(self):
+        """The first measured layer is the leftmost column and the outputs the rightmost; every graph edge is
+        dashed; inputs and outputs are marked as in a pattern."""
+        flow = viz.draw(find_cv_flow(OpenGraph(graphs.line(4), [0], [3])))
+        nodes = {s.owner: s.cx for s in flow.scene.with_role("node") if isinstance(s, Circle)}
+        assert nodes[0] < nodes[1] < nodes[2] < nodes[3]
+        assert all(isinstance(e, Line) and e.dashed for e in flow.scene.with_role("edge"))
+        assert [s.owner for s in flow.scene.with_role("input")] == [0]
+        assert [s.owner for s in flow.scene.with_role("output")] == [3]
+        hexagon = viz.draw(hexagon_flow()).scene
+        x = {s.owner: s.cx for s in hexagon.with_role("node") if isinstance(s, Circle)}
+        assert x[0] == x[2] == x[4] < x[1] == x[3] == x[5]
+
+    def test_text_lists_the_corrections(self):
+        """The text rendering ends with the corrections ``j → k: c``."""
+        assert viz.draw(cz_flow()).text().endswith("outputs: 2, 3\ncorrections: 0 → 2: 0.769, 1 → 3: 0.769\n")
+
+    def test_flow_rules_are_written_only_into_flow_drawings(self):
+        """The correction style enters the SVG only for flows; ``columns`` refuses groups that miss a node."""
+        assert ".correction{" in viz.draw(cz_flow()).svg()
+        assert ".correction{" not in viz.draw(gadgets.cz_gadget(2.0, 0.7)).svg()
+        with pytest.raises(InputError, match="once each"):
+            layouts.columns([[0, 1]], [0, 1, 2])
+        with pytest.raises(InputError, match="style applies"):
+            viz.draw(cz_flow(), style="optics")
+
+
 # ------------------------------------------------------------------------------- renderers
 CASES = {
     "teleportation_gates": lambda: viz.draw(teleportation()),
     "teleportation_optics": lambda: viz.draw(teleportation(), style="optics"),
     "cluster_2x3": lambda: viz.draw(graph_states.canonical_graph(graphs.grid(2, 3), 1.0), positions=layouts.grid(2, 3)),
     "cz_gadget": lambda: viz.draw(gadgets.cz_gadget(2.0, 0.7)),
+    "cz_flow": lambda: viz.draw(cz_flow()),
 }
 
 
@@ -403,7 +465,7 @@ class TestRenderers:
         check_reference(f"{case}.tex", d.tikz())
         check_reference(f"{case}.txt", d.text())
 
-    @pytest.mark.parametrize("case", ["teleportation_gates", "teleportation_optics", "cluster_2x3", "cz_gadget"])
+    @pytest.mark.parametrize("case", CASES)
     def test_guide_images_are_the_reference_files(self, case):
         """The pictures of the guide page are copies of the reference files, so they cannot go stale."""
         guide = Path(__file__).parents[1] / "docs" / "guide" / "images" / f"{case}.svg"

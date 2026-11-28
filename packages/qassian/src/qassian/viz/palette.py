@@ -1,7 +1,8 @@
 """The colours of drawings: one table for every renderer (CONVENTIONS.md, "Drawings").
 
-They are the guide book's: blue for quantum operations and graphs, orange for classical lines and
-self-loops, aqua for measurements, grey for channels and wires, each with a pale fill.
+They are the guide book's: blue for quantum operations and graphs, orange for classical lines,
+self-loops and the correction arrows of a flow, aqua for measurements, grey for channels and wires,
+each with a pale fill.
 """
 
 from __future__ import annotations
@@ -28,7 +29,15 @@ SHAPES: dict[str, tuple[str, str | None]] = {
     "loop": (ORANGE, None),
     "input": (BLUE, None),
     "output": (BLUE, None),
+    "correction": (ORANGE, ORANGE),
 }
 
 #: Colour of text per role; text of any other role is ``INK``.
-TEXT: dict[str, str] = {"mode": WIRE, "weight": BLUE, "loop": ORANGE, "classical": ORANGE, "setting": AQUA}
+TEXT: dict[str, str] = {
+    "mode": WIRE,
+    "weight": BLUE,
+    "loop": ORANGE,
+    "classical": ORANGE,
+    "setting": AQUA,
+    "correction": ORANGE,
+}

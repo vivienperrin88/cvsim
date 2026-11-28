@@ -176,8 +176,13 @@ circuit column or one layout unit), `y` pointing down; renderers map each shape'
   the non-zero parameters). Layout `layered`: inputs in column 0, each other node one column
   further than its nearest input, rows following the parent's. The SVG rules of these roles are
   written only into pattern drawings.
-* **Colours** (all renderers): blue operations and nodes, orange classical lines and self-loops,
-  aqua measurements, grey channels and wires.
+* **Flow** (S16). The open graph with its layers in columns `3.0` apart (layout `columns`), the first
+  measured on the left and the outputs on the right; edges dashed, weights two thirds along; one
+  arrow (role `correction`) from each measured node `j` to each node `k` of its correction, labelled
+  `c_k` a quarter of the way along (the correction is `X_k(−c_k m_j)`). The SVG rules of this role
+  are written only into flow drawings.
+* **Colours** (all renderers): blue operations and nodes, orange classical lines, self-loops and
+  correction arrows, aqua measurements, grey channels and wires.
 * **Output.** SVG at 48 px per unit, TikZ at 0.8 cm per unit, two decimals; an unchanged scene gives
   an unchanged file. matplotlib is imported only by its renderer (extra `plot`).
 

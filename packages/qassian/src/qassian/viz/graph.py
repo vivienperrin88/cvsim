@@ -9,6 +9,10 @@ cluster state. Positions come from :mod:`qassian.viz.layouts` or are given.
 A pattern (S15) is drawn as the graph of its ``E`` commands with the pattern's node numbers: input
 nodes boxed in a square, output nodes with a double ring, columns by distance from the inputs, and
 the measurements listed below the graph in time order (CONVENTIONS.md, "Drawings").
+
+A CV flow (S16) is drawn in graphix's style: the layers in columns, the first measured on the left
+and the outputs on the right; the graph's edges dashed; one arrow from each measured node ``j`` to
+each node ``k`` of its correction, labelled with ``c_k`` (the correction is ``X_k(−c_k m_j)``).
 """
 
 from __future__ import annotations
@@ -20,16 +24,17 @@ import numpy as np
 import numpy.typing as npt
 
 from ..errors import ShapeError
-from ..mbqc import Graph, M, Pattern
+from ..mbqc import CVFlow, Graph, M, Pattern
 from . import layouts
 from .circuit import value_text
-from .scene import Circle, Line, Rect, Scene, Shape, Text
+from .scene import Circle, Line, Polygon, Rect, Scene, Shape, Text
 
-__all__ = ["graph_scene", "pattern_scene", "weight_text"]
+__all__ = ["flow_scene", "graph_scene", "pattern_scene", "weight_text"]
 
 NODE_R = 0.22
 LOOP_R = 0.2
 MARGIN = 0.8
+FLOW_GAP = 3.0  # distance between the layers of a flow, in units
 
 
 def weight_text(w: complex | float) -> str:
@@ -102,14 +107,81 @@ def pattern_scene(pattern: Pattern, positions: npt.ArrayLike | None = None) -> S
         settings = [f"{s}={value_text(getattr(c, name))}" for name, s in _SETTINGS if getattr(c, name) != 0.0]
         text = f"M{c.node}: " + (", ".join(settings) or "p")
         shapes.append(Text(left, bottom + 0.4 * k, text, "setting", owner=c.node, anchor="start"))
+    shapes += _ends(xy, row, pattern.inputs, pattern.outputs)
+    return _fitted(shapes)
+
+
+def flow_scene(flow: CVFlow, positions: npt.ArrayLike | None = None) -> Scene:
+    """The scene of a CV flow: its open graph by layers, with the correction arrows.
+
+    Parameters
+    ----------
+    flow
+        A flow from :func:`~qassian.mbqc.find_cv_flow` or built by hand.
+    positions
+        ``N x 2`` positions of ``flow.open_graph.nodes``, in that order; by default
+        :func:`~qassian.viz.layouts.columns` of the layers, the first measured on the left, ``FLOW_GAP``
+        apart so that the labels of the arrows fit.
+
+    Raises
+    ------
+    ShapeError
+        ``positions`` is not ``N x 2``.
+    """
+    og = flow.open_graph
+    labels = og.nodes
+    row = {n: k for k, n in enumerate(labels)}
+    if positions is None:
+        positions = layouts.columns(list(reversed(flow.layers)), labels, FLOW_GAP)
+    xy = _positions(og.graph, positions)
+    # dashed edges, weights two thirds along (crossing edges between two layers meet half-way)
+    graph_shapes = _graph_shapes(og.graph, xy, labels, along=2 / 3)
+    shapes = [replace(s, dashed=True) if isinstance(s, Line) else s for s in graph_shapes]
+    for j, correction in flow.corrections.items():
+        for k, c in correction.items():
+            shapes += _arrow(xy[row[j]], xy[row[k]], weight_text(c), owner=j)
+    shapes += _ends(xy, row, og.inputs, og.outputs)
+    return _fitted(shapes)
+
+
+def _ends(xy: np.ndarray, row: dict[int, int], inputs: tuple[int, ...], outputs: tuple[int, ...]) -> list[Shape]:
+    """Inputs boxed in a square, outputs with a double ring."""
     side = 2 * (NODE_R + 0.08)
-    for n in pattern.inputs:
+    shapes: list[Shape] = []
+    for n in inputs:
         x, y = xy[row[n]]
         shapes.append(Rect(float(x - side / 2), float(y - side / 2), side, side, "input", owner=n))
-    for n in pattern.outputs:
+    for n in outputs:
         x, y = xy[row[n]]
         shapes.append(Circle(float(x), float(y), NODE_R + 0.07, "output", owner=n))
-    return _fitted(shapes)
+    return shapes
+
+
+def _arrow(start: np.ndarray, end: np.ndarray, label: str, owner: int) -> list[Shape]:
+    """An arrow from the rim of the node at ``start`` to the rim of the node at ``end``, labelled near its tail.
+
+    The label sits a quarter of the way along, on the side opposite to the edge weights: the arrows
+    leaving one node fan out there, before they cross the arrows of other nodes.
+    """
+    (x1, y1), (x2, y2) = start, end
+    length = max(float(np.hypot(x2 - x1, y2 - y1)), 1e-12)
+    ux, uy = (x2 - x1) / length, (y2 - y1) / length
+    gap = NODE_R + 0.1  # clear of the output ring
+    tail = (float(x1 + NODE_R * ux), float(y1 + NODE_R * uy))
+    tip = (float(x2 - gap * ux), float(y2 - gap * uy))
+    head, half = 0.16, 0.07
+    base = (tip[0] - head * ux, tip[1] - head * uy)
+    wing = (-uy * half, ux * half)
+    lx, ly = x1 + (x2 - x1) / 4 + 0.16 * uy, y1 + (y2 - y1) / 4 - 0.16 * ux
+    return [
+        Line(tail[0], tail[1], base[0], base[1], "correction", owner=owner),
+        Polygon(
+            (tip, (base[0] + wing[0], base[1] + wing[1]), (base[0] - wing[0], base[1] - wing[1])),
+            "correction",
+            owner=owner,
+        ),
+        Text(float(lx), float(ly), label, "correction", owner=owner),
+    ]
 
 
 _SETTINGS = (("alpha", "α"), ("beta", "β"), ("gamma", "γ"))
@@ -123,8 +195,11 @@ def _positions(g: Graph, positions: npt.ArrayLike | None) -> np.ndarray:
     return xy
 
 
-def _graph_shapes(g: Graph, xy: np.ndarray, labels: tuple[int, ...]) -> list[Shape]:
-    """Edges, weights, self-loops and numbered nodes; row ``j`` of the graph is node ``labels[j]``."""
+def _graph_shapes(g: Graph, xy: np.ndarray, labels: tuple[int, ...], along: float = 0.5) -> list[Shape]:
+    """Edges, weights, self-loops and numbered nodes; row ``j`` of the graph is node ``labels[j]``.
+
+    The weight of an edge ``j < k`` is written at the fraction ``along`` of the way from ``j`` to ``k``.
+    """
     n = g.num_nodes
     A = np.asarray(g.adjacency)
     shapes: list[Shape] = []
@@ -135,7 +210,7 @@ def _graph_shapes(g: Graph, xy: np.ndarray, labels: tuple[int, ...]) -> list[Sha
         if weighted:
             dx, dy = x2 - x1, y2 - y1
             norm = max(float(np.hypot(dx, dy)), 1e-12)
-            mx, my = (x1 + x2) / 2 - 0.18 * dy / norm, (y1 + y2) / 2 + 0.18 * dx / norm
+            mx, my = x1 + along * dx - 0.18 * dy / norm, y1 + along * dy + 0.18 * dx / norm
             shapes.append(Text(float(mx), float(my), weight_text(w), "weight"))
     for j in range(n):
         if A[j, j] != 0:
@@ -171,6 +246,9 @@ def _extent(s: Shape) -> tuple[float, float, float, float]:
         return s.cx - s.r, s.cy - s.r, s.cx + s.r, s.cy + s.r
     if isinstance(s, Rect):
         return s.x, s.y, s.x + s.width, s.y + s.height
+    if isinstance(s, Polygon):
+        xs, ys = [x for x, _ in s.points], [y for _, y in s.points]
+        return min(xs), min(ys), max(xs), max(ys)
     assert isinstance(s, Text)
     width = 0.18 * len(s.text)
     left = {"start": s.x, "end": s.x - width}.get(s.anchor, s.x - width / 2)
@@ -191,5 +269,7 @@ def _fitted(shapes: list[Shape]) -> Scene:
             if isinstance(value, float):
                 shift = dx if f.name in ("x", "x1", "x2", "cx") else dy if f.name in ("y", "y1", "y2", "cy") else 0.0
                 changes[f.name] = round(value + shift, 6)
+            elif f.name == "points":
+                changes[f.name] = tuple((round(x + dx, 6), round(y + dy, 6)) for x, y in value)
         moved.append(replace(s, **changes))
     return Scene(round(width, 6), round(height, 6), tuple(moved))

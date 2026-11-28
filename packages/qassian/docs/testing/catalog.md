@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **666 test functions** in 35 modules,
-**1223 cases** with their parametrisations (Hypothesis tests count
+The suite has **670 test functions** in 35 modules,
+**1230 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -37,7 +37,7 @@ Columns of the tables:
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
-| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 25 (50) | 0 (0) |
+| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 29 (57) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows) | 16 (98) | 0 (0) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (120) | 0 (0) |
@@ -1031,7 +1031,7 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 
 qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 
-25 test functions, 50 cases.
+29 test functions, 57 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -1052,9 +1052,13 @@ qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 | `TestPattern.test_inputs_outputs_and_measurements` | One node per pattern node with its own number, a square per input, a second ring per output, one line per measurement in time order (`p` when every parameter is zero). | — | — | 1 |
 | `TestPattern.test_layered_layout_reads_from_inputs_to_outputs` | A chain lies on one row; the CZ gadget is a square, inputs in column 0 and outputs in column 1. | — | `atol=1e-15`, `rtol=0` | 1 |
 | `TestPattern.test_pattern_drawings_keep_the_other_drawings_unchanged` | The pattern rules enter the SVG style only for patterns; positions are given in node order. | — | — | 1 |
-| `TestRenderers.test_reference_files` | SVG, TikZ and text output equal the committed reference files byte for byte. | — | — | 4 |
-| `TestRenderers.test_guide_images_are_the_reference_files` | The pictures of the guide page are copies of the reference files, so they cannot go stale. | — | — | 4 |
-| `TestRenderers.test_svg_is_valid_and_complete` | The SVG parses as XML, has the scene's size, and one element per shape (two for a double line). | — | — | 4 |
+| `TestFlow.test_one_arrow_per_correction_from_its_node_to_its_target` | Each correction `c_k` of node `j` is one line, one arrowhead and one label, owned by `j`; the line starts at the rim of `j`, the arrowhead's tip ends before the ring of `k`, and the label is `c_k`. | — | — | 1 |
+| `TestFlow.test_layers_are_columns_and_edges_are_dashed` | The first measured layer is the leftmost column and the outputs the rightmost; every graph edge is dashed; inputs and outputs are marked as in a pattern. | — | — | 1 |
+| `TestFlow.test_text_lists_the_corrections` | The text rendering ends with the corrections `j → k: c`. | — | — | 1 |
+| `TestFlow.test_flow_rules_are_written_only_into_flow_drawings` | The correction style enters the SVG only for flows; `columns` refuses groups that miss a node. | — | — | 1 |
+| `TestRenderers.test_reference_files` | SVG, TikZ and text output equal the committed reference files byte for byte. | — | — | 5 |
+| `TestRenderers.test_guide_images_are_the_reference_files` | The pictures of the guide page are copies of the reference files, so they cannot go stale. | — | — | 5 |
+| `TestRenderers.test_svg_is_valid_and_complete` | The SVG parses as XML, has the scene's size, and one element per shape (two for a double line). | — | — | 5 |
 | `TestRenderers.test_tikz_text_and_compilation` | Labels are escaped for pdfLaTeX; the pictures compile in a minimal document. | — | — | 1 |
 | `TestRenderers.test_matplotlib_draws_one_artist_per_shape` | The matplotlib axes holds one patch per box, circle and polygon, one line per line (two for a double line) and one text per label, on a new axes or on the axes given; the drawing saves as PNG and PDF. | — | — | 1 |
 | `TestRenderers.test_importing_viz_does_not_import_matplotlib` | matplotlib is an optional extra: importing qassian.viz and drawing to SVG leaves it unimported. | — | — | 1 |

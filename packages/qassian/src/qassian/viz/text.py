@@ -3,7 +3,7 @@
 A circuit becomes one line per mode: the mode's name, then the label of each operation in its
 column, joined by ``─`` where the wire is live; an operation is written on every wire it covers, a
 measurement's outcome label after an arrow. A graph becomes its list of neighbours, then the weights
-of its edges and self-loops when they are not all 1.
+of its edges and self-loops when they are not all 1; a flow adds its corrections, ``j → k: c``.
 """
 
 from __future__ import annotations
@@ -82,6 +82,12 @@ def _graph(scene: Scene) -> str:
         if marked:
             lines.append(f"{name}: " + ", ".join(str(n) for n in marked))
     lines += [t.text for t in scene.with_role("setting") if isinstance(t, Text)]
+    arrows = [s for s in scene.with_role("correction") if isinstance(s, Line)]
+    values = [s.text for s in scene.with_role("correction") if isinstance(s, Text)]
+    if arrows:
+        lines.append("corrections: " + ", ".join(
+            f"{s.owner} → {nearest(s.x2, s.y2)}: {c}" for s, c in zip(arrows, values, strict=True)
+        ))  # fmt: skip
     return "\n".join(lines) + "\n"
 
 

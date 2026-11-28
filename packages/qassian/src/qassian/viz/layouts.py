@@ -6,7 +6,8 @@ Each function returns an ``N x 2`` array of ``(x, y)`` positions in units, ``y``
 (Hall 1970; Koren 2005, cited from memory), with the signs fixed so that the result does not depend
 on LAPACK's choices; it falls back to :func:`circle` when the layout is not unique (a disconnected graph, or a third
 eigenvalue equal to the fourth, as for a complete graph) or when two nodes would come too close.
-:func:`layered` places nodes in columns by their distance from given roots (the default for patterns).
+:func:`layered` places nodes in columns by their distance from given roots (the default for patterns);
+:func:`columns` places given groups of nodes in columns (the layers of a flow).
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from ..core._types import FloatArray
 from ..errors import InputError
 from ..mbqc import Graph
 
-__all__ = ["SPACING", "circle", "grid", "layered", "line", "spectral"]
+__all__ = ["SPACING", "circle", "columns", "grid", "layered", "line", "spectral"]
 
 SPACING = 1.4  # distance between neighbouring nodes of the regular layouts, in units
 
@@ -149,6 +150,30 @@ def layered(graph: Graph, roots: Sequence[int]) -> FloatArray:
                 place(k, column[j] + 1, row[j])
                 queue.append(k)
     return np.array([[SPACING * column[j], SPACING * row[j]] for j in range(n)], dtype=float)
+
+
+def columns(groups: Sequence[Sequence[int]], nodes: Sequence[int], gap: float = SPACING) -> FloatArray:
+    """One column per group, ``gap`` apart, left to right; within a column, nodes ``SPACING`` apart from the top.
+
+    Parameters
+    ----------
+    groups
+        Groups of node labels that together hold every label of ``nodes`` once, each in order.
+    nodes
+        The labels, in the order of the rows of the result.
+    gap
+        Distance between columns, in units.
+
+    Raises
+    ------
+    InputError
+        The groups do not hold every label of ``nodes`` exactly once.
+    """
+    place = {int(n): (c, r) for c, group in enumerate(groups) for r, n in enumerate(group)}
+    labels = [int(n) for n in nodes]
+    if sorted(place) != sorted(labels) or sum(len(g) for g in groups) != len(labels):
+        raise InputError(f"groups must hold the nodes {labels} once each, got {[list(g) for g in groups]}")
+    return np.array([[gap * place[n][0], SPACING * place[n][1]] for n in labels], dtype=float)
 
 
 def _free_row(taken: set[int], wanted: int) -> int:
