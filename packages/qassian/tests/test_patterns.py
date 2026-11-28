@@ -23,6 +23,7 @@ matrices of norm up to ``e^{2r}`` (``r ≤ 6``): 1e-12 relative to that scale.
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 
@@ -34,7 +35,8 @@ from qassian.core import conventions as cv
 from qassian.errors import InputError
 from qassian.gaussian import GaussianState
 from qassian.gaussian import symplectic as sy
-from qassian.mbqc import E, Graph, M, N, OpenGraph, Pattern, X, Z, gadgets, lowering, outcome, to_program
+from qassian.ir import Ref
+from qassian.mbqc import E, Graph, M, N, OpenGraph, Pattern, X, Z, find_cv_flow, gadgets, lowering, outcome, to_program
 from qassian.reference import fock_dense as fd
 
 TOL = 1e-12
@@ -404,6 +406,129 @@ def test_cubic_rule_of_the_standard_form_is_a_polynomial_identity():
     new = m.alpha * q + m.beta * q**2 + m.gamma * q**3
     assert np.allclose(shifted - new, (shifted - new)[0], rtol=0, atol=TOL)
     assert m.gamma == gamma
+
+
+# ----------------------------------------------------------------------------- signal shifting
+def mixed_pattern() -> Pattern:
+    """The pattern of the standard-form test above: outcome-dependent ``α``, corrections everywhere."""
+    a0, a1 = outcome(0), outcome(1)
+    return Pattern(
+        [
+            N(1, 1.2), N(2, 0.8, 0.3), E(0, 1, 0.9), M(0, 0.2, -0.3), X(1, 0.5 * a0), Z(1, -a0),
+            N(3, 1.0), E(1, 2, -0.7), E(1, 3, 1.1), M(1, a0, 0.25), X(2, a1 - 0.4 * a0), Z(3, 0.3 * a1 * a0),
+            X(3, 0.2), E(2, 3, 0.6),
+        ],
+        inputs=[0],
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_signal_shifting_gives_the_same_state_for_the_shifted_outcomes(seed):
+    """The shifted pattern with outcomes ``m'`` leaves the state the original leaves with ``m = m' + t(m')``: the
+    output states agree for a chain (standard form) and for a pattern with non-affine corrections."""
+    rng = np.random.default_rng(seed)
+    for original in (gadgets.chain(1.1, [(0.3, 0.2), (-0.1, 0.4), (0.5, -0.2)], 1.3).standardize(), mixed_pattern()):
+        shifted, shifts = original.shift_signals()
+        new = {j: float(rng.normal()) for j in original.measured}
+        values = {Ref(f"m{j}"): v for j, v in new.items()}
+        old = {j: shifts[j].evaluate(values) if j in shifts else new[j] for j in original.measured}
+        inputs = random_input(seed, [0])
+        a, b = run(original, inputs, old), run(shifted, inputs, new)
+        assert close(a.mean, b.mean, 10.0) and close(a.cov, b.cov, 10.0)
+
+
+def test_signal_shifting_makes_a_gaussian_standard_form_non_adaptive():
+    """After standardisation and signal shifting a chain measures with constant settings, the ``α`` of each step and
+    its ``β``; only the output corrections depend on outcomes. The shift of node 1 is ``m₁ − 2β₁ m₀/w``: the
+    ``2βs`` that the ``X`` correction ``s = −m₀/w`` brought into ``α`` (rule ``X M``)."""
+    steps, w = [(0.3, 0.2), (-0.1, 0.4), (0.5, -0.2)], 1.3
+    shifted, shifts = gadgets.chain(1.0, steps, w).standardize().shift_signals()
+    ms = [c for c in shifted.commands if isinstance(c, M)]
+    assert [(c.alpha, c.beta) for c in ms] == steps
+    m0, m1 = Ref("m0"), Ref("m1")
+    assert math.isclose(shifts[1].evaluate({m0: 1.0, m1: 0.0}), -2 * steps[1][1] / w, abs_tol=TOL)
+    assert math.isclose(shifts[1].evaluate({m0: 0.0, m1: 1.0}), 1.0, abs_tol=TOL)
+    corrections = [c.s if isinstance(c, X) else c.t for c in shifted.commands if isinstance(c, (X, Z))]
+    assert corrections and all(isinstance(v, ir.Poly) for v in corrections)
+
+
+def test_signal_shifting_keeps_an_adaptive_beta():
+    """With a cubic phase the ``X`` correction makes ``β`` depend on the outcome (``β + 3γs``): it stays, only ``α``'s
+    dependence is shifted. A pattern without outcome-dependent ``α`` is returned unchanged with no shifts."""
+    p = Pattern([N(1, 1.0), E(0, 1), M(0), X(1, -outcome(0)), M(1, 0.0, 0.2, 0.1)], inputs=[0]).standardize()
+    shifted, shifts = p.shift_signals()
+    m1 = next(c for c in shifted.commands if isinstance(c, M) and c.node == 1)
+    assert isinstance(m1.beta, ir.Poly) and not isinstance(m1.alpha, ir.Poly) and set(shifts) == {1}
+    assert gadgets.wire(1.0).shift_signals() == (gadgets.wire(1.0), {})
+
+
+# ----------------------------------------------------------------------------- space
+def space_of_order(pattern: Pattern, order: tuple[int, ...]) -> int:
+    """``max_space`` of measuring in ``order`` and preparing each node just in time, from the formula: before the
+    ``i``-th measurement the live nodes are the inputs and the closed neighbourhoods of the first ``i`` measured
+    nodes, minus the first ``i − 1``; at the end, the outputs."""
+    g, nodes = pattern.graph(), pattern.nodes
+    closed = {n: {n} | {nodes[k] for k in g.neighbours(nodes.index(n))} for n in nodes}
+    largest = len(pattern.outputs)
+    for i in range(len(order)):
+        live = (set(pattern.inputs) | set().union(*(closed[j] for j in order[: i + 1]))) - set(order[:i])
+        largest = max(largest, len(live))
+    return largest
+
+
+def least_space(pattern: Pattern) -> int:
+    """The least ``max_space`` over every measurement order that respects the dependencies of the settings."""
+    std = pattern.standardize()
+    deps = {c.node: {int(r.label[1:]) for v in (c.alpha, c.beta, c.gamma) if isinstance(v, ir.Poly) for r in v.refs}
+            for c in std.commands if isinstance(c, M)}  # fmt: skip
+    valid = (o for o in itertools.permutations(deps) if all(deps[j] <= set(o[:i]) for i, j in enumerate(o)))
+    return min(space_of_order(std, o) for o in valid)
+
+
+def flow_pattern() -> Pattern:
+    """The pattern of the CV flow of the open graph of Booth and Markham's Fig. 2 (see ``test_flows.py``)."""
+    edges = [(0, 3, 3), (0, 4, 1), (1, 4, 1), (1, 5, 1), (2, 3, 6), (2, 5, 4),
+             (3, 6, 3), (3, 7, 1), (4, 6, 2), (4, 8, 4), (5, 7, 1), (5, 8, 1)]  # fmt: skip
+    flow = find_cv_flow(OpenGraph(Graph.from_edges(9, edges), [0, 1, 2], [6, 7, 8]))
+    assert flow is not None
+    return flow.to_pattern(1.0, {j: (0.1 * j, 0.05) for j in range(6)})
+
+
+SPACE_CASES = {
+    "chain": lambda: gadgets.chain(1.0, [(0.1, 0.2), (0.3, 0.4), (0.0, 0.5), (0.2, 0.1)]),
+    "cz_gadget": lambda: gadgets.cz_gadget(1.0, 0.7),
+    "figure_2_flow": flow_pattern,
+    "mixed": mixed_pattern,
+}
+
+
+def test_max_space_counts_live_nodes():
+    """A wire holds two nodes; a chain of four steps in standard form prepares all five before measuring; the CZ
+    gadget holds its four nodes."""
+    assert gadgets.wire(1.0).max_space() == 2
+    assert gadgets.chain(1.0, [(0.0, 0.0)] * 4).standardize().max_space() == 5
+    assert gadgets.cz_gadget(1.0, 0.5).max_space() == 4
+
+
+@pytest.mark.parametrize("name", sorted(SPACE_CASES))
+def test_minimize_space_is_the_same_computation_with_least_space(name):
+    """The reordered pattern gives the same state for the same outcomes, its ``max_space`` is the formula's for its
+    measurement order, and it reaches the least ``max_space`` of an exhaustive search over the orders."""
+    pattern = SPACE_CASES[name]()
+    small = pattern.minimize_space()
+    order = tuple(c.node for c in small.commands if isinstance(c, M))
+    assert small.max_space() == space_of_order(small, order) == least_space(pattern)
+    assert small.max_space() <= pattern.standardize().max_space()
+    rng = np.random.default_rng(5)
+    values = {j: float(rng.normal()) for j in pattern.measured}
+    inputs = random_input(5, list(pattern.inputs))
+    a, b = run(pattern, inputs, values), run(small, inputs, values)
+    assert close(a.mean, b.mean, 10.0) and close(a.cov, b.cov, 10.0)
+
+
+def test_minimize_space_of_a_chain_holds_two_nodes():
+    """A chain of any length needs only two live nodes once each step is prepared just before it is used."""
+    assert gadgets.chain(1.0, [(0.1, 0.2)] * 6).minimize_space().max_space() == 2
 
 
 # ----------------------------------------------------------------------------- text and JSON

@@ -290,6 +290,91 @@ class Pattern:
         corrections = [p for n in sorted(pending) for p in pending[n]]
         return Pattern([*preparations, *entanglers, *measurements, *corrections], self.inputs)
 
+    # ------------------------------------------------------------------------- signal shifting
+    def shift_signals(self) -> tuple[Pattern, dict[int, Poly]]:
+        """The same computation with the outcome-dependent part of every ``α`` moved into later expressions.
+
+        ``e^{iαq}`` before the measurement of ``p`` only shifts the measured value: ``M_j^{α + t}`` with
+        outcome ``m_j`` leaves the same state as ``M_j^{α}`` with outcome ``m_j − t``, whatever ``t``
+        is. Each measurement whose ``α`` depends on outcomes is replaced by its constant part, and
+        every later use of its old outcome by ``m_j + t``, the new outcome plus the shift (the CV
+        analogue of signal shifting in Danos, Kashefi and Panangaden 2007). For a standard-form
+        Gaussian pattern (``γ = 0``) every ``β`` is constant, so the result measures with fixed
+        settings: the outcomes are needed only by the corrections on the outputs.
+
+        Returns
+        -------
+        pattern, shifts
+            The new pattern and ``{j: m_j + t}``, the old outcome of each shifted node in terms of the
+            new outcomes.
+        """
+        old_to_new: dict[Ref, Poly] = {}
+        shifts: dict[int, Poly] = {}
+        commands: list[Command] = []
+        for c in self.commands:
+            c = _substituted(c, old_to_new)
+            if isinstance(c, M) and isinstance(c.alpha, Poly):
+                t = c.alpha - c.alpha.constant
+                c = replace(c, alpha=c.alpha.constant)
+                shifts[c.node] = outcome(c.node) + t
+                (label,) = outcome(c.node).refs
+                old_to_new[label] = shifts[c.node]
+            commands.append(c)
+        return Pattern(commands, self.inputs), shifts
+
+    # ------------------------------------------------------------------------- space
+    def max_space(self) -> int:
+        """The largest number of nodes alive at once: the modes a device must hold at the same time.
+
+        A node is alive from its preparation (an input: from the start) until its measurement.
+        """
+        live = len(self.inputs)
+        largest = live
+        for c in self.commands:
+            if isinstance(c, N):
+                live += 1
+                largest = max(largest, live)
+            elif isinstance(c, M):
+                live -= 1
+        return largest
+
+    def minimize_space(self) -> Pattern:
+        """The same computation reordered to keep few nodes alive (a greedy heuristic).
+
+        From the standard form, the measurements are taken one at a time: among those whose settings
+        depend only on outcomes already known, the one that needs the fewest new preparations (itself
+        and its neighbours) comes next, ties broken by the standard order. Just before it, the nodes
+        it needs are prepared and its edges made. Commands on different nodes commute, so the result
+        computes the same thing; the remaining preparations, edges and the output corrections come
+        last. The result is not always the least ``max_space`` possible (the tests compare it with an
+        exhaustive search on small patterns).
+        """
+        std = self.standardize()
+        preparations = {c.node: c for c in std.commands if isinstance(c, N)}
+        edges = [c for c in std.commands if isinstance(c, E)]
+        waiting = [c for c in std.commands if isinstance(c, M)]
+        corrections = [c for c in std.commands if isinstance(c, (X, Z))]
+        alive = set(std.inputs)
+        known: set[int] = set()
+        commands: list[Command] = []
+
+        def needs(m: M) -> list[int]:
+            around = {m.node} | {e.j if e.i == m.node else e.i for e in edges if m.node in (e.i, e.j)}
+            return sorted(n for n in around if n not in alive)
+
+        while waiting:
+            ready = [m for m in waiting if all(_measured_node(r) in known for v in _parameters(m) for r in _refs(v))]
+            m = min(ready, key=lambda c: len(needs(c)))
+            for n in needs(m):
+                commands.append(preparations.pop(n))
+                alive.add(n)
+            commands += [e for e in edges if m.node in (e.i, e.j)]
+            edges = [e for e in edges if m.node not in (e.i, e.j)]
+            commands.append(m)
+            waiting.remove(m)
+            known.add(m.node)
+        return Pattern([*commands, *preparations.values(), *edges, *corrections], self.inputs)
+
     # ------------------------------------------------------------------------- JSON
     def to_dict(self) -> dict[str, Any]:
         """The pattern as plain data (schema ``qassian.pattern/1``)."""
@@ -330,6 +415,14 @@ def _absorb(m: M, p: X | Z) -> M:
         return replace(m, alpha=m.alpha + p.t)
     s = p.s
     return replace(m, alpha=m.alpha + 2 * m.beta * s + 3 * m.gamma * s * s, beta=m.beta + 3 * m.gamma * s)
+
+
+def _substituted(c: Command, values: dict[Ref, Poly]) -> Command:
+    """``c`` with the outcomes in its parameters replaced as ``values`` says."""
+    if not values or isinstance(c, (N, E)):
+        return c
+    new: dict[str, Any] = {name: v.substitute(values) for name, v in vars(c).items() if isinstance(v, Poly)}
+    return replace(c, **new) if new else c
 
 
 def _num(v: Value) -> str:

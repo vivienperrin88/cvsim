@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **660 test functions** in 35 modules,
-**1212 cases** with their parametrisations (Hypothesis tests count
+The suite has **666 test functions** in 35 modules,
+**1223 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -38,7 +38,7 @@ Columns of the tables:
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
 | `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 25 (50) | 0 (0) |
-| `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 26 (42) | 10 (18) |
+| `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows) | 16 (98) | 0 (0) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (120) | 0 (0) |
 
@@ -856,7 +856,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 
 qassian.mbqc (S15): patterns, open graphs, the standard form, the ideal lowering and the gadgets.
 
-26 test functions, 42 cases.
+32 test functions, 53 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -880,6 +880,12 @@ qassian.mbqc (S15): patterns, open graphs, the standard form, the ideal lowering
 | `test_standard_form_of_a_chain_absorbs_corrections_into_later_measurements` | A chain is not standard; its standard form is, and ends with corrections on the output only. | — | `TOL` | 1 |
 | `test_standard_form_gives_the_same_state_for_the_same_outcomes` | A pattern with corrections everywhere and its standard form: the same output state. | — | — | 3 |
 | `test_cubic_rule_of_the_standard_form_is_a_polynomial_identity` | `X(s)` then `M^{α,β,γ}` measures with `U(q + s)`: the new parameters, up to a constant. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_signal_shifting_gives_the_same_state_for_the_shifted_outcomes` | The shifted pattern with outcomes `m'` leaves the state the original leaves with `m = m' + t(m')`: the output states agree for a chain (standard form) and for a pattern with non-affine corrections. | — | — | 3 |
+| `test_signal_shifting_makes_a_gaussian_standard_form_non_adaptive` | After standardisation and signal shifting a chain measures with constant settings, the `α` of each step and its `β`; only the output corrections depend on outcomes. The shift of node 1 is `m₁ − 2β₁ m₀/w`: the `2βs` that the `X` correction `s = −m₀/w` brought into `α` (rule `X M`). | — | `TOL` | 1 |
+| `test_signal_shifting_keeps_an_adaptive_beta` | With a cubic phase the `X` correction makes `β` depend on the outcome (`β + 3γs`): it stays, only `α`'s dependence is shifted. A pattern without outcome-dependent `α` is returned unchanged with no shifts. | — | — | 1 |
+| `test_max_space_counts_live_nodes` | A wire holds two nodes; a chain of four steps in standard form prepares all five before measuring; the CZ gadget holds its four nodes. | — | — | 1 |
+| `test_minimize_space_is_the_same_computation_with_least_space` | The reordered pattern gives the same state for the same outcomes, its `max_space` is the formula's for its measurement order, and it reaches the least `max_space` of an exhaustive search over the orders. | — | — | 4 |
+| `test_minimize_space_of_a_chain_holds_two_nodes` | A chain of any length needs only two live nodes once each step is prepared just before it is used. | — | — | 1 |
 | `test_text_of_a_pattern` | `str` lists the commands, omitting default parameters. | — | — | 1 |
 | `test_json_round_trip` | `to_json` then `from_json` gives back an equal pattern, expressions included. | — | — | 1 |
 | `test_json_errors` | Malformed JSON is refused with the reason. | — | — | 6 |
