@@ -147,6 +147,25 @@ class Poly:
             raise InputError(f"the expression {self} overflows for these outcomes") from err
         return total
 
+    def substitute(self, values: Mapping[Ref, Poly | float]) -> Poly:
+        """The polynomial with each outcome in ``values`` replaced by a number or another polynomial.
+
+        Outcomes not in ``values`` are kept. Signal shifting (:meth:`qassian.mbqc.Pattern.shift_signals`)
+        uses it to rewrite later expressions in terms of new outcomes.
+
+        Parameters
+        ----------
+        values
+            ``{Ref: replacement}``.
+        """
+        total = Poly({})
+        for mono, coeff in self._terms:
+            term = Poly({(): coeff})
+            for r, k in mono:
+                term = term * (self._lift(values[r]) if r in values else Poly({((r, 1),): 1.0})) ** k
+            total = total + term
+        return total
+
     # ------------------------------------------------------------------------- arithmetic
     @staticmethod
     def _lift(other: Any) -> Poly:

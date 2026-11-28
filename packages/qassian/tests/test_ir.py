@@ -372,6 +372,17 @@ class TestExpressions:
         assert hash(a + b) == hash(b + a) and (a == 1.0) is False
 
     @SETTINGS
+    @given(poly=polynomials(), a=st.floats(-2, 2), b=st.floats(-2, 2), c=st.floats(-2, 2))
+    def test_substitute_is_composition(self, poly, a, b, c):
+        """Replacing ``a`` by ``1 + 2c`` and ``b`` by the number ``b``: the result evaluated at ``c`` equals the
+        original evaluated at ``a = 1 + 2c``; an outcome without a replacement is kept."""
+        sub = poly.substitute({Ref("a"): 1 + 2 * ref("c"), Ref("b"): b})
+        assert sub.refs <= {Ref("c")}
+        expected = poly.evaluate({Ref("a"): 1 + 2 * c, Ref("b"): b})
+        assert sub.evaluate({Ref("c"): c}) == pytest.approx(expected, rel=1e-12, abs=1e-12)
+        assert poly.substitute({}) == poly and (ref("a") * ref("d")).substitute({Ref("a"): 2.0}) == 2 * ref("d")
+
+    @SETTINGS
     @given(poly=polynomials(), a=st.floats(-2, 2), b=st.floats(-2, 2))
     def test_json_round_trip(self, poly, a, b):
         """A random polynomial written to JSON and read back is equal to the original and has the same value."""
