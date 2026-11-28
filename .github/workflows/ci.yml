@@ -76,7 +76,7 @@ jobs:
       - run: PYTHON311=python3.11 tools/setup_reference_envs.sh
       - name: Contract tests against The Walrus, MrMustard and qlustrix (no skips allowed)
         shell: bash
-        run: uv run pytest tests/contract -m "thewalrus or mrmustard or qlustrix" -v -rs -p no:cacheprovider | tee baseline.log && ! grep -q SKIPPED baseline.log
+        run: uv run pytest tests/contract -m "thewalrus or mrmustard or qlustrix or graphix" -v -rs -p no:cacheprovider | tee baseline.log && ! grep -q SKIPPED baseline.log
 
   docs:
     needs: lint

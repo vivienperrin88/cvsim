@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **670 test functions** in 35 modules,
-**1230 cases** with their parametrisations (Hypothesis tests count
+The suite has **682 test functions** in 36 modules,
+**1360 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -39,7 +39,7 @@ Columns of the tables:
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
 | `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 29 (57) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
-| `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows) | 16 (98) | 0 (0) |
+| `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 16 (98) | 12 (130) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (120) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -123,6 +123,28 @@ Contract: feed-forward (S12) against MrMustard 0.7.3 (marker `mrmustard`).
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
 | `test_teleportation_conditioned_on_fixed_outcomes` | Teleportation of a coherent state through S2(r): MrMustard's state conditioned on the outcomes (u, v), shifted by the correction (g√2 u, g√2 v) computed by hand, equals the output of qassian's program, whose corrections are expressions of the labelled outcomes; for unit gain and for gain tanh r. | MrMustard | `tol=tol` | 3 |
+
+(contract-test-contract-flows)=
+## `contract/test_contract_flows.py`
+
+Contract: S16 CV flow against qlustrix (flows, their patterns and outputs) and graphix (causal flow, g-flow).
+
+12 test functions, 130 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_search_and_l2_corrections_match_qlustrix` | Random weighted open graphs of 3 to 7 nodes, no input also an output (see the upstream issue below): same existence, same layers, same minimum-norm corrections. | — | `SOLVE_TOL` | 30 |
+| `test_l1_corrections_match_qlustrix` | The L1 flows: same layers, and the least sums of `\|c_k\|` agree (the solutions need not: the optimum of a linear programme can be reached at several vertices). | — | `SOLVE_TOL` | 30 |
+| `test_qlustrix_labels_a_correction_with_an_input` | The diagnosis of the third upstream issue: qlustrix's correction of node 4 is labelled with node 0, an input measured earlier, and carries the value `1/A_45` of qassian's correction on node 5. | — | `abs=SOLVE_TOL` | 2 |
+| `test_qlustrix_flow_satisfies_the_flow_equations_when_an_input_is_measured_first` | qlustrix's flow of the graph above, checked by qassian: `(A c)_4 = A_40 c_0 = −0.82` instead of 1. | xfail | — | 1 |
+| `test_check_of_an_order_matches_qlustrix` | A random measurement order: qassian's `check_order` and qlustrix's `check_flow` agree that it can or cannot be corrected. | — | — | 20 |
+| `test_qlustrix_corrects_onto_an_input_that_is_also_an_output` | The diagnosis of the upstream issue: qlustrix's flow corrects node 0 partly onto node 1, an input (no stabiliser); qassian's flow uses only node 2, as Def. 5 of Booth and Markham requires. | — | — | 1 |
+| `test_qlustrix_flow_is_deterministic_when_an_input_is_an_output` | At r = 5 the output of a flow's pattern changes with the outcome by less than 1e-3 (it falls as `e^{−2r}`: qassian's flow gives 1e-4); qlustrix's pattern changes by 0.7, whatever `r`. | xfail | — | 1 |
+| `test_qlustrix_keeps_one_term_of_a_summed_z_correction` | The diagnosis of the second upstream issue, on Fig. 2: after `M0` node 7 needs `Z_7(−(A_73 c_3 + A_75 c_5) m_0) = Z_7(m_0/9)` (eq. 39); qlustrix writes `Z_7(m_0/3)`, the `A_75 c_5` term alone, while qassian writes the sum. | — | `SOLVE_TOL` | 1 |
+| `test_qlustrix_flow_pattern_is_deterministic_on_figure_2` | At r = 5 the output of the flow's pattern of Fig. 2 changes with the outcomes by less than 1e-2 (qassian's: 1e-3, falling as `e^{−2r}`); qlustrix's changes by 7. | xfail | — | 1 |
+| `test_flow_patterns_match_qlustrix` | qlustrix's `flow_to_pattern` and qassian's `to_pattern` give the same state for the same outcomes (r = 1); qlustrix's run of its pattern on a random input has fidelity 1 with qassian's for its outcomes. | — | `atol=TOL`, `rtol=0` | 2 |
+| `test_causal_flow_matches_graphix` | Random unweighted open graphs of 3 to 8 nodes: graphix and qassian find a causal flow on the same graphs, with the same layers; graphix's correction function, with `c = 1`, passes qassian's flow check. | — | — | 40 |
+| `test_the_papers_examples_of_g_flow_and_cv_flow` | Prop. 26: the hexagon has a CV flow but no g-flow (graphix and the brute force agree with the paper). Prop. 25: the cube without a vertex has no CV flow, and no g-flow either (graphix and the brute force), against the paper, whose proof corrects the third outer node onto one output whose neighbourhood holds an earlier node. | — | — | 1 |
 
 (contract-test-contract-graphs)=
 ## `contract/test_contract_graphs.py`

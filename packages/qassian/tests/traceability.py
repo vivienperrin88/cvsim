@@ -39,7 +39,7 @@ FEATURE_TESTS: dict[str, tuple[str, ...]] = {
     "graphs": ("test_graphs.py", "contract/test_contract_graphs.py"),
     "visualisation": ("test_viz.py",),
     "patterns": ("test_patterns.py", "contract/test_contract_patterns.py"),
-    "cv_flow": ("test_flows.py",),
+    "cv_flow": ("test_flows.py", "contract/test_contract_flows.py"),
 }
 
 #: Test modules about the package itself, not about a feature.

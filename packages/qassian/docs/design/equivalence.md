@@ -1,8 +1,8 @@
-# Equivalence report: qassian against qttlind, The Walrus, MrMustard and qlustrix
+# Equivalence report: qassian against qttlind, The Walrus, MrMustard, qlustrix and graphix
 
-Updated every session (CONTRIBUTING.md, "Reference baselines"); state after S15.
+Updated every session (CONTRIBUTING.md, "Reference baselines"); state after S16.
 
-qassian is compared with three independent implementations:
+qassian is compared with five independent implementations:
 
 * **qttlind** (same repository, marker `qttlind`): the second Gaussian engine of decision D2,
   same conventions, number for number.
@@ -15,6 +15,8 @@ qassian is compared with three independent implementations:
   ħ = 1): CV measurement patterns. It is GPL-3.0, so it runs only as a separate process through
   `tests/reference/qlustrix_bridge.py`, which uses its public API; none of its source is read into
   qassian (decision D13; `tests/test_guards.py` checks that nothing else imports it).
+* **graphix 0.4.1** (marker `graphix`, extra `compare`, Apache-2.0): qubit open graphs and flows
+  (S16: causal flow and g-flow on unweighted graphs); the qubit engine (Q1–Q7) compares with more of it.
 
 When two of them disagree, the Fock oracle (`qassian.reference`) or a closed form decides. A
 confirmed upstream error is kept as an `xfail(strict=True)` test naming it, so that a fix upstream
@@ -59,7 +61,7 @@ mixed, squeezed up to `r = 1` per mode.
 Test files: `test_contract_{conventions,states,ops,channels,measure}.py` (qttlind),
 `test_contract_thewalrus.py` and `test_contract_thewalrus_gaussian.py` (The Walrus),
 `test_contract_mrmustard.py` (MrMustard), `test_contract_graphs.py` (both, S14),
-`test_contract_patterns.py` (qlustrix, S15).
+`test_contract_patterns.py` (qlustrix, S15), `test_contract_flows.py` (qlustrix and graphix, S16).
 
 ## Upstream issues found
 
@@ -76,6 +78,10 @@ Each is reproduced by a test; qassian's value is confirmed by the Fock oracle or
 | MrMustard 0.7.3 | `PNRDetector` always convolves with the dark-count prior, implemented only in the TensorFlow math backend | `PNRDetector` fails on the default NumPy backend even with `dark_counts = 0` | the bridge runs a second process on the TensorFlow backend |
 | qlustrix `11fac38` | `MRMustardBackend` ignores `α` of `M(node, α, β, γ)` | the measured quadrature is `p` instead of `p + α`: the outcomes for `α = 3` have mean 0.07 ± 0.18 where 3.07 is expected, and a wire with `α = 0.7` reaches fidelity 0.78 with the right output | `test_measurement_alpha` (xfail) |
 | qlustrix `11fac38` | `MRMustardBackend` applies `β` of `M` as `p → p + 4βq`; `e^{iβq²}`, as its documentation and its own CV-MX rule write it, gives `p → p + 2βq` (MrMustard 1.0's `Pgate(s)` is `p → p + sq`, checked) | a wire with `β = 0.3` reaches fidelity 0.96 with the right output, and fidelity 1 with qassian's output for `2β` | `test_measurement_beta` (xfail), `test_measurement_beta_is_applied_twice_by_qlustrix` |
+| qlustrix `11fac38` | `find_cvflow` corrects onto nodes that are both inputs and outputs; an input has no stabiliser (Booth and Markham, Def. 5 leaves inputs out of the correction matrix) | on a triangle with inputs 0, 1 and outputs 1, 2 the output mean still moves by 0.72 with the outcome at `r = 4` and `r = 5`; with qassian's correction (node 2 only) it moves by 7e-4 and 1e-4 (ratio `e²`) | `test_qlustrix_flow_is_deterministic_when_an_input_is_an_output` (xfail), `test_qlustrix_corrects_onto_an_input_that_is_also_an_output` |
+| qlustrix `11fac38` | `flow_to_pattern` keeps one term of a `Z` correction that eq. (39) of Booth and Markham sums over the correction nodes | on Fig. 2 of the paper, `Z_7(m₀/3)` (the `A₇₅c₅` term) instead of `Z_7(m₀/9)`; the output then moves by 7 with the outcomes at `r = 5`, qassian's by 1e-3 | `test_qlustrix_flow_pattern_is_deterministic_on_figure_2` (xfail), `test_qlustrix_keeps_one_term_of_a_summed_z_correction` |
+| qlustrix `11fac38` | `find_cvflow` (both methods) can label a correction with an input measured in an earlier layer, with the value that belongs to another node | on a 6-node graph the correction of node 4 is `{0: 1/A₄₅}` where qassian finds `{5: 1/A₄₅}`; the flow equation gives `(A c)₄ = −0.82` instead of 1 | `test_qlustrix_flow_satisfies_the_flow_equations_when_an_input_is_measured_first` (xfail), `test_qlustrix_labels_a_correction_with_an_input` |
+| Booth and Markham 2023 (paper) | Prop. 25 says the cube without a vertex has a g-flow; it has none (Def. 9 and Prop. 10: brute force over GF(2), and graphix 0.4.1); the proof corrects the third outer node onto one output whose neighbourhood holds an earlier node | the paper's example of "a g-flow but no CV flow" is an example of neither | `test_the_papers_examples_of_g_flow_and_cv_flow`; other errata of the paper in CONVENTIONS.md |
 | The Walrus 0.22 | `reduced_gaussian` returns the state unchanged when every mode is listed | `reduced_gaussian(…, [1, 0])` does not reorder; qassian's `reduce([1, 0])` does | `test_reduced_gaussian_ignores_the_order_of_a_full_mode_list` |
 | The Walrus 0.22, Strawberry Fields 0.23 | decomposition ordering and gauge left to LAPACK | see CONVENTIONS.md, "Comparison with other libraries" | `test_contract_thewalrus.py` |
 
@@ -255,6 +261,42 @@ What qlustrix does not offer, or not through its public API, is checked otherwis
 | Lowering | each command's operations; the outcome statistics of `M` at 5σ | exact; 5σ |
 | JSON, validation, open graphs | round trips; every invalid pattern refused with its reason | exact |
 
+## S16: CV flow
+
+qlustrix has the same search by layers, with the same two choices of correction, a check of a given
+order and the pattern of a flow; graphix has causal flow and g-flow for qubits on unweighted graphs.
+qlustrix's flow is `(exists, g_map, layers)` with `g_map[j][k]` qassian's `c_k` and layer 0 the
+outputs (measured on a line and on the hexagon before the tests were written); graphix's is a
+correction function and `partial_order_layers`, layer 0 the outputs. Random open graphs have 3 to 8
+nodes, edge probability ½, weights in `±[0.5, 2]` (qlustrix) or 1 (graphix), seeded.
+
+| Comparison | Test | Agreement |
+| --- | --- | --- |
+| Existence, layers and minimum-norm corrections, 30 random weighted open graphs (inputs measured) | `test_search_and_l2_corrections_match_qlustrix` | identical layers; corrections to 1e-9 (largest difference 7e-16); qlustrix's flows pass qassian's check |
+| L1 flows, 30 random graphs | `test_l1_corrections_match_qlustrix` | identical layers; least `Σ|c_k|` to 1e-9 (the solutions need not be equal) |
+| Check of a random order, 20 graphs | `test_check_of_an_order_matches_qlustrix` | same verdict |
+| Pattern of a flow (hexagon, 2 x 3 grid): qlustrix's commands mapped back, and its run on a random input | `test_flow_patterns_match_qlustrix` | same state for the same outcomes (1e-10); `1 − F < 1e-10` |
+| Causal flow, 40 random unweighted graphs | `test_causal_flow_matches_graphix` | same existence and layers; graphix's correction function passes qassian's check |
+| The paper's Props. 25 and 26 | `test_the_papers_examples_of_g_flow_and_cv_flow` | graphix and a GF(2) brute force: the hexagon has no g-flow (as the paper says), the cube none either (against it) |
+| Three qlustrix issues | xfails above | upstream issues |
+
+A search over 3000 random unweighted open graphs (3 to 7 nodes) found the same causal flows in
+qassian and graphix every time, one graph with a CV flow and no g-flow, and none with a g-flow and no
+CV flow: whether a g-flow implies a CV flow on unweighted graphs is open (it was not part of the tests).
+
+What neither library offers, or not through its public API, is checked otherwise
+(`tests/test_flows.py`, `tests/test_patterns.py`):
+
+| Feature | Check | Agreement |
+| --- | --- | --- |
+| Search by layers | brute force over all orders of the measured nodes (`numpy.linalg.lstsq`), 40 random graphs | same existence |
+| The paper's numbers | Fig. 2: the six correction vectors, checked by hand first; Prop. 26: `±½` on the outputs | 1e-12 |
+| Flow to pattern | the S15 wire, chain and CZ gadget written by hand | same commands (1e-12) |
+| Determinism | the output for three sets of outcomes on Fig. 2 and the hexagon: the spread falls by `e²` per unit of `r`; without corrections it does not fall | 2 % |
+| Signal shifting | same state for the shifted outcomes; Gaussian standard forms become non-adaptive | 1e-11 |
+| Space minimisation | live-node formula and exhaustive search over measurement orders; same state for the same outcomes | exact; 1e-11 |
+| Flow drawings | structure (one arrow per correction, ends at the rims), reference files | exact |
+
 ## Only in qassian, and how it is checked
 
 | Feature | Check |
@@ -271,6 +313,7 @@ What qlustrix does not offer, or not through its public API, is checked otherwis
 | Gaussian graphs, graph rules, nullifiers, witnesses (S14) | Fock oracle, homodyne conditioning, closed forms of Menicucci et al. 2011, see "S14: graphs and graph states" |
 | Drawings of programs and graphs (V1) | structure against the program or graph, reference files, XML and pdfLaTeX, see "V1: drawings" |
 | Standard form with cubic measurements, exact finite-squeezing wire, ideal maps and fidelity to them, pattern drawings (S15) | polynomial identity, closed forms, Fock oracle, see "S15: patterns" |
+| Signal shifting, space minimisation, flow drawings (S16) | same states for the same (shifted) outcomes, exhaustive search, structure, see "S16: CV flow" |
 
 ## Only in the references (for now)
 
@@ -281,8 +324,8 @@ engine stay in qttlind (decision D1).
 ## Running the comparisons
 
 ```bash
-packages/qassian/tools/setup_reference_envs.sh   # once: the MrMustard and qlustrix environments
+packages/qassian/tools/setup_reference_envs.sh   # once: the MrMustard and qlustrix environments (graphix: extra `compare`)
 cd packages/qassian
 uv run pytest tests/contract -m qttlind -v
-uv run pytest tests/contract -m "thewalrus or mrmustard or qlustrix" -v -rs
+uv run pytest tests/contract -m "thewalrus or mrmustard or qlustrix or graphix" -v -rs
 ```

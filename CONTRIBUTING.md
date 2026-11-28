@@ -43,7 +43,9 @@ them once with `uv run pre-commit install`. Notebooks are committed **with** the
       (markers `thewalrus`, `mrmustard`; `packages/qassian/tools/setup_reference_envs.sh` builds the
       MrMustard environment), with the convention mapping stated in the test. CV patterns are also
       compared with qlustrix (marker `qlustrix`; GPL-3.0, so only as a separate process through its
-      bridge, never imported or copied; same script). A disagreement is
+      bridge, never imported or copied; same script), and flows with qlustrix and, for causal flow
+      and g-flow on unweighted graphs, with graphix (marker `graphix`, Apache-2.0, extra `compare`).
+      A disagreement is
       arbitrated by the Fock oracle or a closed form; an upstream error becomes an
       `xfail(strict=True)` test naming it. `docs/design/equivalence.md` is updated in the same
       session, including what neither library offers and how that part is checked instead.
