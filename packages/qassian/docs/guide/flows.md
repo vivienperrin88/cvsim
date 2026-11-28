@@ -51,7 +51,9 @@ on the outcomes, but it is a finitely squeezed resource whose variances grow as 
 limit state.
 
 The guide book derives the equation from the stabilisers and gives the algorithm with its cost
-(chapter "CV flow").
+(chapter "CV flow"); the tutorial
+[Which corrections? CV flow on a graph](../tutorials/notebooks/10_which_corrections_cv_flow_on_a_graph.ipynb)
+runs the flows below and their patterns.
 
 ## In qassian
 

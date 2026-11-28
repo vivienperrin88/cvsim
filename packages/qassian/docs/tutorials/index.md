@@ -18,6 +18,7 @@ notebooks/06_teleportation_with_feed_forward
 notebooks/07_a_shaped_local_oscillator_shot_by_shot
 notebooks/08_a_cluster_state_from_squeezers_to_certified_resource
 notebooks/09_a_first_measurement_based_gate
+notebooks/10_which_corrections_cv_flow_on_a_graph
 ```
 
 | Tutorial | Features | Guide page |
@@ -31,6 +32,7 @@ notebooks/09_a_first_measurement_based_gate
 | A shaped local oscillator, shot by shot | `HomodyneLO` on a comb's pixels, shots, mode mismatch as loss, the registry, the zero branch | [programs and backends](../guide/programs.md) |
 | A cluster state, from squeezers to a certified resource | grid graphs, canonical and interferometer cluster states, the Gaussian graph Z, nullifiers under loss, witnesses on every cut, graph rules of a measurement | [graphs](../guide/graphs.md) |
 | A first measurement-based gate | patterns, the wire and its exact finite-squeezing state, noise and fidelity against squeezing, shots with corrections, a chain in standard form, the CZ gadget, pattern drawings | [patterns](../guide/patterns.md) |
+| Which corrections? CV flow on a graph | the paper's example, brute force over orders, causal against CV flow, determinism against squeezing, L1 and L2 corrections, signal shifting, space minimisation, flow drawings | [CV flow](../guide/flows.md), [patterns](../guide/patterns.md) |
 
 Reproductions of published experiments arrive with the hardware layer; they will run in quick mode
 by default and at full size with `QASSIAN_PAPER_SIZE=1`.
