@@ -115,11 +115,20 @@ def correction_matrix(og: OpenGraph, past: Sequence[int]) -> tuple[np.ndarray, t
     return matrix, rows, cols
 
 
-def _min_norm(A: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """The minimum-norm least-squares solution of ``A c = b``, from the SVD."""
+def _factors(A: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The SVD ``A = U diag(s) Vᵀ`` kept to the singular values above ``RANK_RTOL·σ_max``: ``(U, s, Vᵀ)``.
+
+    Computed once per correction matrix and used for each right-hand side.
+    """
     U, s, Vh = la.svd(A)
     rank = int(np.sum(s > RANK_RTOL * s[0])) if s.size and s[0] > 0 else 0
-    return np.asarray(Vh[:rank].T @ ((U[:, :rank].T @ b) / s[:rank]), dtype=float)
+    return U[:, :rank], s[:rank], Vh[:rank]
+
+
+def _min_norm(factors: tuple[np.ndarray, np.ndarray, np.ndarray], b: np.ndarray) -> np.ndarray:
+    """The minimum-norm least-squares solution ``V diag(1/s) Uᵀ b`` of ``A c = b``, from ``_factors(A)``."""
+    U, s, Vh = factors
+    return np.asarray(Vh.T @ ((U.T @ b) / s), dtype=float)
 
 
 def _solves(A: np.ndarray, c: np.ndarray, b: np.ndarray) -> bool:
@@ -139,17 +148,17 @@ def _least_l1(A: np.ndarray, b: np.ndarray) -> np.ndarray:
     c = res.x[:n] - res.x[n:]
     support = np.flatnonzero(np.abs(c) > 1e-9 * max(1.0, float(np.abs(c).max())))
     exact = np.zeros(n)
-    exact[support] = _min_norm(A[:, support], b)
+    exact[support] = _min_norm(_factors(A[:, support]), b)
     return exact
 
 
-def _correction(A: np.ndarray, row: int, method: str) -> np.ndarray | None:
-    """A solution of ``A c = e_row`` chosen by ``method``, or ``None`` when there is none."""
-    if A.shape[1] == 0:
-        return None
+def _correction(
+    A: np.ndarray, factors: tuple[np.ndarray, np.ndarray, np.ndarray], row: int, method: str
+) -> np.ndarray | None:
+    """A solution of ``A c = e_row`` chosen by ``method``, or ``None`` when there is none; ``factors = _factors(A)``."""
     b = np.zeros(A.shape[0])
     b[row] = 1.0
-    c = _min_norm(A, b)
+    c = _min_norm(factors, b)
     if not _solves(A, c, b):
         return None
     if method == "l1":
@@ -352,9 +361,12 @@ def find_cv_flow(og: OpenGraph, method: str = "l2") -> CVFlow | None:
     while len(resolved) < len(og.nodes):
         past = [n for n in og.nodes if n not in resolved]
         matrix, rows, cols = correction_matrix(og, past)
+        if not cols:  # nothing left to correct onto
+            return None
+        factors = _factors(matrix)
         layer = []
         for row, j in enumerate(rows):
-            c = _correction(matrix, row, method)
+            c = _correction(matrix, factors, row, method)
             if c is not None:
                 layer.append(j)
                 corrections[j] = {cols[k]: float(c[k]) for k in np.flatnonzero(c)}
@@ -390,7 +402,7 @@ def check_order(og: OpenGraph, order: Sequence[int], method: str = "l2") -> CVFl
     corrections: dict[int, dict[int, float]] = {}
     for i, j in enumerate(order_):
         matrix, _, cols = correction_matrix(og, order_[: i + 1])
-        c = _correction(matrix, i, method)
+        c = _correction(matrix, _factors(matrix), i, method) if cols else None
         if c is None:
             return None
         corrections[j] = {cols[k]: float(c[k]) for k in np.flatnonzero(c)}
