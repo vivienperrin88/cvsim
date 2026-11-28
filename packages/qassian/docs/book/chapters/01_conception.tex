@@ -83,10 +83,11 @@ conversions of laboratory units. \code{ir} defines programs as data, with no phy
 heterodyne measurements, photon statistics of Gaussian states.
 \item[Layer 2, \code{mbqc}] Weighted graphs, finitely squeezed cluster states, the Gaussian graph
 of a pure state, graph rules and entanglement witnesses (\cref{ch:graphs}); measurement patterns,
-their standard form and their ideal lowering to programs (\cref{ch:patterns}); flows are planned.
+their standard form and their ideal lowering to programs (\cref{ch:patterns}); CV flow, which derives
+the corrections and the measurement order from an open graph (\cref{ch:flows}).
 \item[Layer 3, \code{hardware}] Component models that produce states and ledgers: the joint
 spectral amplitude and its supermodes, the SPOPO, the waveguide, excess noise.
-\item[Layer 4, \code{viz}] Drawings of programs, graphs and patterns as SVG, Ti\emph{k}Z, text or matplotlib
+\item[Layer 4, \code{viz}] Drawings of programs, graphs, patterns and flows as SVG, Ti\emph{k}Z, text or matplotlib
 figures (\cref{ch:drawings}); imported by no other subpackage.
 \item[Layer 4, \code{backends}] Executors of programs: the Gaussian backend on \qa's engine or
 on \textsf{qttlind}'s, the dense Fock backend, and the registry that chooses the first able to run a program; shots
@@ -117,6 +118,7 @@ run on three independent engines.
   \node[todo] (device) at (2.9,1.5) {device / target\\[-1pt]\footnotesize data file};
   \node[done] (graph) at (0,0) {graph state\\[-1pt]\footnotesize \code{mbqc}, S14};
   \node[done] (pattern) at (3.1,0) {pattern\\[-1pt]\footnotesize N, E, M, X, Z (S15)};
+  \node[done] (cvflow) at (1.55,-1.05) {CV flow\\[-1pt]\footnotesize corrections (S16)};
   \node[todo] (compiler) at (6.1,0) {compiler\\[-1pt]\footnotesize passes, target};
   \node[done] (program) at (9.6,0) {\code{ir.Program}\\[-1pt]\footnotesize ops, modes, JSON};
   \node[done] (hardware) at (0,-2) {hardware models\\[-1pt]\footnotesize pump, crystal, cavity};
@@ -126,6 +128,8 @@ run on three independent engines.
   \node[done] (ledger) at (0,-4) {\code{SourceOutput}\\[-1pt]\footnotesize state + \code{NoiseLedger}};
   \node[done] (result) at (8.1,-4) {\code{Result}\\[-1pt]\footnotesize state, outcomes, ledger};
   \draw[flow] (graph) -- (pattern);
+  \draw[flow] (graph.south) |- (cvflow.west);
+  \draw[flow] (cvflow.east) -| (pattern.south);
   \draw[flow,dashed,draw=qmuted] (pattern) -- (compiler);
   \draw[flow] (pattern.north east) to[bend left=18] node[lab,pos=0.86,above left]{ideal lowering} (program.north west);
   \draw[flow,dashed,draw=qmuted] (compiler) -- (program);
@@ -141,8 +145,9 @@ run on three independent engines.
 \end{tikzpicture}
 \caption{From a description to a result. Solid: implemented. Dashed: planned
 (\cref{ch:roadmap}). Today a program is written by hand with \code{ir.op} or lowered from a
-pattern without a target (decision D20); a pattern is written by hand on the graph of its $E$
-commands, the planned flow will derive its corrections; the hardware models are called directly.}
+pattern without a target (decision D20); a pattern is written by hand or derived from an open graph by
+its CV flow, which gives the measurement order and the corrections; the hardware models are called
+directly.}
 \label{fig:flow}
 \end{figure}
 

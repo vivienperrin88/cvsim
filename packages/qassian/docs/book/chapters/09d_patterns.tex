@@ -7,7 +7,8 @@ measured with which settings, and which corrections follow the outcomes. This ch
 session S15 added to \code{qassian.mbqc}: the five commands, the validation of a pattern, its open
 graph, its standard form, its lowering to a program without a target (decision D20), three ready-made
 patterns (the wire, a chain of wires and the CZ gadget) with their ideal maps, and the cost of finite
-squeezing. Flows, which decide which corrections make a pattern deterministic, come in S16.
+squeezing. Flows, which decide which corrections make a pattern deterministic, are in \cref{ch:flows},
+with signal shifting and space minimisation.
 
 The commands and their parameters are those of the CV measurement calculus as written in the public
 documentation of \textsf{qlustrix} (decision D13). Its conventions were \emph{measured}, by running it
@@ -336,9 +337,8 @@ applies $\beta$ twice.
 \end{pitfall}
 
 \begin{planned}
-CV flow, its correction matrices and the search for a measurement order, and flows drawn in the graph
-view (S16); logical circuits and the Gaussian map of a pattern with its noise attributed step by step
-(S17); an interactive view stepping through a pattern (S18); non-Gaussian measurements (S32).
+Logical circuits and the Gaussian map of a pattern with its noise attributed step by step (S17); an
+interactive view stepping through a pattern (S18); non-Gaussian measurements (S32).
 \end{planned}
 
 \booklisting{13_patterns.py}{A wire written as commands, a chain in standard form, the lowering and
