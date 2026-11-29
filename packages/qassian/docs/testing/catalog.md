@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **707 test functions** in 39 modules,
-**1410 cases** with their parametrisations (Hypothesis tests count
+The suite has **709 test functions** in 40 modules,
+**1426 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -40,7 +40,7 @@ Columns of the tables:
 | `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 30 (58) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
-| `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction) | 22 (48) | 0 (0) |
+| `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 22 (48) | 2 (16) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (119) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -75,6 +75,18 @@ Contract: qassian.gaussian.channels against qttlind.gaussian.ops (marker `qttlin
 | `test_against_qttlind` | Loss and amplifier with thermal environment, and additive noise, applied to a random state: same output moments as qttlind.gaussian.ops. | qttlind, property | — | 1 |
 | `test_cp_check_agrees_with_qttlind` | The complete-positivity check accepts and refuses the same (X, Y) pairs as qttlind's check_channel, on both sides of the bound. | qttlind | — | 1 |
 | `test_against_the_walrus` | Thermal loss on one mode and a random lossy passive transformation: same output moments as thewalrus.symplectic (ħ = 2 converted). | The Walrus, property | — | 1 |
+
+(contract-test-contract-circuits)=
+## `contract/test_contract_circuits.py`
+
+Contract: S17 circuits and the map of their patterns against MrMustard 0.7.3 (ħ = 2, converted).
+
+2 test functions, 16 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_circuit_map_matches_mrmustard` | Random circuits: `gaussian_map` applied to the input equals MrMustard's output (ħ converted). | MrMustard | `TOL`, `atol=TOL * scale`, `rtol=0` | 12 |
+| `test_transpiled_pattern_is_mrmustards_circuit_plus_its_noise` | At `r = 2`, the transpiled pattern's averaged output minus its booked noise `Y` is MrMustard's output. | MrMustard | `TOL`, `atol=TOL * scale`, `rtol=0` | 4 |
 
 (contract-test-contract-conventions)=
 ## `contract/test_contract_conventions.py`
