@@ -45,6 +45,13 @@ ideal map at every $r$, and $Y$ falls as $e^{-2r}$: it is the noise finite squee
 Each prepared node's share of $Y$ is booked separately, and the shares add up to $Y$ exactly: the
 [noise ledger](channels.md) of a whole measurement-based computation.
 
+**Pre-contraction.** After standardisation and signal shifting every measurement of a Gaussian
+pattern has fixed settings. A measured node that is not an input and has no input neighbour can then
+be measured *before* the computation, on the resource alone: the resource shrinks to a Gaussian state
+of the other prepared nodes, a Gaussian graph $Z'$ with complex weights (Menicucci, Flammia and van
+Loock 2011, see [graphs](graphs.md)) whose mean moves linearly with the outcomes measured in advance.
+This is the CV counterpart of removing Pauli measurements from a qubit pattern.
+
 The guide book derives the four-step decomposition, the reductions of `CX` and `BS` and the map
 (chapter "Circuits and the map of a pattern").
 
@@ -58,6 +65,11 @@ The guide book derives the four-step decomposition, the reductions of `CX` and `
 - `qassian.mbqc.pattern_map(pattern)` and, for any program with homodyne measurements and affine
   feed-forward, `qassian.gaussian.maps.program_map(program, inputs)`: a `GaussianMap` with `X`, `Y`,
   `d`, `shares`, `apply(state)`, `channel()` and `ledger(state)`.
+- `qassian.mbqc.removable(pattern)` lists the nodes that can be measured first;
+  `qassian.mbqc.precontract(pattern, nodes=None)` (standard form required) returns a `Precontracted`
+  with `removed`, `resource_nodes`, `graph` ($Z'$), `gain` and `offset` (the mean
+  $\mu = \text{gain}\,(m - \alpha)$), `pattern(outcomes)` (the rest, with the removed outcomes
+  substituted), `resource_ops(outcomes)` and `to_program(inputs, outcomes)`.
 
 ## Examples
 
@@ -97,6 +109,24 @@ for r in (3.0, 4.0):
 assert abs(noise[0] / noise[1] - math.e**2) < 0.08
 ```
 
+A five-step chain after signal shifting: the nodes away from the input are measured first, and for
+the same outcomes the reduced computation gives the same output.
+
+```python
+from qassian import backends
+from qassian.mbqc import precontract, to_program
+
+chain = gadgets.chain(1.0, [(0.2, 0.1), (0.3, -0.2), (0.1, 0.4), (0.0, 0.3), (-0.2, 0.1)])
+shifted, _ = chain.standardize().shift_signals()
+pc = precontract(shifted)
+assert pc.removed == (2, 3, 4) and pc.resource_nodes == (1, 5)
+outcomes = {f"m{k}": 0.3 * k - 0.4 for k in range(5)}
+inputs = [ir.op("Squeezed", 0, r=0.3)]
+a = backends.run(to_program(shifted, inputs), outcomes=outcomes).state
+b = backends.run(pc.to_program(inputs, outcomes), outcomes={"m0": -0.4, "m1": -0.1}).state
+assert np.allclose(a.mean, b.mean, rtol=0, atol=1e-11) and np.allclose(a.cov, b.cov, rtol=0, atol=1e-11)
+```
+
 ## Pitfalls and comparison with other libraries
 
 - **Averaged, not conditional.** The map describes the output averaged over outcomes. For one fixed
@@ -107,6 +137,8 @@ assert abs(noise[0] / noise[1] - math.e**2) < 0.08
   `transpile` to find each logical mode.
 - **Patterns grow fast.** Four nodes per block of single-mode gates and three CZ gates per beam
   splitter: a beam splitter with its Fourier transforms costs many nodes.
+- **Pre-contraction needs the standard form**, and usually signal shifting first: before it, the
+  settings of later measurements depend on outcomes and no node is removable.
 - **Other libraries.** graphix transpiles qubit circuits (Q5); qlustrix has no circuits. The Walrus
   and MrMustard have no measurement-based computation; the maps are checked against the deferred-
   measurement program on qassian's backends and the Fock oracle (`docs/design/equivalence.md`, "S17").

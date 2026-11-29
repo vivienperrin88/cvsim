@@ -29,7 +29,8 @@ Implemented (S17):
 * :mod:`~qassian.mbqc.circuits` -- logical circuits of Gaussian gates and their gate-by-gate lowering;
 * :mod:`~qassian.mbqc.transpilation` -- circuits to patterns, with the four-step single-mode gadget of
   :mod:`~qassian.mbqc.gadgets`; :func:`~qassian.mbqc.lowering.pattern_map`, the exact Gaussian map
-  of a pattern.
+  of a pattern;
+* :mod:`~qassian.mbqc.precontraction` -- non-adaptive homodyne nodes measured on the resource first.
 
 Planned: the qubit patterns and flows (Q2–Q4) and the GKP
 encoding (Q7).
@@ -47,6 +48,7 @@ from . import (
     lowering,
     open_graphs,
     patterns,
+    precontraction,
     transpilation,
     witnesses,
 )
@@ -56,6 +58,7 @@ from .graphs import Graph
 from .lowering import pattern_map, to_program
 from .open_graphs import OpenGraph
 from .patterns import E, M, N, Pattern, X, Z, outcome
+from .precontraction import Precontracted, precontract, removable
 from .transpilation import Transpiled, transpile
 
 __all__ = [
@@ -67,6 +70,7 @@ __all__ = [
     "N",
     "OpenGraph",
     "Pattern",
+    "Precontracted",
     "Transpiled",
     "X",
     "Z",
@@ -84,6 +88,9 @@ __all__ = [
     "outcome",
     "pattern_map",
     "patterns",
+    "precontract",
+    "precontraction",
+    "removable",
     "to_program",
     "transpilation",
     "transpile",

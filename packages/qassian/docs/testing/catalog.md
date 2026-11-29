@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **702 test functions** in 38 modules,
-**1402 cases** with their parametrisations (Hypothesis tests count
+The suite has **707 test functions** in 39 modules,
+**1410 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -40,7 +40,7 @@ Columns of the tables:
 | `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 30 (58) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
-| `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps) | 17 (40) | 0 (0) |
+| `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction) | 22 (48) | 0 (0) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (119) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -980,6 +980,21 @@ Photon counting: matrix functions (qassian.core.hafnian) and statistics (qassian
 | `TestConsistency.test_fock_backend_pnr_sampling` | Sampled photon counts of a coherent state behind a 50 % detector have the Poisson mean within 5σ (4000 draws); sampled clicks have frequency 1 − e⁻¹ within 5σ (2000 draws). | — | — | 1 |
 | `TestValidation.test_invalid` | Patterns of the wrong length or sign, click values other than 0 and 1, bad detector parameters, a count at the cutoff and heralding on every mode raise InputError. | — | — | 11 |
 | `TestValidation.test_fock_backend_outcome_range` | A post-selected Threshold outcome other than 0 or 1 raises InputError saying it is out of range. | — | — | 1 |
+
+(test-precontraction)=
+## `test_precontraction.py`
+
+qassian.mbqc.precontraction (S17): non-adaptive homodyne nodes measured on the resource first.
+
+5 test functions, 8 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_same_output_for_the_same_outcomes` | The original program and the pre-contracted one give the same state for the same (random) outcomes. | — | `TOL`, `atol=TOL * scale`, `rtol=0` | 4 |
+| `test_reduced_resource_is_the_backends_conditional_state` | The resource of the chain alone, run with fixed outcomes on its removed nodes: the remaining nodes hold the graph state of `Z'` displaced by `gain · (m − α)`. | — | `atol=1e-10`, `rtol=0` | 1 |
+| `test_which_nodes_are_removable` | Inputs, neighbours of inputs, adaptive and cubic measurements stay; a standard-form chain before signal shifting has none removable (its settings depend on outcomes), after it every node from the second on. | — | — | 1 |
+| `test_precontract_a_chosen_node_and_errors` | Removing only some removable nodes is allowed; a pattern not in standard form, a node that cannot be removed and missing outcomes raise InputError naming the problem. | — | — | 1 |
+| `test_everything_removable_leaves_no_resource` | A pattern whose prepared nodes are all removed keeps only its inputs; the resource operations are empty. | — | — | 1 |
 
 (test-sources)=
 ## `test_sources.py`
