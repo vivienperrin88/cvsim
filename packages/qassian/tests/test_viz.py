@@ -424,6 +424,13 @@ class TestFlow:
         x = {s.owner: s.cx for s in hexagon.with_role("node") if isinstance(s, Circle)}
         assert x[0] == x[2] == x[4] < x[1] == x[3] == x[5]
 
+    def test_positions_can_be_given(self):
+        """Positions given in the order of the open graph's nodes replace the columns of the layers."""
+        flow = cz_flow()
+        xy = [[0.0, 0.0], [0.0, 2.0], [3.0, 0.0], [3.0, 2.0]]
+        nodes = {s.owner: (s.cx, s.cy) for s in viz.draw(flow, positions=xy).scene.with_role("node")}
+        assert math.isclose(nodes[1][1] - nodes[0][1], 2.0) and math.isclose(nodes[2][0] - nodes[0][0], 3.0)
+
     def test_text_lists_the_corrections(self):
         """The text rendering ends with the corrections ``j → k: c``."""
         assert viz.draw(cz_flow()).text().endswith("outputs: 2, 3\ncorrections: 0 → 2: 0.769, 1 → 3: 0.769\n")
