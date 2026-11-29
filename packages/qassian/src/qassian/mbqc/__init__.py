@@ -24,31 +24,55 @@ Implemented (S16):
   layers with least-squares or L1 corrections, the check of a given order, causal flow, and the
   pattern of a flow.
 
-Planned: logical circuits (S17), the qubit patterns and flows (Q2–Q4) and the GKP
+Implemented (S17):
+
+* :mod:`~qassian.mbqc.circuits` -- logical circuits of Gaussian gates and their gate-by-gate lowering;
+* :mod:`~qassian.mbqc.transpilation` -- circuits to patterns, with the four-step single-mode gadget of
+  :mod:`~qassian.mbqc.gadgets`; :func:`~qassian.mbqc.lowering.pattern_map`, the exact Gaussian map
+  of a pattern.
+
+Planned: the qubit patterns and flows (Q2–Q4) and the GKP
 encoding (Q7).
 """
 
 from __future__ import annotations
 
-from . import flows, gadgets, graph_rules, graph_states, graphs, lowering, open_graphs, patterns, witnesses
+from . import (
+    circuits,
+    flows,
+    gadgets,
+    graph_rules,
+    graph_states,
+    graphs,
+    lowering,
+    open_graphs,
+    patterns,
+    transpilation,
+    witnesses,
+)
+from .circuits import Circuit
 from .flows import CVFlow, causal_flow, check_order, find_cv_flow
 from .graphs import Graph
-from .lowering import to_program
+from .lowering import pattern_map, to_program
 from .open_graphs import OpenGraph
 from .patterns import E, M, N, Pattern, X, Z, outcome
+from .transpilation import Transpiled, transpile
 
 __all__ = [
     "CVFlow",
+    "Circuit",
     "E",
     "Graph",
     "M",
     "N",
     "OpenGraph",
     "Pattern",
+    "Transpiled",
     "X",
     "Z",
     "causal_flow",
     "check_order",
+    "circuits",
     "find_cv_flow",
     "flows",
     "gadgets",
@@ -58,7 +82,10 @@ __all__ = [
     "lowering",
     "open_graphs",
     "outcome",
+    "pattern_map",
     "patterns",
     "to_program",
+    "transpilation",
+    "transpile",
     "witnesses",
 ]

@@ -22,6 +22,7 @@ feedforward
 graphs
 patterns
 flows
+circuits
 visualisation
 photon_counting
 sources

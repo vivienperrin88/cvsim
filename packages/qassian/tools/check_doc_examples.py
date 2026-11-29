@@ -29,6 +29,7 @@ FILES = [
     "docs/guide/graphs.md",
     "docs/guide/patterns.md",
     "docs/guide/flows.md",
+    "docs/guide/circuits.md",
     "docs/guide/visualisation.md",
     "docs/guide/photon_counting.md",
     "docs/guide/sources.md",

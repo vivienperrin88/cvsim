@@ -20,12 +20,14 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from dataclasses import replace
 
 from ..errors import InputError
+from ..gaussian.maps import GaussianMap, program_map
 from ..ir import Op, Program, op
 from .patterns import E, M, N, Pattern, X, Z
 
-__all__ = ["mode_name", "to_program"]
+__all__ = ["mode_name", "pattern_map", "to_program"]
 
 
 def mode_name(node: int) -> str:
@@ -82,3 +84,29 @@ def to_program(pattern: Pattern, inputs: Sequence[Op] = ()) -> Program:
             assert isinstance(c, Z)
             ops.append(op("Z", index[c.node], t=c.t))
     return Program([mode_name(n) for n in nodes], ops)
+
+
+def pattern_map(pattern: Pattern) -> GaussianMap:
+    """The exact Gaussian map of ``pattern`` from its inputs to its outputs, averaged over outcomes.
+
+    The pattern is lowered by :func:`to_program` and passed to :func:`qassian.gaussian.maps.program_map`;
+    the inputs and outputs are in the order of ``pattern.inputs`` and ``pattern.outputs``. Each
+    prepared node's share of the noise is listed under ``N<node>`` (kind ``"squeezing"``).
+
+    Parameters
+    ----------
+    pattern
+        A pattern whose measurements have ``γ = 0`` and whose corrections are affine in the outcomes.
+
+    Raises
+    ------
+    InputError
+        A cubic measurement or a correction that is not affine.
+    """
+    program = to_program(pattern)
+    nodes = pattern.nodes
+    result = program_map(program, [nodes.index(n) for n in pattern.inputs])
+    shares = tuple(
+        replace(s, component=f"N{nodes[program.ops[s.step].modes[0]]}", kind="squeezing") for s in result.shares
+    )  # every noise of a lowered pattern comes from a prepared node (inputs carry the signal)
+    return replace(result, inputs=tuple(pattern.inputs), outputs=tuple(pattern.outputs), shares=shares)
