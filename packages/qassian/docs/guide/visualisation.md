@@ -58,7 +58,8 @@ rendering lists the corrections as `j → k: c`.
 ## In qassian
 
 - `viz.draw(program, style="gates")`, `viz.draw(graph, positions=None)`,
-  `viz.draw(pattern, positions=None)` and `viz.draw(flow, positions=None)` return a `Drawing`.
+  `viz.draw(pattern, positions=None)` and `viz.draw(flow, positions=None)` return a `Drawing`; a
+  logical `mbqc.Circuit` is drawn as the program it lowers to.
   Nothing is drawn unless you call `draw`: programs, graphs, patterns and flows do not depend on
   `viz`.
 - `Drawing.svg()`, `.tikz()`, `.text()`, `.matplotlib(ax=None)` (needs the extra `qassian[plot]`),

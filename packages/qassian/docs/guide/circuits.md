@@ -53,7 +53,9 @@ Loock 2011, see [graphs](graphs.md)) whose mean moves linearly with the outcomes
 This is the CV counterpart of removing Pauli measurements from a qubit pattern.
 
 The guide book derives the four-step decomposition, the reductions of `CX` and `BS` and the map
-(chapter "Circuits and the map of a pattern").
+(chapter "Circuits and the map of a pattern"); the tutorial
+[From a circuit to a pattern](../tutorials/notebooks/11_from_a_circuit_to_a_pattern.ipynb) uses all of
+them on a two-mode gate.
 
 ## In qassian
 
