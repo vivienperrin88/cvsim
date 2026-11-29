@@ -149,6 +149,40 @@ qlustrix's documentation, each defined here in qassian's conventions (ħ = 1, `[
   | `M(node, alpha, beta, gamma)`, outcome | `M(node, α, β, γ)`, outcome `+p`; its backend ignores `α` and applies `β` twice (upstream issues) |
   | `X(node, x_domain={j: c})`, `Z(node, z_domain={j: c})` | `X(node, −Σ c m_j)`, `Z(node, −Σ c m_j)` |
   | states (MrMustard 1.0) | ħ = 1, vacuum `I/2`, xxpp: no conversion |
+* **Signal shifting**: `M_j^{α + t}` with outcome `m_j` is `M_j^{α}` with outcome `m_j − t`, for any
+  outcome-dependent `t`; `shift_signals` keeps the constant part of `α` and replaces the old outcome
+  by `m_j + t` in later expressions, returning `{j: m_j + t}`. A Gaussian standard form becomes
+  non-adaptive. **Space**: `max_space` counts live nodes (inputs from the start, a node from its `N`
+  to its `M`); `minimize_space` is a greedy reordering of the standard form, measurements one at a
+  time, nodes prepared and edges made just before they are needed.
+
+## Flows **[tested]**
+
+`qassian.mbqc.flows`, roadmap S16 (Booth and Markham, Quantum 7, 1146, 2023, accepted version of
+arXiv:2104.00572; equation numbers of that version):
+
+* **Correction matrix** of a past `P` (the node corrected and every node measured before it):
+  `A[P, C]` with `C` the nodes neither in `P` nor inputs, rows in the order of `P`, columns sorted.
+  Inputs are never corrected onto: they have no stabiliser.
+* **Flow equation**: `A[P, C] c = e_j`. The correction after measuring `j` is `X_k(−c_k m_j)` on every
+  `k` with `c_k ≠ 0`, then `Z_l(−(A c)_l m_j)` on every node `l` not yet measured (eq. 39, summed
+  over `k`); `CVFlow.z_corrections(j)` gives `{l: (A c)_l}`.
+* **Layers**: `layers[0]` is the outputs, `layers[k + 1]` is measured before `layers[k]` (Mhalla and
+  Perdrix 2008, qlustrix, graphix); nodes of one layer are measured together, so each one's equation
+  has the whole layer in its past (eq. 40). `CVFlow.order` lists the layers from the first measured.
+  `corrections[j]` is `{k: c_k}`.
+* **Search**: the maximally delayed layers of Appendix B, nodes in label order. **Corrections**:
+  `"l2"` (default) the minimum-norm solution from the SVD, singular values below `1e-12 σ_max`
+  dropped; `"l1"` the least `Σ |c_k|` (HiGHS), solved again exactly on its support. A solution is
+  accepted when `|A c − e|_∞ ≤ 1e-9 · max(1, max|A| · max|c| · columns)`; entries below
+  `1e-12 max|c|` are set to zero.
+* **Causal flow** (Def. 3): one correction node `f(j)`, `c = e_{f(j)}/A_{j f(j)}`; returned as a
+  `CVFlow` with `is_causal`.
+* **Graphs**: real weights and no self-loops (Sec. 1.3); anything else raises `InputError`.
+* **Pattern of a flow**: `N(r)` on every non-input node, `E` in the order of `Graph.edges`, then for
+  each layer from the first measured: its `M(α, β)`, then for each of its nodes its `X` and its `Z`
+  corrections. With `|I| = |O|` the output tends to the ideal one as `r → ∞` (Sec. 3); with fewer
+  inputs there is no limit state.
 
 ## Drawings **[tested]**
 
@@ -176,8 +210,13 @@ circuit column or one layout unit), `y` pointing down; renderers map each shape'
   the non-zero parameters). Layout `layered`: inputs in column 0, each other node one column
   further than its nearest input, rows following the parent's. The SVG rules of these roles are
   written only into pattern drawings.
-* **Colours** (all renderers): blue operations and nodes, orange classical lines and self-loops,
-  aqua measurements, grey channels and wires.
+* **Flow** (S16). The open graph with its layers in columns `3.0` apart (layout `columns`), the first
+  measured on the left and the outputs on the right; edges dashed, weights two thirds along; one
+  arrow (role `correction`) from each measured node `j` to each node `k` of its correction, labelled
+  `c_k` a quarter of the way along (the correction is `X_k(−c_k m_j)`). The SVG rules of this role
+  are written only into flow drawings.
+* **Colours** (all renderers): blue operations and nodes, orange classical lines, self-loops and
+  correction arrows, aqua measurements, grey channels and wires.
 * **Output.** SVG at 48 px per unit, TikZ at 0.8 cm per unit, two decimals; an unchanged scene gives
   an unchanged file. matplotlib is imported only by its renderer (extra `plot`).
 
@@ -370,9 +409,10 @@ fail with the printed version.
 | CV pattern commands `N`, `E`, `M(α, β, γ)`, `X`, `Z` | qlustrix documentation (main commit `11fac38`) | map of "Patterns". **Differences:** the documentation calls `r` a "squeezing ratio"; its CV-MX rule gives `p → p + 2βq` but its MrMustard backend applies `4βq`, and it ignores `α` | measured by black-box runs; strict xfails in `tests/contract/test_contract_patterns.py` |
 | Gaussian graph `Z`, graph rules, canonical and H-graph states | N. C. Menicucci, S. T. Flammia, P. van Loock, Phys. Rev. A 83, 042335 (2011), arXiv:1007.0725 | same ħ = 1, vacuum `I/2`, xxpp and `ψ ∝ exp(i/2 qᵀZq)`. **Differences:** the paper's phase shift `S_phase(θ) = [[cos, sin], [−sin, cos]]` (Eq. 3.17) is qassian's `R(−θ)`; its `S_squeeze(r) = diag(e^r, e^{−r})` (Eq. 3.15) squeezes `p` and is qassian's `S(r, π)`; in Appendix C (Eqs. C15–C17) its `L` is the adjoint of the matrix given to `ops.interferometer` | equations 2.19–2.42, 3.7–3.23, 4.2–4.29, 4.39–4.41 and C15–C17 checked (`tests/test_graphs.py`, `TestPaperResults`); no error found |
 | Separability bound `Var u + Var v >= Σ_P \|Σ_{k∈P} h_k g_k\|` | P. van Loock, A. Furusawa, Phys. Rev. A 67, 052315 (2003), arXiv:quant-ph/0212052, Eqs. (17)–(21) | the paper has `[q, p] = i/2` and the bound `(…)/2`; in qassian's units the factor ½ disappears. Extended here to any two quadrature combinations (derivation in `qassian.mbqc.witnesses`) | re-derived; Eqs. 18–21 checked after conversion; random product states never violate it |
+| CV flow: correction matrix, flow equation, corrections, search by layers | R. I. Booth, D. Markham, Quantum 7, 1146 (2023), arXiv:2104.00572 (accepted version), Defs. 3, 5, 6, eqs. (30), (36)–(42), Appendix B | same ħ = 1, `[Q, P] = i`, `X(s) = e^{−isP}`, `Z(s) = e^{isQ}`, `CZ(w) = e^{iwQQ}`, measurement of `P` after `U(α, β, γ)`: no conversion. **Errata**: (1) Sec. 1.2, eq. (23) and Prop. 1 give the teleported output `X(wm) S(w) F U` and the correction `X(−wm)`; the paper's own proof (eqs. 74–75, `CZ(w) = S₂(w)* CZ(1) S₂(w)`) and eq. (30) give `S(1/w) F U` and `X(−m/w)`, and `S(w) = exp(−i ln w (QP + PQ))` is undefined for `w ≤ 0`; (2) eq. (39) sums the `Z` corrections over all of `V`: the measured nodes must be left out; (3) eq. (43) copies the `Z` part of the causal channel (it names `f(j)`); (4) Lemma 2 writes `N(k)` for `N(j)`; (5) Appendix B stores one correction per layer, `flow(k)`, where one per node is meant, and computes `O′` without using it; (6) cross-references: "equation (69)" for (38), "definition 20" for Def. 5, "equation (45)" for (36); (7) Prop. 25: the cube without a vertex has no g-flow (Prop. 10 over GF(2), brute force; graphix 0.4.1), so it is not an example of a g-flow without a CV flow; (8) Prop. 26: the hexagon's CV flow is not unique: one layer suffices; its figure labels the stabiliser `X(+m/2)` where eq. (38) applies `X(−m/2)` | Defs. 3, 5, 6, eqs. (30)–(42), Lemmas 7–8, Appendix B and Props. 25–26 read and checked; Fig. 2 numbers reproduced; errata (1), (2), (7), (8) tested (`tests/test_flows.py`, `tests/contract/test_contract_flows.py`); Sec. 3 (convergence when `\|I\| = \|O\|`) quoted, not re-proved |
 | Squeezers and one interferometer give a cluster state | P. van Loock, C. Weedbrook, M. Gu, Phys. Rev. A 76, 032321 (2007) (reference [14] of MFvL) | `L = exp(i arctan A) O`; the closed form `Z = (A + iε)(I − iεA)⁻¹` is derived here from MFvL Eq. 2.24 | derived; Bloch–Messiah spectrum, The Walrus; the 2007 paper not re-read |
 
-No error has been found in a cited paper so far.
+One cited paper has errors: Booth and Markham (2023), listed above.
 
 ## Figures of merit **[tested]**
 

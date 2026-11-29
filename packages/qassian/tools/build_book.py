@@ -39,8 +39,24 @@ from qassian.core import conventions as cv
 from qassian.core import linalg as la
 from qassian.core import units as u
 from qassian.gaussian import GaussianChannel, GaussianState, NoiseLedger, photon
+from qassian.gaussian import symplectic as sy
 from qassian.hardware import excess, jsa, sources
-from qassian.mbqc import Pattern, Z, gadgets, graph_rules, graph_states, graphs, to_program, witnesses
+from qassian.mbqc import (
+    Graph,
+    M,
+    OpenGraph,
+    Pattern,
+    X,
+    Z,
+    causal_flow,
+    find_cv_flow,
+    gadgets,
+    graph_rules,
+    graph_states,
+    graphs,
+    to_program,
+    witnesses,
+)
 
 BOOK = Path(__file__).resolve().parents[1] / "docs" / "book"
 MAIN = "qassian-guide"
@@ -156,6 +172,83 @@ def wire_sweep(rs: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         single.append(1 - gadgets.fidelity_to_ideal(out, data, (S, d)))
         averaged.append(1 - GaussianState(ideal.mean, ideal.cov + noise).fidelity(ideal))
     return np.array(moments), np.array(single), np.array(averaged)
+
+
+def figure_2() -> OpenGraph:
+    """The open graph of Fig. 2 of Booth and Markham (2023): inputs 0-2, middle nodes 3-5, outputs 6-8."""
+    edges = [(0, 3, 3), (0, 4, 1), (1, 4, 1), (1, 5, 1), (2, 3, 6), (2, 5, 4),
+             (3, 6, 3), (3, 7, 1), (4, 6, 2), (4, 8, 4), (5, 7, 1), (5, 8, 1)]  # fmt: skip
+    return OpenGraph(Graph.from_edges(9, edges), inputs=[0, 1, 2], outputs=[6, 7, 8])
+
+
+def flow_spread(rs: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The flow pattern of Fig. 2 with and without its corrections: the largest change of the output (mean or
+    covariance) over three sets of outcomes, on a random three-mode input (seeds 16 and 17)."""
+    flow = find_cv_flow(figure_2())
+    assert flow is not None
+    rng = np.random.default_rng(16)
+    inputs = [ir.op("Symplectic", [0, 1, 2], S=sy.random_symplectic(rng, 3, 0.5))]
+    inputs += [ir.op("X", n, s=float(rng.normal())) for n in (0, 1, 2)]
+    sets = [{f"m{j}": float(v) for j, v in enumerate(np.random.default_rng(17 + k).normal(0, 2, 6))} for k in range(3)]
+    settings = {j: (0.1 * j, 0.05) for j in range(6)}
+
+    def spread(pattern: Pattern) -> float:
+        states = [backends.run(to_program(pattern, inputs), outcomes=o).state for o in sets]
+        return max(
+            max(float(np.abs(s.mean - states[0].mean).max()), float(np.abs(s.cov - states[0].cov).max()))
+            for s in states
+        )
+
+    corrected, bare = [], []
+    for r in rs:
+        pattern = flow.to_pattern(float(r), settings)
+        corrected.append(spread(pattern))
+        bare.append(spread(Pattern([c for c in pattern.commands if not isinstance(c, (X, Z))], pattern.inputs)))
+    return np.array(corrected), np.array(bare)
+
+
+def l1_against_l2(count: int, seed: int) -> tuple[int, int, int, int]:
+    """Random weighted open graphs of 3 to 6 nodes (inputs measured): how many have a flow, in how many the L1 flow
+    needs fewer feed-forward operations than the L2 flow, and the total numbers of operations of each.
+
+    Asserts the two optimality properties: L1 has the least sum of ``|c_k|``, L2 the least sum of squares."""
+    rng = np.random.default_rng(seed)
+    flows = fewer = ops_l2 = ops_l1 = 0
+    for _ in range(count):
+        n = int(rng.integers(3, 7))
+        edges = [(j, k, float(rng.choice([-1, 1]) * rng.uniform(0.5, 2)))
+                 for j in range(n) for k in range(j + 1, n) if rng.random() < 0.5]  # fmt: skip
+        nodes = rng.permutation(n)
+        n_out = int(rng.integers(1, n))
+        pool = nodes[n_out:]
+        inputs = sorted(
+            int(v) for v in rng.choice(pool, size=int(rng.integers(0, min(n_out, len(pool)) + 1)), replace=False)
+        )
+        og = OpenGraph(Graph.from_edges(n, edges), inputs=inputs, outputs=sorted(int(v) for v in nodes[:n_out]))
+        l2, l1 = find_cv_flow(og, "l2"), find_cv_flow(og, "l1")
+        assert (l2 is None) == (l1 is None)
+        if l2 is None or l1 is None:
+            continue
+        for j in og.measured:
+            a, b = l2.corrections[j].values(), l1.corrections[j].values()
+            assert sum(map(abs, b)) <= sum(map(abs, a)) + 1e-9 and sum(v * v for v in a) <= sum(v * v for v in b) + 1e-9
+        counts = [sum(isinstance(c, (X, Z)) for c in f.to_pattern(1.0).commands) for f in (l2, l1)]
+        flows += 1
+        fewer += counts[1] < counts[0]
+        ops_l2, ops_l1 = ops_l2 + counts[0], ops_l1 + counts[1]
+    return flows, fewer, ops_l2, ops_l1
+
+
+def ladder_space(lengths: list[int]) -> tuple[list[int], list[int]]:
+    """Live modes of the flow pattern of a ``2 x n`` grid (inputs on the left): standard form, space minimised."""
+    before, after = [], []
+    for n in lengths:
+        flow = find_cv_flow(OpenGraph(graphs.grid(2, n), inputs=[0, n], outputs=[n - 1, 2 * n - 1]))
+        assert flow is not None
+        pattern = flow.to_pattern(1.0)
+        before.append(pattern.standardize().max_space())
+        after.append(pattern.minimize_space().max_space())
+    return before, after
 
 
 def compute_values() -> dict[str, str]:
@@ -354,6 +447,55 @@ def compute_values() -> dict[str, str]:
     b_st = backends.run(to_program(chain.standardize()), outcomes=vals).state
     gap = max(float(np.abs(a_st.mean - b_st.mean).max()), float(np.abs(a_st.cov - b_st.cov).max()))
     assert gap < 1e-11 and not chain.is_standard and chain.standardize().is_standard
+
+    # CV flow (S16): the corrections of Fig. 2 of Booth and Markham against the fractions printed there
+    flow = find_cv_flow(figure_2())
+    assert flow is not None and flow.layers == ((6, 7, 8), (3, 4, 5), (0, 1, 2))
+    paper = {0: (2 / 9, 1 / 3, -1 / 3), 1: (-2 / 9, 2 / 3, 1 / 3), 2: (1 / 18, -1 / 6, 1 / 6),
+             3: (2 / 7, 1 / 7, -1 / 7), 4: (1 / 14, -3 / 14, 3 / 14), 5: (-2 / 7, 6 / 7, 1 / 7)}  # fmt: skip
+    gap = max(
+        abs(flow.corrections[j].get(k, 0.0) - v)
+        for j, vs in paper.items()
+        for k, v in zip((3, 4, 5) if j < 3 else (6, 7, 8), vs, strict=True)
+    )
+    assert gap < 1e-12
+    out["valFlowFigTwoGap"] = sci(max(gap, 1e-16))
+    # the Z correction on node 7 after M0: (A c)_7 = A_73 c_3 + A_75 c_5 = 2/9 - 1/3 = -1/9
+    assert abs(flow.z_corrections(0)[7] + 1 / 9) < 1e-12
+    # the hexagon: no causal flow, a CV flow of one layer with c = (1/2, -1/2, 1/2)
+    hexagon = OpenGraph(graphs.ring(6), inputs=[], outputs=[1, 3, 5])
+    hex_flow = find_cv_flow(hexagon)
+    assert causal_flow(hexagon) is None and hex_flow is not None and hex_flow.depth == 1
+    assert max(abs(hex_flow.corrections[0][k] - v) for k, v in zip((1, 3, 5), (0.5, -0.5, 0.5), strict=True)) < 1e-12
+    # determinism: the corrected spread falls as e^{-2r} (fit on r in [3, 5]), the uncorrected one does not fall
+    rs = np.linspace(3.0, 5.0, 5)
+    corrected, bare = flow_spread(rs)
+    slope = -np.polyfit(rs, np.log(corrected), 1)[0]
+    assert abs(slope - 2) < 0.05 and bare.min() > 1
+    out["valFlowSlope"] = f"{slope:.2f}"
+    out["valFlowSpreadFive"] = sci(corrected[-1], 1)
+    out["valFlowBareFive"] = f"{bare[-1]:.2f}"
+    # L1 against L2 on 150 random graphs
+    flows, fewer, ops_l2, ops_l1 = l1_against_l2(150, 1016)
+    assert 0 < fewer < flows and ops_l1 < ops_l2
+    out["valFlowRandomFlows"], out["valFlowLOneFewer"] = str(flows), str(fewer)
+    out["valFlowOpsLTwo"], out["valFlowOpsLOne"] = str(ops_l2), str(ops_l1)
+    # space: ladders hold three live modes whatever their length; Fig. 2 goes from 9 to 5
+    before, after = ladder_space(list(range(2, 9)))
+    assert before == [2 * n for n in range(2, 9)] and after == [3] * 7
+    small = flow.to_pattern(1.0)
+    out["valFlowSpaceBefore"] = str(small.standardize().max_space())
+    out["valFlowSpaceAfter"] = str(small.minimize_space().max_space())
+    assert (small.standardize().max_space(), small.minimize_space().max_space()) == (9, 5)
+    # signal shifting: the standard form of the Fig. 2 pattern has three outcome-dependent settings, none after
+    standard = flow.to_pattern(2.0, {j: (0.1 * j, 0.05) for j in range(6)}).standardize()
+    shifted, _ = standard.shift_signals()
+
+    def adaptive(p: Pattern) -> int:
+        return sum(isinstance(v, ir.Poly) for c in p.commands if isinstance(c, M) for v in (c.alpha, c.beta, c.gamma))
+
+    assert (adaptive(standard), adaptive(shifted)) == (3, 0)
+    out["valFlowAdaptive"] = str(adaptive(standard))
     return out
 
 
@@ -386,6 +528,19 @@ def drawings() -> dict[str, str]:
     settings = [s.text for s in d.scene.shapes if s.role == "setting"]
     assert len(settings) == 3 and all(t.startswith(f"M{k}:") for k, t in enumerate(settings))
     out["tikz_chain_standard.tex"] = d.tikz()
+    flow = find_cv_flow(figure_2())
+    assert flow is not None
+    d = viz.draw(flow)
+    roles = [s.role for s in d.scene.shapes]
+    arrows = sum(len(c) for c in flow.corrections.values())
+    assert roles.count("node") == 9 and roles.count("edge") == 12 and roles.count("correction") == 3 * arrows
+    out["tikz_flow_figure_2.tex"] = d.tikz()
+    hexagon = find_cv_flow(OpenGraph(graphs.ring(6), inputs=[], outputs=[1, 3, 5]))
+    assert hexagon is not None
+    d = viz.draw(hexagon)
+    roles = [s.role for s in d.scene.shapes]
+    assert roles.count("node") == 6 and roles.count("output") == 3 and roles.count("correction") == 3 * 9
+    out["tikz_flow_hexagon.tex"] = d.tikz()
     return out
 
 
@@ -725,6 +880,33 @@ def fig_patterns() -> None:
     plt.close(fig)
 
 
+def fig_flows() -> None:
+    """Left: the output's dependence on the outcomes for the flow of Fig. 2, with and without corrections. Right:
+    live modes of the flow pattern of a ladder, standard form and space minimised."""
+    import matplotlib.pyplot as plt
+
+    rs = np.linspace(1.0, 5.0, 9)
+    corrected, bare = flow_spread(rs)
+    lengths = list(range(2, 11))
+    before, after = ladder_space(lengths)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.2, 2.6))
+    ax1.semilogy(rs, bare, color=ORANGE, ls="--")
+    ax1.semilogy(rs, corrected, color=BLUE)
+    ax1.text(1.2, bare[0] * 2.2, "without corrections", color=ORANGE)
+    ax1.text(1.2, corrected[3] / 8, "with the flow's corrections", color=BLUE)
+    ax1.set_xlabel("squeezing $r$ of the prepared nodes")
+    ax1.set_ylabel("change of the output\nover three outcome sets")
+    ax2.plot(lengths, before, color=ORANGE, ls="--", marker="s", ms=3)
+    ax2.plot(lengths, after, color=BLUE, marker="o", ms=3)
+    ax2.text(5.2, 13, "standard form", color=ORANGE)
+    ax2.text(5.2, 4.2, "space minimised", color=BLUE)
+    ax2.set_xlabel("ladder length $n$")
+    ax2.set_ylabel("modes alive at once")
+    fig.tight_layout()
+    _save(fig, "flows")
+    plt.close(fig)
+
+
 def make_figures() -> None:
     _style()
     (BOOK / "figures").mkdir(exist_ok=True)
@@ -739,6 +921,7 @@ def make_figures() -> None:
     fig_teleport()
     fig_graphs()
     fig_patterns()
+    fig_flows()
 
 
 # ------------------------------------------------------------------------------- listings and LaTeX

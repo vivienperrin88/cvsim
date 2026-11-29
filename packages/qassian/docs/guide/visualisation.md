@@ -40,7 +40,7 @@ node, labelled with its value: for a Gaussian graph $Z$ the imaginary loops $ie^
 finite squeezing (guide page [graphs](graphs.md)). Node positions come from
 `viz.layouts`: `grid`, `circle` and `line` match the generators of `mbqc.graphs`, and `spectral`,
 the default, places any graph from its Laplacian, falling back to a circle when that layout is not
-unique. graphix draws open graphs in columns by flow order; that view comes with flows (S16).
+unique.
 
 **Patterns.** A [pattern](patterns.md) is drawn as the graph of its `E` commands, with the
 pattern's own node numbers. Input nodes are boxed in a square, output nodes have a double ring,
@@ -49,11 +49,18 @@ measurement of $p$, otherwise its non-zero parameters, `M1: α=-0.8*m0, β=0.4`.
 `viz.layouts.layered`, puts the inputs in the first column and each other node one column further
 than its nearest input, so a wire or a chain reads from left to right.
 
+**Flows.** A [CV flow](flows.md) is drawn in graphix's style: its layers in columns, the first
+measured on the left and the outputs on the right (`viz.layouts.columns`), the graph's edges dashed
+with their weights two thirds along, and one orange arrow from each measured node $j$ to each node $k$
+of its correction, labelled with $c_k$ near its tail: the correction is $X_k(-c_k m_j)$. The text
+rendering lists the corrections as `j → k: c`.
+
 ## In qassian
 
-- `viz.draw(program, style="gates")`, `viz.draw(graph, positions=None)` and
-  `viz.draw(pattern, positions=None)` return a `Drawing`. Nothing is drawn unless you call `draw`:
-  programs, graphs and patterns do not depend on `viz`.
+- `viz.draw(program, style="gates")`, `viz.draw(graph, positions=None)`,
+  `viz.draw(pattern, positions=None)` and `viz.draw(flow, positions=None)` return a `Drawing`.
+  Nothing is drawn unless you call `draw`: programs, graphs, patterns and flows do not depend on
+  `viz`.
 - `Drawing.svg()`, `.tikz()`, `.text()`, `.matplotlib(ax=None)` (needs the extra `qassian[plot]`),
   `.save(path)` with the suffix `.svg`, `.tex`, `.txt`, `.pdf` or `.png`. In Jupyter a `Drawing`
   displays itself as SVG.
@@ -125,12 +132,27 @@ assert gadget.text().splitlines()[-4:] == ["inputs: 0, 1", "outputs: 2, 3", "M0:
 
 ![The CZ gadget as a pattern](images/cz_gadget.svg)
 
+The flow of the same open graph: each input is corrected onto the output it is wired to, by
+$1/w = 0.769$.
+
+```python
+from qassian.mbqc import Graph, OpenGraph, find_cv_flow
+
+og = OpenGraph(Graph.from_edges(4, [(0, 2, 1.3), (1, 3, 1.3), (2, 3, 0.7)]), inputs=[0, 1], outputs=[2, 3])
+flow = viz.draw(find_cv_flow(og))
+assert flow.text().splitlines()[-1] == "corrections: 0 → 2: 0.769, 1 → 3: 0.769"
+```
+
+![The flow of the CZ-gadget graph](images/cz_flow.svg)
+
 ## Pitfalls and comparison with other libraries
 
 - **Explicit drawing.** A `Program`, a `Pattern` or a `Graph` does not display itself in a notebook; call
   `viz.draw(...)` (the last expression of a cell then shows the drawing).
 - **Matplotlib is optional.** SVG, TikZ and text need nothing; `.matplotlib()`, `.pdf` and `.png`
   need `qassian[plot]`.
+- **Flows with many corrections are busy.** A node corrected onto several nodes has one arrow each;
+  the text rendering gives the exact list.
 - **Dense graphs are busy.** A Gaussian graph made with one interferometer links every pair of
   nodes; its drawing shows every weight. Draw `Z.real` or a thresholded matrix to see the cluster
   structure.

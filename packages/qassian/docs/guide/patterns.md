@@ -62,6 +62,21 @@ The last two hold because a shift in $q$ before $U$ is $U(q + s)$ up to a phase,
 after $Z(t)$ is measuring $p + t$. The standard form shows the resource (the open graph: the graph of
 the `E` commands, its inputs and outputs) separated from the measurements; flow (S16) works on it.
 
+**Signal shifting.** $e^{i\alpha q}$ before a measurement of $p$ only shifts the measured value:
+measuring with $\alpha + t$ and getting $m_j$ leaves the same state as measuring with $\alpha$ and
+getting $m_j - t$. So the part of $\alpha$ that depends on earlier outcomes can be removed, provided
+every later expression uses $m_j + t$ in place of the old outcome (the CV form of signal shifting,
+Danos, Kashefi and Panangaden 2007). After standardisation every $\beta$ of a Gaussian pattern
+($\gamma = 0$) is constant, so after signal shifting a Gaussian pattern measures with fixed settings:
+the outcomes are needed only by the corrections on the outputs, which a device without fast
+feed-forward can apply afterwards in classical processing.
+
+**Space.** The standard form prepares every node before measuring any. Measuring a node as soon as
+its neighbours exist, and preparing each node just before it is needed, keeps fewer nodes alive at
+once: a chain of any length needs two. `max_space` counts the largest number of live nodes;
+`minimize_space` reorders greedily (the next measurement is one that needs the fewest new nodes) and
+gives the same computation.
+
 The guide book derives each rule and the wire in qassian's conventions (chapter "Measurement
 patterns").
 
@@ -72,7 +87,8 @@ patterns").
 - `qassian.mbqc.Pattern(commands, inputs)`: validated in time order (each node prepared once, used
   only while live, outcomes referred to only after their measurement). Views: `nodes`, `measured`
   (in time order), `outputs`, `graph()`, `open_graph()`, `is_standard`; `standardize()`; `str(p)`;
-  `to_json` / `from_json` (schema `qassian.pattern/1`).
+  `to_json` / `from_json` (schema `qassian.pattern/1`); `shift_signals()` (the new pattern and the
+  old outcomes in terms of the new); `max_space()` and `minimize_space()`.
 - `qassian.mbqc.OpenGraph(graph, inputs, outputs, nodes)`: the resource with labelled nodes;
   `measured` and `prepared`.
 - `qassian.mbqc.to_program(pattern, inputs)`: the ideal lowering to an `ir.Program` (decision D20):
@@ -129,6 +145,26 @@ b = backends.run(to_program(standard), outcomes=values).state
 assert np.allclose(a.mean, b.mean, rtol=0, atol=1e-12) and np.allclose(a.cov, b.cov, rtol=0, atol=1e-12)
 ```
 
+Signal shifting turns the standard form of the chain into one with fixed measurement settings; the
+second outcome of the original is the new one minus the $2\beta_1 m_0$ the $X$ correction had
+brought into $\alpha$. Reordered to save space, the chain holds two nodes instead of three.
+
+```python
+from qassian.ir import Ref
+
+shifted, shifts = standard.shift_signals()
+assert str(shifted) == "N1(r=3) N2(r=3) E0,1 E1,2 M0(alpha=0.2, beta=-0.1) M1(beta=0.4) Z2(-m0) X2(0.8*m0 - m1)"
+assert shifts[1].evaluate({Ref("m0"): 1.0, Ref("m1"): 0.0}) == -0.8
+
+new = {"m0": 0.3, "m1": -0.5}
+old = {"m0": 0.3, "m1": shifts[1].evaluate({Ref("m0"): 0.3, Ref("m1"): -0.5})}
+c = backends.run(to_program(shifted), outcomes=new).state
+d = backends.run(to_program(standard), outcomes=old).state
+assert np.allclose(c.mean, d.mean, rtol=0, atol=1e-12) and np.allclose(c.cov, d.cov, rtol=0, atol=1e-12)
+
+assert (standard.max_space(), chain.minimize_space().max_space()) == (3, 2)
+```
+
 Patterns are plain data: JSON in and out, and their open graph.
 
 ```python
@@ -154,6 +190,10 @@ assert og.graph.adjacency[2, 3] == 0.7
 - **Which distance to the ideal?** The moments approach the ideal map as $e^{-2r}$. The fidelity of
   the output for one fixed outcome, a pure state, approaches 1 as $e^{-4r}$; averaged over outcomes
   the output is mixed and $1 - F$ falls as $e^{-2r}$. Say which one you quote.
+- **Signal shifting changes the outcomes.** The shifted pattern's outcomes are not the original's:
+  translate them with the returned `shifts` before comparing samples of the two.
+- **`minimize_space` is greedy.** It finds the least `max_space` on the tests' patterns (checked by an
+  exhaustive search over measurement orders) but is not guaranteed to in general.
 - **Cubic measurements.** `M` with $\gamma \ne 0$ is a valid pattern (and `standardize` handles it),
   but `to_program` refuses it: a cubic phase has no Gaussian lowering until the non-Gaussian
   commands of S32.

@@ -71,8 +71,9 @@ def to_matplotlib(scene: Scene, ax: Any = None) -> Any:
             ax.add_patch(
                 mpatches.Polygon(list(s.points), closed=True, edgecolor=edge, facecolor=face, lw=1.2, zorder=z)
             )
-        elif isinstance(s, Text):
-            size = 7.0 if s.role in ("weight", "loop", "classical", "setting") else 8.0
+        else:
+            assert isinstance(s, Text)
+            size = 7.0 if s.role in ("weight", "loop", "classical", "setting", "correction") else 8.0
             ha = {"middle": "center", "start": "left", "end": "right"}[s.anchor]
             ax.text(s.x, s.y, s.text, ha=ha, va="center", fontsize=size, color=TEXT.get(s.role, INK), zorder=z)
     ax.set_xlim(0, scene.width)

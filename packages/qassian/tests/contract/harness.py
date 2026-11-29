@@ -109,6 +109,8 @@ def _decode(x):
             return np.asarray(x["re"]) + 1j * np.asarray(x["im"])
         return {k: _decode(v) for k, v in x.items()}
     if isinstance(x, list):
+        if any(isinstance(v, dict) for v in x):  # a list of records (qlustrix's commands), not numbers
+            return [_decode(v) for v in x]
         return np.asarray(x, dtype=float)
     return x
 
@@ -203,3 +205,32 @@ def qlustrix_commands(pattern) -> list:
                 domain[int(mono[0][0].label[1:])] = -coeff
             commands.append(["X" if isinstance(c, X) else "Z", {"node": c.node, "domain": domain}])
     return commands
+
+
+def qlustrix_open_graph(og) -> dict:
+    """The arguments that describe a qassian ``OpenGraph`` to the bridge: nodes, weighted edges, inputs, outputs."""
+    edges = [[og.nodes[a], og.nodes[b], float(w.real)] for a, b, w in og.graph.edges]
+    return {"nodes": list(og.nodes), "edges": edges, "inputs": list(og.inputs), "outputs": list(og.outputs)}
+
+
+def from_qlustrix_commands(commands, inputs):
+    """A pattern written by qlustrix's ``Pattern.to_dict`` as a qassian pattern (the inverse map of
+    :func:`qlustrix_commands`): a domain ``{j: c}`` is the shift ``−Σ c m_j``; a constant amplitude must be 0."""
+    from qassian.mbqc import E, M, N, Pattern, X, Z, outcome
+
+    out = []
+    for c in commands:
+        kind = c["kind"]
+        if kind == "N":
+            out.append(N(c["node"], c["squeezing_ratio"], c["squeezing_angle"]))
+        elif kind == "E":
+            out.append(E(int(c["nodes"][0]), int(c["nodes"][1]), c["weight"]))
+        elif kind == "M":
+            assert not c["x_domain"] and not c["z_domain"], "adaptive qlustrix measurements are not mapped"
+            out.append(M(c["node"], c["alpha"], c["beta"], c["gamma"]))
+        else:
+            assert c["amplitude"] == 0, f"constant correction {c}"
+            domain = c["x_domain"] if kind == "X" else c["z_domain"]
+            shift = sum(-float(v) * outcome(int(j)) for j, v in domain.items())
+            out.append(X(c["node"], shift) if kind == "X" else Z(c["node"], shift))
+    return Pattern(out, inputs)

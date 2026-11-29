@@ -18,19 +18,27 @@ Implemented (S15):
 * :mod:`~qassian.mbqc.lowering` -- the ideal lowering of a pattern to an ``ir.Program`` (D20);
 * :mod:`~qassian.mbqc.gadgets` -- the wire, a chain of wires and the CZ gadget.
 
-Planned: CV flow (S16), logical circuits (S17), the qubit patterns and flows (Q2–Q4) and the GKP
+Implemented (S16):
+
+* :mod:`~qassian.mbqc.flows` -- CV flow (Booth and Markham 2023): the correction matrix, the search by
+  layers with least-squares or L1 corrections, the check of a given order, causal flow, and the
+  pattern of a flow.
+
+Planned: logical circuits (S17), the qubit patterns and flows (Q2–Q4) and the GKP
 encoding (Q7).
 """
 
 from __future__ import annotations
 
-from . import gadgets, graph_rules, graph_states, graphs, lowering, open_graphs, patterns, witnesses
+from . import flows, gadgets, graph_rules, graph_states, graphs, lowering, open_graphs, patterns, witnesses
+from .flows import CVFlow, causal_flow, check_order, find_cv_flow
 from .graphs import Graph
 from .lowering import to_program
 from .open_graphs import OpenGraph
 from .patterns import E, M, N, Pattern, X, Z, outcome
 
 __all__ = [
+    "CVFlow",
     "E",
     "Graph",
     "M",
@@ -39,6 +47,10 @@ __all__ = [
     "Pattern",
     "X",
     "Z",
+    "causal_flow",
+    "check_order",
+    "find_cv_flow",
+    "flows",
     "gadgets",
     "graph_rules",
     "graph_states",

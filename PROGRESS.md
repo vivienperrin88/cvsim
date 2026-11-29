@@ -18,7 +18,8 @@ decision D17).
 | B | S14 | graphs: weighted graph states, nullifiers, witnesses, graph rules | **done** |
 | B | V1 | visualisation: scene, SVG/TikZ/text renderers, circuit view, graph view (D19) | **done** |
 | B | S15 | patterns: commands, open graphs, standard form, ideal lowering, gadgets, qlustrix baseline, pattern view | **done** |
-| B | S16–S18 | CV flow, circuits, interactive pattern view and sweeps | S16 next |
+| B | S16 | CV flow: search, L2 and L1 corrections, causal flow, flow to pattern, signal shifting, space, flow view, qlustrix and graphix baselines | in review |
+| B | S17–S18 | circuits, interactive pattern view and sweeps | |
 | Q | Q1–Q7 | qubit engine: simulators, patterns, flows, Pauli preprocessing, circuits, noise, GKP bridge | |
 | C | S19–S25, V2 | mode bases and shaper, phase matching, detectors, targets, compilation to the platform, platform view (V2, after S23), reproductions, time multiplexing | |
 | D | S26 | routing in complex networks | |

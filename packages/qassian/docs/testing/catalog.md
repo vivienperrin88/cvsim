@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **642 test functions** in 34 modules,
-**1113 cases** with their parametrisations (Hypothesis tests count
+The suite has **685 test functions** in 36 modules,
+**1363 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -27,19 +27,20 @@ Columns of the tables:
 | --- | --- | --- | --- | --- |
 | `conventions` | [conventions.md](../guide/conventions.md) | [`test_conventions.py`](#test-conventions), [`contract/test_contract_conventions.py`](#contract-test-contract-conventions) | 58 (95) | 17 (20) |
 | `linalg` | [gates.md](../guide/gates.md) | [`test_linalg.py`](#test-linalg), [`contract/test_contract_thewalrus.py`](#contract-test-contract-thewalrus) | 47 (64) | 6 (10) |
-| `gaussian` | [states.md](../guide/states.md) | [`test_gaussian_states.py`](#test-gaussian-states), [`test_symplectic.py`](#test-symplectic), [`contract/test_contract_states.py`](#contract-test-contract-states), [`contract/test_contract_ops.py`](#contract-test-contract-ops), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 71 (111) | 39 (58) |
+| `gaussian` | [states.md](../guide/states.md) | [`test_gaussian_states.py`](#test-gaussian-states), [`test_symplectic.py`](#test-symplectic), [`contract/test_contract_states.py`](#contract-test-contract-states), [`contract/test_contract_ops.py`](#contract-test-contract-ops), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 72 (112) | 39 (58) |
 | `channels` | [channels.md](../guide/channels.md) | [`test_channels.py`](#test-channels), [`contract/test_contract_channels.py`](#contract-test-contract-channels), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 27 (52) | 32 (51) |
 | `gaussian_measure` | [measurements.md](../guide/measurements.md) | [`test_measure.py`](#test-measure), [`contract/test_contract_measure.py`](#contract-test-contract-measure), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 14 (25) | 23 (42) |
-| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 33 (80) | 0 (0) |
+| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 34 (81) | 0 (0) |
 | `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 15 (26) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
-| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 25 (50) | 0 (0) |
-| `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 26 (42) | 10 (18) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (121) | 0 (0) |
+| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 30 (58) | 0 (0) |
+| `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
+| `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (120) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -122,6 +123,28 @@ Contract: feed-forward (S12) against MrMustard 0.7.3 (marker `mrmustard`).
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
 | `test_teleportation_conditioned_on_fixed_outcomes` | Teleportation of a coherent state through S2(r): MrMustard's state conditioned on the outcomes (u, v), shifted by the correction (g√2 u, g√2 v) computed by hand, equals the output of qassian's program, whose corrections are expressions of the labelled outcomes; for unit gain and for gain tanh r. | MrMustard | `tol=tol` | 3 |
+
+(contract-test-contract-flows)=
+## `contract/test_contract_flows.py`
+
+Contract: S16 CV flow against qlustrix (flows, their patterns and outputs) and graphix (causal flow, g-flow).
+
+12 test functions, 130 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_search_and_l2_corrections_match_qlustrix` | Random weighted open graphs of 3 to 7 nodes, no input also an output (see the upstream issue below): same existence, same layers, same minimum-norm corrections. | — | `SOLVE_TOL` | 30 |
+| `test_l1_corrections_match_qlustrix` | The L1 flows: same layers, and the least sums of `\|c_k\|` agree (the solutions need not: the optimum of a linear programme can be reached at several vertices). | — | `SOLVE_TOL` | 30 |
+| `test_qlustrix_labels_a_correction_with_an_input` | The diagnosis of the third upstream issue: qlustrix's correction of node 4 is labelled with node 0, an input measured earlier, and carries the value `1/A_45` of qassian's correction on node 5. | — | `abs=SOLVE_TOL` | 2 |
+| `test_qlustrix_flow_satisfies_the_flow_equations_when_an_input_is_measured_first` | qlustrix's flow of the graph above, checked by qassian: `(A c)_4 = A_40 c_0 = −0.82` instead of 1. | xfail | — | 1 |
+| `test_check_of_an_order_matches_qlustrix` | A random measurement order: qassian's `check_order` and qlustrix's `check_flow` agree that it can or cannot be corrected. | — | — | 20 |
+| `test_qlustrix_corrects_onto_an_input_that_is_also_an_output` | The diagnosis of the upstream issue: qlustrix's flow corrects node 0 partly onto node 1, an input (no stabiliser); qassian's flow uses only node 2, as Def. 5 of Booth and Markham requires. | — | — | 1 |
+| `test_qlustrix_flow_is_deterministic_when_an_input_is_an_output` | At r = 5 the output of a flow's pattern changes with the outcome by less than 1e-3 (it falls as `e^{−2r}`: qassian's flow gives 1e-4); qlustrix's pattern changes by 0.7, whatever `r`. | xfail | — | 1 |
+| `test_qlustrix_keeps_one_term_of_a_summed_z_correction` | The diagnosis of the second upstream issue, on Fig. 2: after `M0` node 7 needs `Z_7(−(A_73 c_3 + A_75 c_5) m_0) = Z_7(m_0/9)` (eq. 39); qlustrix writes `Z_7(m_0/3)`, the `A_75 c_5` term alone, while qassian writes the sum. | — | `SOLVE_TOL` | 1 |
+| `test_qlustrix_flow_pattern_is_deterministic_on_figure_2` | At r = 5 the output of the flow's pattern of Fig. 2 changes with the outcomes by less than 1e-2 (qassian's: 1e-3, falling as `e^{−2r}`); qlustrix's changes by 7. | xfail | — | 1 |
+| `test_flow_patterns_match_qlustrix` | qlustrix's `flow_to_pattern` and qassian's `to_pattern` give the same state for the same outcomes (r = 1); qlustrix's run of its pattern on a random input has fidelity 1 with qassian's for its outcomes. | — | `atol=TOL`, `rtol=0` | 2 |
+| `test_causal_flow_matches_graphix` | Random unweighted open graphs of 3 to 8 nodes: graphix and qassian find a causal flow on the same graphs, with the same layers; graphix's correction function, with `c = 1`, passes qassian's flow check. | — | — | 40 |
+| `test_the_papers_examples_of_g_flow_and_cv_flow` | Prop. 26: the hexagon has a CV flow but no g-flow (graphix and the brute force agree with the paper). Prop. 25: the cube without a vertex has no CV flow, and no g-flow either (graphix and the brute force), against the paper, whose proof corrects the third outer node onto one output whose neighbourhood holds an earlier node. | — | — | 1 |
 
 (contract-test-contract-graphs)=
 ## `contract/test_contract_graphs.py`
@@ -487,12 +510,40 @@ Feed-forward (IR v2, decisions D10 and D18): programs whose parameters depend on
 | `TestEvaluation.test_outcomes_carry_their_labels` | Result.outcome finds a measurement by its label; an unknown label raises InputError listing the labels. | — | — | 1 |
 | `TestEvaluation.test_invalid_value_at_run_time` | A feed-forward value that is not finite stops the run with an InputError naming the operation. | — | — | 1 |
 
+(test-flows)=
+## `test_flows.py`
+
+qassian.mbqc.flows (S16): CV flow, its search and check, causal flow, and the pattern of a flow.
+
+18 test functions, 100 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_figure_2_corrections_are_the_papers` | The search finds the two layers of Fig. 2 and the corrections printed there: `c(1_a) = (2/9, 1/3, −1/3)`, `c(1_b) = (−2/9, 2/3, 1/3)`, `c(1_c) = (1/18, −1/6, 1/6)` on d, e, f, and `c(1_d) = (2/7, 1/7, −1/7)`, `c(1_e) = (1/14, −3/14, 3/14)`, `c(1_f) = (−2/7, 6/7, 1/7)` on g, h, i. The matrices are invertible, so both methods give them. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_figure_2_correction_matrix_of_layer_2` | The correction matrix of the past `{a, b, c}` is the `A_{L2}` printed in Fig. 2(a). | — | — | 1 |
+| `test_proposition_25_has_no_cv_flow` | The cube without a vertex has no CV flow: neither the search nor any of the 24 orders corrects it. | — | — | 1 |
+| `test_proposition_26_has_a_cv_flow_of_depth_one` | The hexagon has a CV flow, and it measures its three nodes at once: each corrected by `±½` on the three outputs (`c = (½, −½, ½)` for node 0 on outputs 1, 3, 5). The paper calls its depth-2 flow unique up to rotations: it is not the only one (CONVENTIONS.md, errata). Measured one by one, the last node gets the correction of the figure, `(−½, ½, ½)` on outputs 1, 3, 5 (the figure labels the stabiliser it completes, `X(+m/2)`, where eq. 38 applies `X(−c m)`). | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_search_agrees_with_brute_force` | On random open graphs of 3 to 6 nodes, the search finds a flow exactly when some total order can be corrected; every flow it returns satisfies the flow equations (they are checked when it is built), and so does the flow of every order the brute force accepts. | — | — | 40 |
+| `test_l1_and_l2_corrections` | Both methods solve the same equations, the L2 correction has the least Euclidean norm and the L1 correction the least sum of absolute values, each compared with the other. | — | — | 40 |
+| `test_l1_correction_is_sparse_where_l2_is_not` | Node 0 joined to outputs 1 and 2 with weights 1 and 2: the minimum-norm correction is `(1, 2)/5`, the least-L1 one `(0, ½)`, both with `(A c)_0 = 1`. | — | `abs=TOL`, `atol=TOL`, `rtol=0` | 1 |
+| `test_causal_flow_of_a_line_and_of_a_grid` | A line from input 0 to output 3 has the causal flow `f(j) = j + 1`, corrected by `1/w`; a causal flow is a CV flow (its corrections pass the check) with corrections on one node each. | — | — | 1 |
+| `test_a_cv_flow_without_causal_flow_is_not_causal` | The CV flow of the hexagon corrects onto three nodes: not causal. | — | — | 1 |
+| `test_the_flow_of_a_line_is_the_wire_and_the_chain` | The pattern of the flow of one edge is S15's wire; of three edges, the chain, with the measurements given. | — | — | 3 |
+| `test_the_flow_of_the_cz_gadget_graph_is_the_cz_gadget` | Inputs 0, 1 wired to outputs 2, 3 joined by `g`: the flow's pattern is S15's CZ gadget, its `Z` corrections `−g m/w` coming from eq. (39). | — | `abs=TOL` | 2 |
+| `test_flow_patterns_are_deterministic_in_the_ideal_limit` | The output state of the flow's pattern for three sets of outcomes differs by an amount that falls as `e^{−2r}` (ratio `e²` from `r = 4` to `r = 5`, within 2 %); without the corrections it does not fall (it stays above 0.1). Measurements carry `α, β` so that the corrections matter through the standard-form rules. | — | `rel=0.02` | 2 |
+| `test_a_wrong_flow_is_rejected` | Building a flow checks it: outputs not first, a node missing, a correction on a measured node or an input, and a correction with back-action are each refused with a message naming the problem. | — | — | 1 |
+| `test_invalid_inputs` | Complex weights, self-loops, an unknown method, an order that is not the measured nodes, a past naming an unknown node, and `to_pattern` arguments naming the wrong nodes raise InputError naming the problem. | — | — | 1 |
+| `test_check_order_refuses_an_order_that_cannot_be_corrected` | On a line read backwards (output side first) the first node measured has no node left to correct onto. | — | — | 1 |
+| `test_measurements_are_the_given_ones` | `to_pattern` measures each node with its `(α, β)` and the others with zeros; `r` may differ per node. | — | — | 1 |
+| `test_the_papers_teleportation_correction_is_corrected` | Erratum (1): Booth and Markham print the correction `X(−w m)` and the output `S(w) F U` for the wire. With `w = 2` at `r = 5` their correction leaves the output mean moving with the outcome (by `(w − 1/w) Δm`), eq. (30)'s `X(−m/w)` does not; and the output's `q` variance of a vacuum input is `1/(2w²)` (`q → −p/w`), not the `w²/2` of `S(w)`, which stretches `q` by `w`. | — | — | 1 |
+| `test_the_papers_z_sum_must_leave_out_measured_nodes` | Erratum (2): eq. (39) sums the `Z` corrections over every node; the term on the measured node itself is `Z_j(−m_j)`, which no pattern can apply (the node is gone): qassian leaves the measured nodes out. | — | — | 1 |
+
 (test-gaussian-states)=
 ## `test_gaussian_states.py`
 
 qassian.gaussian.states: GaussianState against the Fock-space oracle and its own identities.
 
-44 test functions, 72 cases.
+45 test functions, 73 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -528,6 +579,7 @@ qassian.gaussian.states: GaussianState against the Fock-space oracle and its own
 | `TestFidelity.test_product_states_multiply` | Two-mode products, pure factors included, against single-mode exact values; then the same pair after a common entangling symplectic map and displacement (fidelity is invariant), so that pure modes are entangled with mixed ones in the input covariances. | property | — | 1 |
 | `TestFidelity.test_pure_tol_threshold` | ν − ½ below the threshold counts as pure (the overlap); clearly above, the closed form. | — | — | 1 |
 | `TestFidelity.test_fidelity_never_exceeds_one` | The fidelity of a mixed state with itself is one within 1e-10 and never above one. | — | — | 1 |
+| `TestFidelity.test_banchi_formula_rejects_a_covariance_below_the_uncertainty_bound` | The guard of the closed form: `V = 0.1 I` (below `I/2`) gives a complex `F_tot⁴` and raises. | — | — | 1 |
 | `TestValidation.test_uncertainty_principle` | A covariance below the uncertainty bound raises PhysicalityError that names the principle; a minimum- uncertainty one is accepted. | — | — | 1 |
 | `TestValidation.test_physicality_error_is_an_input_error` | PhysicalityError can be caught as InputError. | — | — | 1 |
 | `TestValidation.test_rejects` | Mismatched shapes raise ShapeError; a non-symmetric, complex or NaN covariance raises InputError. | — | — | 5 |
@@ -625,7 +677,7 @@ Architecture guards: each check is first shown to catch synthetic violations, th
 
 qassian.ir: operations, programs, binding, JSON round trips, validation; expressions of outcomes.
 
-33 test functions, 80 cases.
+34 test functions, 81 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -655,6 +707,7 @@ qassian.ir: operations, programs, binding, JSON round trips, validation; express
 | `TestProgramValidationAndEquality.test_name_and_comparison` | The label is kept and takes part in equality; other types are not equal. | — | — | 1 |
 | `TestExpressions.test_arithmetic_against_hand_values` | Sums, products, powers, negation and division of references evaluate to the values computed by hand at a = 0.7, b = −1.3, h.x = 0.4. | — | `rel=1e-14` | 1 |
 | `TestExpressions.test_structure` | Like terms are collected and zero terms dropped; degree, affinity, references and the constant term are read from the terms; printing lists the terms in order; equal polynomials hash alike and a polynomial is never equal to a number. | — | — | 1 |
+| `TestExpressions.test_substitute_is_composition` | Replacing `a` by `1 + 2c` and `b` by the number `b`: the result evaluated at `c` equals the original evaluated at `a = 1 + 2c`; an outcome without a replacement is kept. | property | `abs=1e-12`, `rel=1e-12` | 1 |
 | `TestExpressions.test_json_round_trip` | A random polynomial written to JSON and read back is equal to the original and has the same value. | property | — | 1 |
 | `TestExpressions.test_invalid` | Complex, boolean and non-finite numbers, negative or fractional powers, division by zero, bad labels and quadratures, missing values and undecodable JSON raise InputError naming the problem. | — | — | 11 |
 | `TestFeedforwardPrograms.test_references_and_properties` | References to earlier labelled outcomes are accepted; the program lists its labels, says it has feed-forward, and whether all of it is affine and acts through X and Z. | — | — | 1 |
@@ -801,7 +854,7 @@ qassian.gaussian.measure.
 
 Package surface: metadata, feature flags, errors and warnings, doctests.
 
-16 test functions, 49 cases.
+16 test functions, 48 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -812,7 +865,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestFeatures.test_require_implemented_features` | require() accepts every implemented feature. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_an_input_error` | A misspelt feature name raises InputError that quotes it. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_still_a_value_error` | The same error can be caught as ValueError. | — | — | 1 |
-| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 24 |
+| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 23 |
 | `TestErrors.test_hierarchy` | Each error class derives from QassianError and from the matching built-in exception. | — | — | 5 |
 | `TestErrors.test_one_except_catches_all` | Every qassian error can be caught as QassianError. | — | — | 1 |
 | `TestErrors.test_builtin_errors_are_not_qassian_errors` | A plain ValueError raised by NumPy must not be mistaken for a deliberate qassian error. | — | — | 1 |
@@ -827,7 +880,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 
 qassian.mbqc (S15): patterns, open graphs, the standard form, the ideal lowering and the gadgets.
 
-26 test functions, 42 cases.
+32 test functions, 53 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -851,6 +904,12 @@ qassian.mbqc (S15): patterns, open graphs, the standard form, the ideal lowering
 | `test_standard_form_of_a_chain_absorbs_corrections_into_later_measurements` | A chain is not standard; its standard form is, and ends with corrections on the output only. | — | `TOL` | 1 |
 | `test_standard_form_gives_the_same_state_for_the_same_outcomes` | A pattern with corrections everywhere and its standard form: the same output state. | — | — | 3 |
 | `test_cubic_rule_of_the_standard_form_is_a_polynomial_identity` | `X(s)` then `M^{α,β,γ}` measures with `U(q + s)`: the new parameters, up to a constant. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_signal_shifting_gives_the_same_state_for_the_shifted_outcomes` | The shifted pattern with outcomes `m'` leaves the state the original leaves with `m = m' + t(m')`: the output states agree for a chain (standard form) and for a pattern with non-affine corrections. | — | — | 3 |
+| `test_signal_shifting_makes_a_gaussian_standard_form_non_adaptive` | After standardisation and signal shifting a chain measures with constant settings, the `α` of each step and its `β`; only the output corrections depend on outcomes. The shift of node 1 is `m₁ − 2β₁ m₀/w`: the `2βs` that the `X` correction `s = −m₀/w` brought into `α` (rule `X M`). | — | `TOL` | 1 |
+| `test_signal_shifting_keeps_an_adaptive_beta` | With a cubic phase the `X` correction makes `β` depend on the outcome (`β + 3γs`): it stays, only `α`'s dependence is shifted. A pattern without outcome-dependent `α` is returned unchanged with no shifts. | — | — | 1 |
+| `test_max_space_counts_live_nodes` | A wire holds two nodes; a chain of four steps in standard form prepares all five before measuring; the CZ gadget holds its four nodes. | — | — | 1 |
+| `test_minimize_space_is_the_same_computation_with_least_space` | The reordered pattern gives the same state for the same outcomes, its `max_space` is the formula's for its measurement order, and it reaches the least `max_space` of an exhaustive search over the orders. | — | — | 4 |
+| `test_minimize_space_of_a_chain_holds_two_nodes` | A chain of any length needs only two live nodes once each step is prepared just before it is used. | — | — | 1 |
 | `test_text_of_a_pattern` | `str` lists the commands, omitting default parameters. | — | — | 1 |
 | `test_json_round_trip` | `to_json` then `from_json` gives back an equal pattern, expressions included. | — | — | 1 |
 | `test_json_errors` | Malformed JSON is refused with the reason. | — | — | 6 |
@@ -996,7 +1055,7 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 
 qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 
-25 test functions, 50 cases.
+30 test functions, 58 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -1017,11 +1076,16 @@ qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 | `TestPattern.test_inputs_outputs_and_measurements` | One node per pattern node with its own number, a square per input, a second ring per output, one line per measurement in time order (`p` when every parameter is zero). | — | — | 1 |
 | `TestPattern.test_layered_layout_reads_from_inputs_to_outputs` | A chain lies on one row; the CZ gadget is a square, inputs in column 0 and outputs in column 1. | — | `atol=1e-15`, `rtol=0` | 1 |
 | `TestPattern.test_pattern_drawings_keep_the_other_drawings_unchanged` | The pattern rules enter the SVG style only for patterns; positions are given in node order. | — | — | 1 |
-| `TestRenderers.test_reference_files` | SVG, TikZ and text output equal the committed reference files byte for byte. | — | — | 4 |
-| `TestRenderers.test_guide_images_are_the_reference_files` | The pictures of the guide page are copies of the reference files, so they cannot go stale. | — | — | 4 |
-| `TestRenderers.test_svg_is_valid_and_complete` | The SVG parses as XML, has the scene's size, and one element per shape (two for a double line). | — | — | 4 |
+| `TestFlow.test_one_arrow_per_correction_from_its_node_to_its_target` | Each correction `c_k` of node `j` is one line, one arrowhead and one label, owned by `j`; the line starts at the rim of `j`, the arrowhead's tip ends before the ring of `k`, and the label is `c_k`. | — | — | 1 |
+| `TestFlow.test_layers_are_columns_and_edges_are_dashed` | The first measured layer is the leftmost column and the outputs the rightmost; every graph edge is dashed; inputs and outputs are marked as in a pattern. | — | — | 1 |
+| `TestFlow.test_positions_can_be_given` | Positions given in the order of the open graph's nodes replace the columns of the layers. | — | — | 1 |
+| `TestFlow.test_text_lists_the_corrections` | The text rendering ends with the corrections `j → k: c`. | — | — | 1 |
+| `TestFlow.test_flow_rules_are_written_only_into_flow_drawings` | The correction style enters the SVG only for flows; `columns` refuses groups that miss a node. | — | — | 1 |
+| `TestRenderers.test_reference_files` | SVG, TikZ and text output equal the committed reference files byte for byte. | — | — | 5 |
+| `TestRenderers.test_guide_images_are_the_reference_files` | The pictures of the guide page are copies of the reference files, so they cannot go stale. | — | — | 5 |
+| `TestRenderers.test_svg_is_valid_and_complete` | The SVG parses as XML, has the scene's size, and one element per shape (two for a double line). | — | — | 5 |
 | `TestRenderers.test_tikz_text_and_compilation` | Labels are escaped for pdfLaTeX; the pictures compile in a minimal document. | — | — | 1 |
-| `TestRenderers.test_matplotlib_draws_one_artist_per_shape` | The matplotlib axes holds one patch per box, circle and polygon, one line per line (two for a double line) and one text per label; the drawing saves as PNG and PDF. | — | — | 1 |
+| `TestRenderers.test_matplotlib_draws_one_artist_per_shape` | The matplotlib axes holds one patch per box, circle and polygon, one line per line (two for a double line) and one text per label, on a new axes or on the axes given; the drawing saves as PNG and PDF. | — | — | 1 |
 | `TestRenderers.test_importing_viz_does_not_import_matplotlib` | matplotlib is an optional extra: importing qassian.viz and drawing to SVG leaves it unimported. | — | — | 1 |
 | `TestRenderers.test_invalid` | An unknown style, an option that does not apply, an object that cannot be drawn and an unknown file suffix raise InputError naming the problem. | — | — | 5 |
 | `TestRenderers.test_positions_of_the_wrong_shape` | Positions that are not N x 2, or not finite, raise ShapeError. | — | — | 1 |

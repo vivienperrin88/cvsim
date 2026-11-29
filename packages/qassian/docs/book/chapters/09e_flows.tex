@@ -1,0 +1,375 @@
+\chapter{CV flow}
+\label{ch:flows}
+
+A pattern is useful only if its output does not depend on the random outcomes of its measurements.
+\Cref{ch:patterns} wrote the corrections of the wire and of the CZ gadget by hand. \emph{Flow}
+derives them from the open graph alone: it says whether every measurement error can be corrected, in
+which order the nodes must be measured, and which operations follow each outcome. This chapter covers
+what session S16 added to \code{qassian.mbqc}: the CV flow of Booth and Markham (Quantum 7, 1146,
+2023, arXiv:2104.00572; equation numbers of the accepted version, read for this session), its search
+and the two choices of correction, causal flow, the pattern of a flow, signal shifting, space
+minimisation, and flows in the graph view. The paper's conventions are \qa's ($[Q, P] = \ii$,
+$X(s) = \ee^{-\ii sP}$, $Z(s) = \ee^{\ii sQ}$, $CZ(w) = \ee^{\ii wQQ}$, a measurement of $P$ after
+$U(\alpha, \beta, \gamma)$), so no formula needs converting; eight errata of the paper are listed in
+\cref{sec:flow-errata}.
+
+\section{Measurement errors and stabilisers}
+\label{sec:flow-error}
+
+\paragraph{The error.} Measuring node $j$ in $p$ with outcome $m_j$ projects it on
+$\lvert p = m_j\rangle$. Since $Z(-m)\lvert p = m\rangle = \lvert p = 0\rangle$, this leaves the
+other nodes in the state that measuring $j$ after $Z_j(-m_j)$ would leave with outcome 0: the
+\emph{measurement error} is $Z_j(-m_j)$, applied, so to speak, before the measurement. Outcome 0 is
+the ideal branch; a deterministic pattern must undo $Z_j(-m_j)$ for every $m_j$, but it can no longer
+act on node $j$.
+
+\paragraph{Approximate stabilisers.} After the $E$ commands, a non-input node $k$, prepared with
+$p_k = \ee^{-r}p_k^0$, has the nullifier $\delta_k = p_k - \sum_l A_{kl} q_l$ of variance
+$\tfrac12\ee^{-2r}$ (\cref{ch:graphs}). The operator
+\begin{equation}
+K_k(s) = \ee^{-\ii s\delta_k} = X_k(s)\prod_l Z_l(A_{kl}s)
+\label{eq:stabiliser}
+\end{equation}
+(the factors commute, because $X_k$ and $Z_l$ act on different nodes when $A_{kk} = 0$) multiplies a
+state with $\delta_k = 0$ by 1: it is a stabiliser in the limit $r \to \infty$ (Lemma 2 of the
+paper). An input node has no such operator, since its state is arbitrary. Nullifiers of different
+nodes commute: $[\delta_k, \delta_{k'}] = -A_{k'k}[p_k, q_k] - A_{kk'}[q_{k'}, p_{k'}] = 0$.
+
+\paragraph{The correction equation.} Let $c$ be a vector on the nodes that can still be corrected
+(not measured, not inputs). The product $\prod_k K_k(-c_k m_j)$ is a stabiliser; it equals
+\begin{equation}
+\prod_k X_k(-c_k m_j)\;\prod_{l} Z_l\big(-(Ac)_l\, m_j\big),
+\qquad (Ac)_l = \sum_k A_{lk}c_k .
+\end{equation}
+The $Z$ factors on nodes $l$ already measured cannot be applied. Applying only the rest therefore
+equals applying the stabiliser times $\prod_{l\ \text{measured}} Z_l(+(Ac)_l m_j)$: a back-action on the
+measured nodes. It must be $Z_j(+m_j)$ on $j$, which undoes the error, and nothing on the nodes measured
+earlier, whose outcomes are already known. With $P$ the past of $j$ ($j$ and every node measured
+before it) and $C$ the nodes that are neither in the past nor inputs,
+\begin{equation}
+A[P, C]\; c = e_j
+\label{eq:flow-eq}
+\end{equation}
+(eq.~36 of the paper; $A[P, C]$ is the \emph{correction matrix} of Def.~5). After measuring $j$ the
+pattern applies
+\begin{equation}
+\prod_{k \in C} X_k(-c_k m_j)\;\prod_{l \notin P} Z_l\big(-(Ac)_l\, m_j\big),
+\label{eq:flow-correction}
+\end{equation}
+the reduced form of eq.~39, with the sum over $k$ inside each $Z$ and the measured nodes left out
+(erratum 2). \code{CVFlow.z_corrections(j)} gives the $(Ac)_l$.
+
+\paragraph{Limiting case: the wire.} One edge of weight $w$, input 0, output 1: $P = \{0\}$,
+$C = \{1\}$, $A[P, C] = (w)$, so $c_1 = 1/w$ and the correction is $X_1(-m_0/w)$, the one of
+\cref{eq:wire}; node 1 has no unmeasured neighbour, so there is no $Z$. For the CZ gadget the $Z$ on
+node 3 after measuring 0 is $-(Ac)_3 m_0 = -A_{32}c_2 m_0 = -g m_0/w$: the hand-made gadget of
+\cref{sec:gadgets} again. The tests compare both, command by command.
+
+\section{CV flow and its layers}
+\label{sec:cvflow}
+
+\begin{definition}[CV flow, Booth and Markham, Def.~6]
+An open graph $(G, I, O)$ has a CV flow if there is a partial order of its measured nodes such that,
+for every total order that extends it and every measured node $j$, \cref{eq:flow-eq} has a solution.
+\end{definition}
+
+\paragraph{Layers.} Nodes measured together form a \emph{layer}. The paper's Remark (eq.~40) asks, for
+a layer $L$ measured at once, that each equation hold with all of $L$ in its past: none of the layer's
+corrections may disturb another node of the layer. \qa{} stores a flow by layers, numbered as by
+Mhalla and Perdrix (2008), qlustrix and graphix: layer 0 is the outputs, and layer $k + 1$ is measured
+before layer $k$. \code{CVFlow(open_graph, layers, corrections)} checks, when it is built, that the
+layers partition the nodes with the outputs first, that every correction of a node of layer $k$ acts
+on non-input nodes of layers $< k$, and that $\lvert (Ac_j)_l - \delta_{jl}\rvert$ vanishes, within the
+tolerance of \cref{sec:flow-numerics}, for every $l$ in layers $\ge k$. A flow from a file or from
+another library is verified this way.
+
+\paragraph{Causal flow.} When each node $j$ is corrected on a single node $f(j)$, \cref{eq:flow-eq}
+reads $A_{l f(j)} c_{f(j)} = \delta_{jl}$ on the past: $c_{f(j)} = 1/A_{jf(j)}$, and no other node of
+the past may neighbour $f(j)$. These are the conditions of causal flow (Def.~3, after Danos and
+Kashefi 2006): $A_{jf(j)} \ne 0$, $j$ before $f(j)$, and every other neighbour of $f(j)$ after $j$;
+the correction is eq.~30, $X_{f(j)}(-m_j/A_{jf(j)})\prod_k Z_k(-A_{f(j)k}m_j/A_{jf(j)})$. Every causal
+flow is a CV flow; the hexagon below has a CV flow and no causal flow.
+
+\paragraph{Relation to g-flow.} Over the field $\mathbb Z_2$ the same equations are the g-flow of
+Browne et al.\ (2007) for qubits measured in the XY plane (Prop.~10 of the paper): $c$ becomes the
+indicator of the correction set $g(j)$ and $Ac$ its odd neighbourhood. Over $\mathbb R$ the equations
+are different: the hexagon of \cref{fig:flow-hexagon} has a CV flow and no g-flow (Prop.~26, confirmed
+by graphix and by a brute force over $\mathbb Z_2$). The paper's example of the converse (Prop.~25) has
+neither (erratum 7); among 3000 random unweighted open graphs none had a g-flow without a CV flow, so
+whether that can happen is left open.
+
+\section{The search}
+\label{sec:flow-search}
+
+A node whose equation can be solved stays solvable when its past shrinks (fewer equations) or when
+more nodes may be corrected (more unknowns). So the measurement order can be built backwards, as
+Mhalla and Perdrix do for qubits and the paper's Appendix~B does for CV: start from the outputs and,
+round after round, add every remaining node whose equation has a solution with the nodes already
+placed (inputs excepted) as corrections and \emph{all} remaining nodes as the past. Each round's
+nodes form one layer, measured as late as possible. If a round adds no node, no order exists: a node
+measured last among the remaining ones would need exactly the equation that just failed. The tests
+check this argument against all total orders on random graphs (\cref{sec:flow-numerics}).
+
+\begin{algorithm}[ht]
+\caption{\code{find_cv_flow(og, method)}}
+\label{alg:cvflow}
+\begin{algorithmic}[1]
+\Require open graph with real weights and no self-loops; \code{method} = L2 or L1
+\State resolved $\gets O$; layers $\gets [O]$
+\While{resolved $\ne V$}
+  \State $P \gets V \setminus$ resolved; $C \gets$ resolved $\setminus I$; $A_\text{c} \gets A[P, C]$
+  \State $U\Sigma V^\T \gets$ SVD of $A_\text{c}$ \Comment{once per round}
+  \State layer $\gets$ empty
+  \For{$j \in P$, in label order}
+    \State $c \gets A_\text{c}^+ e_j$ \Comment{minimum-norm solution, from the SVD}
+    \If{$\lvert A_\text{c}c - e_j\rvert_\infty \le \epsilon$}
+       \State if L1: $c \gets$ least-$\ell_1$ solution, solved again exactly on its support
+       \State add $j$ to layer; corrections$[j] \gets c$
+    \EndIf
+  \EndFor
+  \If{layer is empty} \Return none \EndIf
+  \State append layer to layers; resolved $\gets$ resolved $\cup$ layer
+\EndWhile
+\Ensure \code{CVFlow(og, layers, corrections)}, which checks every equation
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Cost.} At most $N$ rounds on $N$ nodes, one SVD of an at most $N \times N$ matrix per round
+and one product per remaining node: $O(N^4)$ operations at worst; the L1 choice adds one linear
+programme per node. \code{check_order(og, order)} solves the equation of each node in a given total
+order and returns the flow that measures them one by one, or none.
+
+\paragraph{The paper's example.} \Cref{fig:flow-fig2} is the open graph of Fig.~2 of the paper, drawn
+by \code{viz.draw(find_cv_flow(og))}. The search finds the paper's two layers, and its corrections
+differ from the fractions printed there ($c = (\tfrac29, \tfrac13, -\tfrac13)$ on nodes 3, 4, 5 for
+node 0, and five more vectors) by $\valFlowFigTwoGap$ at most. The three nodes of each layer are
+measured together, which is why each of them is corrected on all three nodes of the next layer. After
+$M_0$, output 7 receives $Z_7(-(A_{73}c_3 + A_{75}c_5)m_0) = Z_7(m_0/9)$, a sum of two terms.
+
+\begin{figure}[ht]
+\centering
+\scalebox{1.9}{\input{generated/tikz_flow_figure_2.tex}}
+\caption{The CV flow of Fig.~2 of Booth and Markham, drawn by \qa: the first layer measured on the
+left, graph edges dashed with their weights, one arrow per correction $X_k(-c_k m_j)$ labelled with
+$c_k$. Near a node with many corrections the labels crowd; the text rendering, \code{.text()}, lists
+every value.}
+\label{fig:flow-fig2}
+\end{figure}
+
+\section{Choosing the corrections}
+\label{sec:flow-choice}
+
+When $A[P, C]$ has more columns than rank, \cref{eq:flow-eq} has many solutions. Two choices are
+offered, as in qlustrix:
+\begin{itemize}
+\item \textbf{L2} (default): the solution of least Euclidean norm, $c = A^+ e_j$, computed from the SVD
+with singular values below $10^{-12}\sigma_\text{max}$ dropped. It is unique, so two libraries must
+agree on it to round-off.
+\item \textbf{L1}: the solution of least $\sum_k \lvert c_k\rvert$, from the linear programme
+$c = u - v$, $u, v \ge 0$, minimise $\sum (u + v)$ under $A(u - v) = e_j$ (HiGHS). Its optimum is
+unique, its solution need not be. It tends to have fewer non-zero entries, each of which is one $X$
+operation of the feed-forward plus the $Z$s it brings. HiGHS meets the constraint only to about
+$10^{-7}$, so the solution is solved again, exactly and by least squares, on the columns where it is
+non-zero.
+\end{itemize}
+Of 150 random weighted open graphs of 3 to 6 nodes, $\valFlowRandomFlows$ have a flow; L1 needs fewer
+feed-forward operations than L2 in $\valFlowLOneFewer$ of them ($\valFlowOpsLOne$ instead of
+$\valFlowOpsLTwo$ in total), and the build checks on every one that each choice is optimal for its
+norm. Which choice adds less noise at finite squeezing is not settled here: in the wire the
+noise added to the output, $\tfrac12\ee^{-2r}$ in $p$, does not depend on $c$ at all; the Gaussian map
+of a pattern with its noise attributed step by step comes with S17.
+
+\section{The pattern of a flow}
+\label{sec:flow-pattern}
+
+\code{CVFlow.to_pattern(r, measurements)} writes: $N(r)$ on every non-input node; the $E$ commands in
+the order of \code{Graph.edges}; then, for each layer from the first measured, the measurements
+$M_j(\alpha_j, \beta_j)$ of its nodes followed by their corrections \cref{eq:flow-correction}, node by
+node. \code{standardize()} moves the corrections that land on nodes measured later into their
+settings (\cref{sec:standard}).
+
+\paragraph{Determinism.} The left panel of \cref{fig:flows} runs the pattern of Fig.~2, with
+measurement settings $\alpha_j = 0.1j$, $\beta_j = 0.05$, on a random three-mode Gaussian input, for
+three random sets of outcomes, and shows the largest change of the output between them. With the
+corrections it falls as $\ee^{-2r}$ (fitted exponent $\valFlowSlope$ on $r \in [3, 5]$, expected 2;
+$\valFlowSpreadFive$ at $r = 5$): the stabilisers are exact only in the limit, with errors of the
+order of the nullifier variances. Without the corrections the output moves by $\valFlowBareFive$ at
+$r = 5$, and by as much at any $r$.
+
+\paragraph{Convergence (quoted).} The paper proves (Sec.~3, Theorem~II) that, when $\lvert I\rvert =
+\lvert O\rvert$, the corrected procedure converges strongly to a unitary as $r \to \infty$, extracted as
+a circuit layer by layer. This is quoted, not re-proved here; the tests check its consequence, the
+$\ee^{-2r}$ law, on Fig.~2 and on the hexagon with its measured nodes as inputs. With fewer inputs than
+outputs the output is a finitely squeezed resource whose variances grow as $\ee^{2r}$: it does not
+depend on the outcomes, but there is no limit state.
+
+\begin{figure}[ht]
+\centering
+\includegraphics{figures/flows.pdf}
+\caption{Left: change of the output of the flow pattern of Fig.~2 over three sets of outcomes, with
+and without its corrections. Right: modes alive at once in the flow pattern of a $2 \times n$ ladder,
+in standard form and after \code{minimize_space}.}
+\label{fig:flows}
+\end{figure}
+
+\paragraph{The hexagon.} Every other node of a hexagon is an output (\cref{fig:flow-hexagon}). Each
+measured node has two output neighbours, which are also neighbours of another measured node: no single
+correction node avoids disturbing another measurement, and there is no causal flow. With
+$c = (\tfrac12, -\tfrac12, \tfrac12)$ on outputs 1, 3, 5, node 0 gets $(Ac)_0 = \tfrac12 + \tfrac12 = 1$
+and nodes 2 and 4 get $\tfrac12 - \tfrac12 = 0$: all three measured nodes can be measured at once, a
+CV flow of a single layer. The paper's flow of three layers is not the only one (erratum 8).
+
+\begin{figure}[ht]
+\centering
+\scalebox{1.6}{\input{generated/tikz_flow_hexagon.tex}}
+\caption{The CV flow of the hexagon of Prop.~26 (outputs ringed), drawn by \qa: one layer, each
+measured node corrected by $\pm\frac12$ on all three outputs.}
+\label{fig:flow-hexagon}
+\end{figure}
+
+\section{Signal shifting}
+\label{sec:signal-shifting}
+
+$\ee^{\ii\alpha q}$ before a measurement of $p$ adds $\alpha$ to the measured value and does nothing
+else (it commutes with the rest of $U$ and with the projection up to a relabelling):
+$M_j^{\alpha + t}$ with outcome $m_j$ leaves the same state as $M_j^{\alpha}$ with outcome $m_j - t$,
+whatever $t$ is, even an expression of earlier outcomes. \code{Pattern.shift_signals()} reads the
+commands in order, keeps the constant part of each $\alpha$, and replaces the old outcome $m_j$ by
+$m_j' + t$ in every later expression, $m_j'$ being the new outcome (\code{Poly.substitute}). It returns
+the new pattern and $\{j: m_j' + t\}$, the old outcomes in terms of the new.
+
+In the standard form of a Gaussian pattern ($\gamma = 0$) the absorbed corrections change only $\alpha$
+($X_i(s)$ adds $2\beta s$, $Z_i(t)$ adds $t$, \cref{eq:rule-m}), so after signal shifting every setting
+is constant: the device never changes a local-oscillator phase between measurements, and only the
+corrections on the outputs use the outcomes. On Fig.~2 the standard form has $\valFlowAdaptive$
+outcome-dependent settings and the shifted pattern none. With a cubic phase, $X_i(s)$ also adds $3\gamma
+s$ to $\beta$, which stays adaptive. This is the CV form of the signal shifting of Danos, Kashefi and
+Panangaden (2007, cited from memory); qlustrix offers none, graphix offers it for qubits.
+
+\section{Space}
+\label{sec:space}
+
+\code{Pattern.max_space()} counts the largest number of nodes alive at once (an input from the start,
+a node from its $N$ to its $M$): the modes a device must hold together. The standard form prepares
+every node first, so its \code{max_space} is the number of nodes. \code{minimize_space()} reorders:
+
+\begin{algorithm}[ht]
+\caption{\code{Pattern.minimize_space()}}
+\label{alg:space}
+\begin{algorithmic}[1]
+\Require a valid pattern; take its standard form
+\State alive $\gets I$; known $\gets \emptyset$; output $\gets$ empty
+\While{some measurement is left}
+  \State ready $\gets$ the measurements whose settings use only known outcomes
+  \State $M_j \gets$ the one of ready that needs the fewest new nodes ($j$ and its neighbours), first in the
+         standard order on a tie
+  \State append the $N$ of the needed nodes, the $E$ commands at $j$, then $M_j$; known $\gets$ known $\cup \{j\}$
+\EndWhile
+\Ensure output, then the remaining $N$, the remaining $E$ and the output corrections
+\end{algorithmic}
+\end{algorithm}
+
+Commands on different nodes commute, $M_j$ comes after every $E$ at $j$, and a setting uses only
+outcomes measured before it, so the result computes the same thing (the tests compare the states). It
+is greedy, not guaranteed optimal; on the tests' patterns it reaches the least \code{max_space} of an
+exhaustive search over all orders of the measurements. On Fig.~2 it goes from $\valFlowSpaceBefore$ to
+$\valFlowSpaceAfter$ live modes, and on a $2 \times n$ ladder from $2n$ to 3 whatever $n$ (right panel
+of \cref{fig:flows}).
+
+\section{Comparison with qlustrix and graphix}
+\label{sec:flow-contract}
+
+qlustrix's \code{find_cvflow} returns \code{(exists, g_map, layers)} with \code{g_map[j][k]} the $c_k$
+of \qa{} and layer 0 the outputs (measured on a line and on the hexagon). On 30 random weighted open
+graphs whose inputs are all measured the two libraries find the same layers and the same L2
+corrections, and the same least
+$\sum\lvert c_k\rvert$ for L1; \code{check_flow} agrees with \code{check_order}; the pattern of a flow
+gives the same state as \qa's, and qlustrix's run of it has fidelity 1 with \qa's. Three upstream
+issues were found, each by running the patterns and kept as a strict expected failure (the numbers
+below are quoted from the contract test runs, which need qlustrix; they are not macros of this book):
+\begin{enumerate}
+\item \code{find_cvflow} corrects onto nodes that are both inputs and outputs, which have no
+stabiliser: the output then moves by 0.72 with the outcome at any squeezing;
+\item \code{flow_to_pattern} keeps one term of a $Z$ correction that eq.~39 sums: on Fig.~2,
+$Z_7(m_0/3)$ instead of $Z_7(m_0/9)$, and the output moves by 7 with the outcomes at $r = 5$;
+\item \code{find_cvflow} can label a correction with an input measured in an earlier layer, carrying
+the value of another node: the flow equation then gives $(Ac)_4 = -0.82$ instead of 1.
+\end{enumerate}
+graphix (version 0.4.1) has causal flow, g-flow and Pauli flow for qubits on unweighted graphs. On 40
+random unweighted open graphs its causal flow and \qa's exist on the same graphs, with the same
+layers, and its correction function passes \qa's check. It also confirms erratum 7.
+
+\section{Simulation and accuracy}
+\label{sec:flow-numerics}
+
+\paragraph{Tolerances.} A solution is accepted when $\lvert A_\text{c}c - e_j\rvert_\infty \le
+10^{-9}\max(1, \max\lvert A\rvert\cdot\max\lvert c\rvert\cdot\lvert C\rvert)$, the size of the terms of
+$A_\text{c}c$ setting the scale of the round-off (about $10^{-15}$ on well-posed systems); entries of
+$c$ below $10^{-12}\max\lvert c\rvert$ are set to zero. A graph whose weights make the matrix nearly
+singular gives a large $c$, which the check accepts if it solves the equation: the flow exists, but
+its corrections amplify the outcomes.
+
+\paragraph{How it is verified.} \code{tests/test_flows.py}: the paper's Fig.~2 corrections and
+correction matrix; Props.~25 and 26; the search against a brute force over all orders with
+\code{numpy.linalg.lstsq} on 40 random graphs; L1 against L2 (each optimal for its norm); causal flow
+on lines and grids; the patterns of flows against the hand-written wire, chain and CZ gadget; the
+$\ee^{-2r}$ law of determinism; invalid flows and inputs; errata 1 and 2.
+\code{tests/test_patterns.py}: signal shifting (same state for the shifted outcomes, non-adaptive
+Gaussian standard forms, an adaptive cubic $\beta$ kept) and space (a live-node formula and an
+exhaustive search). \code{tests/contract/test_contract_flows.py}: qlustrix and graphix as above.
+
+\section{Errata of the paper}
+\label{sec:flow-errata}
+
+Each is listed in CONVENTIONS.md (``Sources and errata''); those marked tested have a test that
+would fail with the printed version.
+\begin{enumerate}
+\item Sec.~1.2, eq.~23 and Prop.~1 give the teleported output $X(wm)S(w)FU$ and the correction
+$X(-wm)$. The paper's own proof (eqs.~74--75: $CZ(w) = S_2(w)^*CZ(1)S_2(w)$, so the final gate is
+$S(w)^* = S(1/w)$) and eq.~30 give $S(1/w)FU$ and $X(-m/w)$; $S(w)$ is also undefined for $w \le 0$.
+Tested: the printed correction leaves the output moving by $(w - 1/w)\Delta m$.
+\item Eq.~39 sums the $Z$ corrections over all of $V$; the measured nodes must be left out. Tested.
+\item Eq.~43 copies the $Z$ part of the causal channel (it names $f(j)$).
+\item Lemma~2 writes $N(k)$ for $N(j)$.
+\item Appendix~B stores one correction per layer, \code{flow(k)}, where one per node is meant, and
+computes $O'$ without using it.
+\item Cross-references: ``equation (69)'' for (38), ``definition 20'' for Def.~5, ``equation (45)'' for
+(36).
+\item Prop.~25: the cube without a vertex has no g-flow (Prop.~10 over $\mathbb Z_2$, brute force;
+graphix), so it does not show a g-flow without a CV flow; the proof corrects the third outer node on
+one output whose neighbourhood holds an earlier node. Tested.
+\item Prop.~26: the hexagon's CV flow is not unique, one layer suffices; the figure labels the
+stabiliser $X(+m/2)$ where eq.~38 applies $X(-m/2)$. Tested.
+\end{enumerate}
+
+\section{Pitfalls}
+\label{sec:flow-pitfalls}
+
+\begin{pitfall}[Flows]
+\begin{itemize}
+\item Layer numbers run backwards: layer 0 is the outputs, the highest layer is measured first.
+\item Nodes of one layer are measured together: their corrections must not disturb each other, a
+stronger condition than measuring them one after the other.
+\item Inputs are never corrected onto; a node that is both input and output cannot help (qlustrix's
+search uses it, wrongly).
+\item The $Z$ correction on a node sums the contributions of every correction node (eq.~39).
+\item Convergence to a unitary needs $\lvert I\rvert = \lvert O\rvert$; with fewer inputs the output
+variances grow as $\ee^{2r}$.
+\item A flow is not unique: the layers of the search are the latest possible, and the corrections
+depend on \code{method}.
+\item Signal shifting changes the outcomes: translate them with the returned shifts before comparing
+samples.
+\item \code{minimize_space} is greedy.
+\item The paper's teleportation formula (Sec.~1.2, Prop.~1) has $w$ where $1/w$ is meant.
+\end{itemize}
+\end{pitfall}
+
+\begin{planned}
+Logical circuits and their transpilation to patterns, and the exact Gaussian map of a pattern with its
+noise attributed step by step, which will say how the choice of correction affects the noise (S17); an
+interactive view stepping through a pattern (S18); qubit flows over $\mathbb Z_2$ sharing the search
+(Q3).
+\end{planned}
+
+\booklisting{14_flows.py}{The paper's example: the flow, one correction equation by hand, a summed
+$Z$ correction, determinism at $r = 5$, and the hexagon.}{ex:flows}

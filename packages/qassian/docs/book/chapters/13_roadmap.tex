@@ -16,11 +16,13 @@ that targets a described device, to a digital twin of the experiment (\cref{fig:
 
 \section{The three layers to come}
 
-\paragraph{Programming.} A measurement-pattern language for CV. Its first part exists since S15
-(\cref{ch:patterns}): weighted open graphs with inputs and outputs, the commands $N$, $E$, $M$, $X$
-and $Z$, rewriting to a standard form, and the lowering to programs. What remains is the search for a
-CV flow, which decides whether a pattern is deterministic and in what order to measure, and the
-rewriting rules that use it (signal shifting). The semantics follow the existing
+\paragraph{Programming.} A measurement-pattern language for CV. Its first parts exist: since S15
+(\cref{ch:patterns}) weighted open graphs with inputs and outputs, the commands $N$, $E$, $M$, $X$
+and $Z$, rewriting to a standard form, and the lowering to programs; since S16 (\cref{ch:flows}) the
+CV flow, which decides whether a pattern is deterministic and in what order to measure, signal
+shifting and space minimisation. What remains is the logical circuit and its transpilation to
+patterns, with the exact Gaussian map of a pattern and its noise attributed step by step. The
+semantics follow the existing
 libraries \textsf{qlustrix} (CV) and \textsf{graphix} (qubits), which become reference
 implementations for comparison tests. A qubit engine with the same pattern language is planned
 alongside, sharing the graph and flow code.
@@ -98,8 +100,8 @@ Level & What it holds & Home (layer) & Sessions \\
 \midrule
 logical circuit & gates on logical modes or qubits & \code{mbqc} (2) & S17, Q5 \\
 encoding & GKP qubits in modes: qubit pattern to CV pattern & \code{mbqc}, \code{lcg} (2) & Q7, S28, S32 \\
-graph and flow & graph states and open graphs (done), flows & \code{mbqc} (2) & S14, S15 (done), S16, Q3 \\
-pattern & commands $N, E, M, X, Z$; standard form; ideal lowering & \code{mbqc} (2) & S15 (done), Q2 \\
+graph and flow & graph states, open graphs and CV flow (done); qubit flows & \code{mbqc} (2) & S14--S16 (done), Q3 \\
+pattern & commands $N, E, M, X, Z$; standard form; ideal lowering; signal shifting; space & \code{mbqc} (2) & S15, S16 (done), Q2 \\
 compilation & passes for a target; corrections in post-processing & \code{compiler} (4) & S23, S25 \\
 device & targets, component models & \code{hardware} (3) & S11, S19--S22 \\
 physical program & \code{ir.Program} with feed-forward & \code{ir} (1) & S08, S12 (done) \\
@@ -125,7 +127,7 @@ Phase & Sessions & Content \\
 A, consolidate & A0--A3 & audit and rename; user guide and tutorials; test strategy and
   catalogue; design records (done) \\
 B, a thin end-to-end slice & S12--S18, V1 & IR with feed-forward (done); execution model (done); graph states (done);
-  visualisation of circuits and graphs (V1, done); patterns (done); CV flow; circuits to patterns; an interactive
+  visualisation of circuits and graphs (V1, done); patterns (done); CV flow (done); circuits to patterns; an interactive
   pattern view \\
 Qubit engine & Q1--Q7 & state-vector and density-matrix simulators, patterns, flows,
   Pauli-measurement preprocessing, circuits, noise, GKP encoding \\

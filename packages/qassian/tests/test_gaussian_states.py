@@ -424,6 +424,16 @@ class TestFidelity:
         s = GaussianState.from_symplectic(cv.squeezing(1.0, 0.3), nu=1.3, mean=[1.0, -2.0])
         assert s.fidelity(s) <= 1.0 and math.isclose(s.fidelity(s), 1.0, abs_tol=1e-10)
 
+    def test_banchi_formula_rejects_a_covariance_below_the_uncertainty_bound(self):
+        """The guard of the closed form: ``V = 0.1 I`` (below ``I/2``) gives a complex ``F_tot⁴`` and raises.
+
+        ``GaussianState`` never builds such a covariance, so the private formula is called directly.
+        """
+        from qassian.gaussian.states import _banchi
+
+        with pytest.raises(PhysicalityError, match="not real positive"):
+            _banchi(0.1 * np.eye(2), np.zeros(2), np.eye(2), np.zeros(2))
+
 
 # ------------------------------------------------------------------------------- validation
 class TestValidation:

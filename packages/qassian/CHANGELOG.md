@@ -32,6 +32,18 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **S16 — CV flow** (`qassian.mbqc.flows`, Booth and Markham, Quantum 7, 1146, 2023).
+  `find_cv_flow(og, method)` searches the flow by layers (layer 0 the outputs), with minimum-norm
+  (`"l2"`) or least-L1 (`"l1"`) corrections; `check_order` checks a given measurement order;
+  `causal_flow` finds a causal flow; `CVFlow` checks every flow equation when built, gives
+  `depth`, `order`, `is_causal`, `z_corrections(j)` and `to_pattern(r, measurements)`;
+  `correction_matrix(og, past)`. `Pattern.shift_signals()` (fixed measurement settings for
+  Gaussian patterns), `Pattern.max_space()` and `Pattern.minimize_space()`; `ir.Poly.substitute`.
+  Flows in the graph view (`viz.draw(flow)`: layers in columns, correction arrows;
+  `viz.layouts.columns`). Contract tests against qlustrix (flows, their patterns and outputs) and
+  graphix 0.4.1 (causal flow, g-flow; marker `graphix`, extra `compare`): three qlustrix issues
+  found (strict xfails) and eight errata of the paper (four with a test). Guide page "CV flow",
+  tutorial 10, guide-book chapter "CV flow" (edition 1.11).
 - **S15 — patterns** (`qassian.mbqc`, decisions D13 and D20). The commands `N(r, θ)`, `E(w)`,
   `M(α, β, γ)`, `X(s)`, `Z(t)` with qlustrix's parameters, defined in qassian's conventions;
   `Pattern` validates in time order and gives its nodes, measured nodes, outputs, graph and

@@ -30,8 +30,9 @@ qttlind = ["qttlind>=2.0,<3"]
 plot = ["matplotlib>=3.8"]
 pandas = ["pandas>=2.1"]
 # Reference library for the comparison tests of tests/contract (marker `thewalrus`); not needed at
-# run time. The Walrus is also what Strawberry Fields and MrMustard build on.
-compare = ["thewalrus>=0.22,<0.23"]
+# run time. The Walrus is also what Strawberry Fields and MrMustard build on. graphix (Apache-2.0,
+# marker `graphix`) is the reference for qubit flows and patterns (decision D13).
+compare = ["thewalrus>=0.22,<0.23", "graphix==0.4.1"]
 
 [build-system]
 requires = ["setuptools>=77"]
@@ -54,6 +55,7 @@ markers = [
     "thewalrus: compares with The Walrus (optional extra `compare`; skipped when it is not installed)",
     "mrmustard: compares with MrMustard in its own environment (tools/setup_reference_envs.sh; skipped when absent)",
     "qlustrix: compares with qlustrix (GPL-3.0) in its own environment, as a separate process (tools/setup_reference_envs.sh; skipped when absent)",
+    "graphix: compares with graphix (optional extra `compare`; skipped when it is not installed)",
     "repro: reproduction of a published experiment (acceptance table in the matching notebook)",
 ]
 filterwarnings = [

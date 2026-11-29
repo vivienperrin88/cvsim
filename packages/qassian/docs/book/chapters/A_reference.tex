@@ -151,6 +151,15 @@ for one outcome as $\ee^{-4r}$ (\cref{sec:wire}).
 (\cref{sec:qlustrix}).
 \item Programs and graphs do not draw themselves: call \code{viz.draw}; matplotlib output needs the
 extra \code{plot} (\cref{ch:drawings}).
+\item Flow layers run backwards (layer 0 is the outputs); nodes of one layer are measured together
+(\cref{sec:cvflow}).
+\item Inputs are never corrected onto; a $Z$ correction sums the contributions of every correction node
+(\cref{sec:flow-error}).
+\item A flow pattern converges to a unitary only when $\lvert I\rvert = \lvert O\rvert$
+(\cref{sec:flow-pattern}).
+\item Signal shifting changes the outcomes; translate them with the returned shifts
+(\cref{sec:signal-shifting}).
+\item Booth and Markham's teleportation formula has $w$ where $1/w$ is meant (\cref{sec:flow-errata}).
 \end{enumerate}
 
 \section{Building this book}

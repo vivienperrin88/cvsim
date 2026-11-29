@@ -59,6 +59,17 @@ PATTERN_STYLE = (
 )
 PATTERN_ROLES = frozenset({"input", "output", "setting"})
 
+#: Rules of the flow view, written only into drawings of flows.
+FLOW_STYLE = (
+    "\n".join(
+        [
+            _rule("correction", "1.2"),
+            f"text.correction{{fill:{TEXT['correction']};font-size:11px;stroke:none}}",
+        ]
+    )
+    + "\n"
+)
+
 
 def _n(v: float) -> str:
     """A coordinate in pixels with two decimals and no negative zero."""
@@ -105,7 +116,8 @@ def to_svg(scene: Scene) -> str:
         Any scene.
     """
     w, h = _n(scene.width), _n(scene.height)
-    style = STYLE + (PATTERN_STYLE if any(s.role in PATTERN_ROLES for s in scene.shapes) else "")
+    roles = {s.role for s in scene.shapes}
+    style = STYLE + (PATTERN_STYLE if roles & PATTERN_ROLES else "") + (FLOW_STYLE if "correction" in roles else "")
     lines = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">',
         f"<style>\n{style}</style>",

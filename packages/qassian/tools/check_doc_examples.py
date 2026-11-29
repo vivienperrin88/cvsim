@@ -28,6 +28,7 @@ FILES = [
     "docs/guide/feedforward.md",
     "docs/guide/graphs.md",
     "docs/guide/patterns.md",
+    "docs/guide/flows.md",
     "docs/guide/visualisation.md",
     "docs/guide/photon_counting.md",
     "docs/guide/sources.md",

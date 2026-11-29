@@ -90,7 +90,7 @@ From `packages/qassian`:
 uv run pytest --cov                                  # the suite; coverage floor 90 %
 uv run pytest --runslow                              # also tests marked slow (none yet)
 uv run pytest tests/contract -m qttlind
-uv run pytest tests/contract -m "thewalrus or mrmustard or qlustrix" -rs -p no:cacheprovider
+uv run pytest tests/contract -m "thewalrus or mrmustard or qlustrix or graphix" -rs -p no:cacheprovider
 uv run python tools/check_doc_examples.py
 uv run python tools/run_notebooks.py --check
 uv run python tools/build_book.py --check
@@ -104,6 +104,7 @@ uv run python tools/build_test_catalog.py --check
 | `thewalrus` | compares with The Walrus; skipped when it is not installed |
 | `mrmustard` | compares with MrMustard through the bridge; skipped when its environment is absent |
 | `qlustrix` | compares with qlustrix (GPL-3.0) through its bridge, a separate process; skipped when its environment is absent |
+| `graphix` | compares with graphix (Apache-2.0, extra `compare`); skipped when it is not installed |
 | `repro` | reproduction of a published experiment |
 
 A bare installation of the wheel passes the suite with the library comparisons skipped. In the
