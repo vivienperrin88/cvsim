@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **709 test functions** in 40 modules,
-**1426 cases** with their parametrisations (Hypothesis tests count
+The suite has **710 test functions** in 40 modules,
+**1427 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -37,7 +37,7 @@ Columns of the tables:
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
-| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 30 (58) | 0 (0) |
+| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 31 (59) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
 | `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 22 (48) | 2 (16) |
@@ -1120,7 +1120,7 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 
 qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 
-30 test functions, 58 cases.
+31 test functions, 59 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -1141,6 +1141,7 @@ qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 | `TestPattern.test_inputs_outputs_and_measurements` | One node per pattern node with its own number, a square per input, a second ring per output, one line per measurement in time order (`p` when every parameter is zero). | — | — | 1 |
 | `TestPattern.test_layered_layout_reads_from_inputs_to_outputs` | A chain lies on one row; the CZ gadget is a square, inputs in column 0 and outputs in column 1. | — | `atol=1e-15`, `rtol=0` | 1 |
 | `TestPattern.test_pattern_drawings_keep_the_other_drawings_unchanged` | The pattern rules enter the SVG style only for patterns; positions are given in node order. | — | — | 1 |
+| `TestLogicalCircuit.test_a_circuit_is_drawn_as_its_lowered_program` | A logical circuit gives the same drawing as its gate-by-gate program, on modes `c0, c1`, in both styles; positions are refused. | — | — | 1 |
 | `TestFlow.test_one_arrow_per_correction_from_its_node_to_its_target` | Each correction `c_k` of node `j` is one line, one arrowhead and one label, owned by `j`; the line starts at the rim of `j`, the arrowhead's tip ends before the ring of `k`, and the label is `c_k`. | — | — | 1 |
 | `TestFlow.test_layers_are_columns_and_edges_are_dashed` | The first measured layer is the leftmost column and the outputs the rightmost; every graph edge is dashed; inputs and outputs are marked as in a pattern. | — | — | 1 |
 | `TestFlow.test_positions_can_be_given` | Positions given in the order of the open graph's nodes replace the columns of the layers. | — | — | 1 |

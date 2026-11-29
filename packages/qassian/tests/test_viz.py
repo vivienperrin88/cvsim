@@ -24,7 +24,20 @@ import pytest
 from qassian import ir, viz
 from qassian.errors import InputError, ShapeError
 from qassian.ir import SPECS, op
-from qassian.mbqc import E, Graph, M, N, OpenGraph, Pattern, find_cv_flow, gadgets, graph_states, graphs, outcome
+from qassian.mbqc import (
+    Circuit,
+    E,
+    Graph,
+    M,
+    N,
+    OpenGraph,
+    Pattern,
+    find_cv_flow,
+    gadgets,
+    graph_states,
+    graphs,
+    outcome,
+)
 from qassian.viz import layouts
 from qassian.viz.circuit import CHAR, label
 from qassian.viz.graph import weight_text
@@ -390,6 +403,18 @@ def hexagon_flow():
     flow = find_cv_flow(OpenGraph(graphs.ring(6), inputs=[], outputs=[1, 3, 5]))
     assert flow is not None
     return flow
+
+
+class TestLogicalCircuit:
+    def test_a_circuit_is_drawn_as_its_lowered_program(self):
+        """A logical circuit gives the same drawing as its gate-by-gate program, on modes ``c0, c1``, in both styles;
+        positions are refused."""
+        c = Circuit(2, [ir.op("S", 0, r=0.4), ir.op("BS", (0, 1), theta=0.6), ir.op("CZ", (0, 1), g=0.5)])
+        for style in viz.STYLES:
+            assert viz.draw(c, style=style).svg() == viz.draw(c.to_program(), style=style).svg()
+        assert viz.draw(c).text().splitlines()[0].startswith("c0 ")
+        with pytest.raises(InputError, match="positions apply"):
+            viz.draw(c, positions=[[0, 0], [1, 0]])
 
 
 class TestFlow:
