@@ -15,8 +15,13 @@ physical one), with the gate operations of the IR:
 
 **Transpilation** turns a circuit into a [pattern](patterns.md). Each logical mode starts on an input
 node and moves along wires. Runs of single-mode gates are multiplied into one map
-$x \mapsto Sx + d$, done in four unit-weight wire steps: a step with $\beta = s/2$ maps
-$x \mapsto F P(s) x$, and because $F^4 = 1$,
+$x \mapsto Sx + d$, done in a few wire steps. A step of weight $w$ measured with $\beta = s/2$ maps
+$x \mapsto D(w) F P(s) x = \begin{pmatrix} -s/w & -1/w \\ w & 0 \end{pmatrix} x$. One step makes
+every map with $d = 0$ ($F$, $F^{-1}$); two steps make every map with $d \ne 0$, with
+$w_2 = -d\,w_1$, $s_1 = c/d$, $s_2 = b\,w_1 w_2$ ($w_1 = |d|^{-1/2}$ balances the weights); when
+$|d| < |c|$ a first step $F$ is taken out, so three steps at most. On a device whose edges all have
+weight 1 (`unit_weights=True`) four steps are needed: a step maps $x \mapsto F P(s) x$, and because
+$F^4 = 1$,
 
 $$
 F P(s_4)\,F P(s_3)\,F P(s_2)\,F P(s_1) = U(-s_4)\,L(s_3)\,U(-s_2)\,L(s_1),
@@ -24,9 +29,10 @@ $$
 
 with $L(s)$ the shear $p \to p + sq$ and $U(x)$ the shear $q \to q + xp$. Any matrix
 $\begin{pmatrix} a & b \\ c & d\end{pmatrix}$ with $c \ne 0$ is $U\!\left(\tfrac{a-1}{c}\right)
-L(c)\,U\!\left(\tfrac{d-1}{c}\right)$, and the first step handles $c = 0$: four steps make every
-single-mode Gaussian unitary (Ukai et al., Phys. Rev. A 81, 032315, 2010, cited from memory). The
-displacement is a pair of shifts on the output. A `CZ(g)` is simply the edge $E(g)$ between the two
+L(c)\,U\!\left(\tfrac{d-1}{c}\right)$, and the first step handles $c = 0$: four unit-weight steps make
+every single-mode Gaussian unitary (Ukai et al., Phys. Rev. A 81, 032315, 2010, cited from memory).
+The displacement is a pair of shifts on the output. Weighted steps need about half the ancillas, and
+add less noise. A `CZ(g)` is simply the edge $E(g)$ between the two
 current nodes; `CX` is `CZ` between Fourier transforms of its target; a beam splitter is three `CX`
 gates, because three shears make a rotation.
 
@@ -52,7 +58,7 @@ of the other prepared nodes, a Gaussian graph $Z'$ with complex weights (Menicuc
 Loock 2011, see [graphs](graphs.md)) whose mean moves linearly with the outcomes measured in advance.
 This is the CV counterpart of removing Pauli measurements from a qubit pattern.
 
-The guide book derives the four-step decomposition, the reductions of `CX` and `BS` and the map
+The guide book derives both decompositions, the reductions of `CX` and `BS` and the map
 (chapter "Circuits and the map of a pattern"); the tutorial
 [From a circuit to a pattern](../tutorials/notebooks/11_from_a_circuit_to_a_pattern.ipynb) uses all of
 them on a two-mode gate.
@@ -63,7 +69,9 @@ them on a two-mode gate.
   $(S, d)$, `to_program(inputs)` the program on modes `c0, c1, …` (the reference).
 - `qassian.mbqc.transpile(circuit, r)` returns `(pattern, outputs)`, `outputs[k]` the node that holds
   mode `k` at the end.
-- `qassian.mbqc.gadgets.single_mode(r, S, d)` and `gadgets.shear_steps(S)`: the four-step gadget.
+- `qassian.mbqc.gadgets.single_mode(r, S, d, unit_weights=False)`, with its steps from
+  `gadgets.weighted_steps(S)` (one to three) or `gadgets.shear_steps(S)` (four, weight 1);
+  `transpile(circuit, r, unit_weights=False)`.
 - `qassian.mbqc.pattern_map(pattern)` and, for any program with homodyne measurements and affine
   feed-forward, `qassian.gaussian.maps.program_map(program, inputs)`: a `GaussianMap` with `X`, `Y`,
   `d`, `shares`, `apply(state)`, `channel()` and `ledger(state)`.
@@ -134,7 +142,7 @@ assert np.allclose(a.mean, b.mean, rtol=0, atol=1e-11) and np.allclose(a.cov, b.
 - **Averaged, not conditional.** The map describes the output averaged over outcomes. For one fixed
   outcome the output is another Gaussian state, whose mean is off by about $m\,e^{-2r}$; since a
   typical outcome is of order $e^{r}$ (the anti-squeezed quadrature of the ancilla), one shot is off
-  by $e^{-r}$.
+  by $e^{-r}$ (tested against the closed form of the wire and with 4000 sampled shots).
 - **Outputs are reordered.** `pattern.outputs` is sorted by node; use the `outputs` returned by
   `transpile` to find each logical mode.
 - **Patterns grow fast.** Four nodes per block of single-mode gates and three CZ gates per beam

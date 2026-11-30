@@ -314,10 +314,12 @@ What neither library offers is checked otherwise (`tests/test_circuits.py`, `tes
 | Feature | Check | Agreement |
 | --- | --- | --- |
 | Gates of a circuit | dense Fock backend (exponentials of the Hamiltonians, cutoff 30) | 1e-8 |
-| Four-step gadget, reductions of CX and BS | multiplied back against `core.conventions` | 1e-12 |
+| Weighted and unit-weight single-mode steps, reductions of CX and BS | multiplied back against `core.conventions` | 1e-12 |
 | Transpiled circuit | exact map: `X`, `d` equal to the circuit's at `r = 2, 3, 4`, noise ratio `e²` per unit of `r`; one sampled run at `r = 10` | 1e-11; 1 %; 1e-3 |
 | Map of a program | deferred-measurement program (controlled shifts) on the Gaussian backend for the wire, a chain, the CZ gadget, a flow pattern and an uncorrected wire at `r = 0.5, 2`; with loss and a noisy detector; the Fock oracle on the wire; the wire's closed form | 1e-11 relative to `e^{2r}`; 1e-7; 1e-11 |
 | Ledger of a pattern | shares sum to `Y`; the ledger's state equals the map's output | 1e-11 |
+| Choice of correction | L1 and L2 corrections of a sequential order with a real choice: the same map | 1e-12 |
+| One shot against the average | the slope of the mean in the outcome against the closed form `c/s`; spread ratio `e` per unit of `r`; 4000 sampled shots | 1e-10; 5e-3; 5σ |
 | Pre-contraction | same output as the original pattern for the same outcomes (chain, ladder, `r = 0.6, 2`); `Z'` and the mean against the backend's homodyne conditioning of the resource | 1e-11 relative to `e^{2r}`; 1e-10 |
 
 ## Only in qassian, and how it is checked

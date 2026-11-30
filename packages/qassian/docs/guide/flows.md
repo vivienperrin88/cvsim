@@ -40,6 +40,12 @@ tests check this against all orders on small graphs.
 **Which correction?** When the correction matrix has more columns than rank, many $c$ solve the
 equation. `method="l2"` takes the one of least Euclidean norm; `method="l1"` the one of least
 $\sum_k |c_k|$, which usually has fewer non-zero entries and so fewer feed-forward operations.
+With as many inputs as outputs the choice does not change the computation at all: two valid
+corrections differ by a shift proportional to the outcome, and since the outcome carries the
+anti-squeezed noise $e^{r}$ while no coefficient depends on $r$, a pattern that converges for both
+leaves no room for that shift. Their exact maps ([circuits](circuits.md)) are equal, noise included,
+so L1 saves feed-forward for free. (On random graphs the search by layers even found the correction
+unique whenever $|I| = |O|$; the choice appears with `check_order`.)
 
 **Causal flow** (Def. 3) is the special case where each node $j$ is corrected on a single neighbour
 $f(j)$, with $c = e_{f(j)}/A_{j f(j)}$: the wire's $X_1(-m_0/w)$. Every causal flow is a CV flow; the

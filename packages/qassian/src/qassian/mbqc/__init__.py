@@ -27,7 +27,7 @@ Implemented (S16):
 Implemented (S17):
 
 * :mod:`~qassian.mbqc.circuits` -- logical circuits of Gaussian gates and their gate-by-gate lowering;
-* :mod:`~qassian.mbqc.transpilation` -- circuits to patterns, with the four-step single-mode gadget of
+* :mod:`~qassian.mbqc.transpilation` -- circuits to patterns, with the single-mode gadget of
   :mod:`~qassian.mbqc.gadgets`; :func:`~qassian.mbqc.lowering.pattern_map`, the exact Gaussian map
   of a pattern;
 * :mod:`~qassian.mbqc.precontraction` -- non-adaptive homodyne nodes measured on the resource first.

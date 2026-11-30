@@ -193,10 +193,13 @@ decision D20:
   same conventions), numeric parameters only. `to_program()` names the modes `c0, c1, …`;
   `gaussian_map()` is `(S, d)` in the xxpp order of the modes, a displacement adding
   `(√2 Re α, √2 Im α)`.
-* **Four-step gadget**: `S = F P(s₄) F P(s₃) F P(s₂) F P(s₁)`; with `c ≠ 0`,
-  `(s₁, s₂, s₃, s₄) = (0, −(d − 1)/c, c, −(a − 1)/c)`; with `c = 0`, `s₁ = 1` and the rest from
-  `S P(−1)`. Each step is a unit-weight wire with `β = s/2`; the displacement is a pair of shifts on
-  the output.
+* **Single-mode gadget**: a step of weight `w` with `β = s/2` maps `x → D(w) F P(s) x`. Weighted
+  (default, `weighted_steps`): `d = 0` → one step `(c, −a c)`; `|d| ≥ |c|` → two steps
+  `(w₁, c/d)`, `(−d w₁, b w₁ w₂)` with `w₁ = |d|^{−1/2}`; `|d| < |c|` → a step `(1, 0)` (an `F`), then the
+  two steps of `S F⁻¹`. Unit weights (`unit_weights=True`, `shear_steps`):
+  `S = F P(s₄) F P(s₃) F P(s₂) F P(s₁)`; with `c ≠ 0`, `(s₁, s₂, s₃, s₄) = (0, −(d − 1)/c, c, −(a − 1)/c)`;
+  with `c = 0`, `s₁ = 1` and the rest from `S P(−1)`. The correction of a step is `X(−m/w)`; the
+  displacement is a pair of shifts on the output.
 * **Transpilation**: input node `k` holds mode `k`; runs of single-mode gates are fused; `CZ(g)` is
   `E(g)` between the current nodes; `CX(g)` on `(a, b)` is `F_b`, `CZ(g)`, `R_b(−π/2)`; `BS(θ, φ)`
   is `R_b(−φ)`, `CX_{b→a}(−tan θ/2)`, `CX_{a→b}(sin θ)`, `CX_{b→a}(−tan θ/2)`, `R_b(φ)`, with
@@ -214,6 +217,9 @@ decision D20:
   with mean `gain · (m − α)`; it is prepared by `S = [[U^{−1/2}, 0], [V U^{−1/2}, U^{1/2}]]`
   (`Z' = V + iU`) and shifts. The rest of the pattern takes the resource nodes as inputs and the
   removed outcomes as numbers.
+* **Averaged and single-shot**: one shot's mean differs from the averaged output by `K (m − m̄)` with
+  `K = O(e^{−2r})` and `Std m = O(e^{r})`: the shot-to-shot spread is `O(e^{−r})` (wire: `|c|/√s`, tested).
+  With `|I| = |O|`, any two valid corrections of a flow give the same map (tested).
 
 ## Drawings **[tested]**
 
