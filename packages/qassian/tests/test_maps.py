@@ -227,3 +227,67 @@ def test_invalid_programs_and_uses():
         one_to_two.apply(GaussianState.vacuum(2))
     square = pattern_map(gadgets.wire(1.0))
     assert np.allclose(square.channel().X, square.X, rtol=0, atol=0)
+
+
+# ----------------------------------------------------------------------------- choice of correction
+def test_l1_and_l2_corrections_give_the_same_map():
+    """Node 2 measured first on the graph 0–2 (1.8), 1–3 (0.9), 2–3 (−1.8), inputs 1 and 2, outputs 0 and 3: its
+    equation ``1.8 c₀ − 1.8 c₃ = 1`` has many solutions, ``(0.278, −0.278)`` by L2 and one node of weight 0.556 by L1.
+    The two patterns have the same exact map, ``X``, ``Y`` and ``d``, at ``r = 0.3`` and ``1.5`` (1e-12): with as many
+    inputs as outputs, the choice of correction changes the feed-forward, not the averaged computation or its noise."""
+    from qassian.mbqc import check_order
+
+    og = OpenGraph(Graph.from_edges(4, [(0, 2, 1.8), (1, 3, 0.9), (2, 3, -1.8)]), inputs=[1, 2], outputs=[0, 3])
+    l2, l1 = check_order(og, [2, 1], "l2"), check_order(og, [2, 1], "l1")
+    assert l2 is not None and l1 is not None
+    assert np.allclose([l2.corrections[2][0], l2.corrections[2][3]], [1 / 3.6, -1 / 3.6], rtol=0, atol=TOL)
+    assert len(l1.corrections[2]) == 1 and math.isclose(abs(next(iter(l1.corrections[2].values()))), 1 / 1.8)
+    for r in (0.3, 1.5):
+        a, b = pattern_map(l2.to_pattern(r)), pattern_map(l1.to_pattern(r))
+        assert np.allclose(a.X, b.X, rtol=0, atol=1e-12) and np.allclose(a.Y, b.Y, rtol=0, atol=1e-12)
+        assert np.allclose(a.d, b.d, rtol=0, atol=1e-12) and np.abs(a.Y).max() > 1e-3
+
+
+# ----------------------------------------------------------------------------- one shot against the average
+def wire_shot_spread(r: float) -> tuple[np.ndarray, float]:
+    """For the wire (``w = 1.3``, ``α = 0.3``, ``β = 0.2``) on a squeezed input: the slope ``K`` of the output mean in
+    the outcome (backend, two outcomes; the conditional mean is affine in ``m``) and the outcome's standard deviation
+    ``√s``, ``s = aᵀVa + w² e^{2r}/2`` (S15 closed form, ``a = (2β, 1)``)."""
+    w, alpha, beta = 1.3, 0.3, 0.2
+    inputs = [ir.op("Squeezed", 0, r=0.4, phi=0.6)]
+    program = to_program(gadgets.wire(r, w, alpha, beta), inputs)
+    means = [backends.run(program, outcomes={"m0": m}).state.mean for m in (0.0, 1.0)]
+    V = GaussianState.squeezed(0.4, 0.6).cov
+    a = np.array([2 * beta, 1.0])
+    return means[1] - means[0], math.sqrt(a @ V @ a + w**2 * math.exp(2 * r) / 2)
+
+
+def test_one_shot_is_off_by_e_minus_r():
+    """The slope of the output mean in the outcome is the closed form ``c/s`` (``c = S V a``, S15) to 1e-10, and the
+    spread over shots ``|c|/√s`` falls by ``e`` (not ``e²``) per unit of ``r``: the slope falls as ``e^{−2r}`` while the
+    outcome grows as ``e^{r}``. From ``r = 3`` to ``4`` the ratio is ``e`` within 5e-3: the next term,
+    ``aᵀVa/(w² e^{2r}/2)``, is 3e-3 at ``r = 3``."""
+    S, _ = gadgets.wire_map(1.3, 0.3, 0.2)
+    V = GaussianState.squeezed(0.4, 0.6).cov
+    c = S @ V @ np.array([0.4, 1.0])
+    spreads = []
+    for r in (3.0, 4.0):
+        K, root_s = wire_shot_spread(r)
+        assert np.allclose(K, c / root_s**2, rtol=1e-10, atol=0)
+        spreads.append(np.abs(K).max() * root_s)
+    assert spreads[0] / spreads[1] == pytest.approx(math.e, rel=5e-3)
+
+
+def test_sampled_shots_have_the_predicted_spread():
+    """4000 sampled shots of the wire at ``r = 3``: the standard deviation of the output mean over shots equals
+    ``|K| √s`` for each quadrature within 5σ (the relative error of a standard deviation from ``N`` samples is
+    ``1/√(2N)`` = 1.1 %), and their average equals the map's mean within 5 standard errors."""
+    r = 3.0
+    K, root_s = wire_shot_spread(r)
+    program = to_program(gadgets.wire(r, 1.3, 0.3, 0.2), [ir.op("Squeezed", 0, r=0.4, phi=0.6)])
+    shots = backends.run(program, rng=np.random.default_rng(42), shots=4000, keep_states=True)
+    means = np.array([s.mean for s in shots.states])
+    predicted = np.abs(K) * root_s
+    assert np.all(np.abs(means.std(axis=0) - predicted) <= 5 * predicted / math.sqrt(2 * len(means)))
+    expected = pattern_map(gadgets.wire(r, 1.3, 0.3, 0.2)).apply(GaussianState.squeezed(0.4, 0.6)).mean
+    assert np.all(np.abs(means.mean(axis=0) - expected) <= 5 * predicted / math.sqrt(len(means)))
