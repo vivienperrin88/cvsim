@@ -184,6 +184,43 @@ arXiv:2104.00572; equation numbers of that version):
   corrections. With `|I| = |O|` the output tends to the ideal one as `r → ∞` (Sec. 3); with fewer
   inputs there is no limit state.
 
+## Circuits and the map of a pattern **[tested]**
+
+`qassian.mbqc.circuits`, `transpilation`, `precontraction`, `qassian.gaussian.maps`, roadmap S17,
+decision D20:
+
+* **Circuit**: logical Gaussian gates `R`, `S`, `P`, `F`, `D`, `X`, `Z`, `CZ`, `CX`, `BS` (the IR's,
+  same conventions), numeric parameters only. `to_program()` names the modes `c0, c1, …`;
+  `gaussian_map()` is `(S, d)` in the xxpp order of the modes, a displacement adding
+  `(√2 Re α, √2 Im α)`.
+* **Single-mode gadget**: a step of weight `w` with `β = s/2` maps `x → D(w) F P(s) x`. Weighted
+  (default, `weighted_steps`): `d = 0` → one step `(c, −a c)`; `|d| ≥ |c|` → two steps
+  `(w₁, c/d)`, `(−d w₁, b w₁ w₂)` with `w₁ = |d|^{−1/2}`; `|d| < |c|` → a step `(1, 0)` (an `F`), then the
+  two steps of `S F⁻¹`. Unit weights (`unit_weights=True`, `shear_steps`):
+  `S = F P(s₄) F P(s₃) F P(s₂) F P(s₁)`; with `c ≠ 0`, `(s₁, s₂, s₃, s₄) = (0, −(d − 1)/c, c, −(a − 1)/c)`;
+  with `c = 0`, `s₁ = 1` and the rest from `S P(−1)`. The correction of a step is `X(−m/w)`; the
+  displacement is a pair of shifts on the output.
+* **Transpilation**: input node `k` holds mode `k`; runs of single-mode gates are fused; `CZ(g)` is
+  `E(g)` between the current nodes; `CX(g)` on `(a, b)` is `F_b`, `CZ(g)`, `R_b(−π/2)`; `BS(θ, φ)`
+  is `R_b(−φ)`, `CX_{b→a}(−tan θ/2)`, `CX_{a→b}(sin θ)`, `CX_{b→a}(−tan θ/2)`, `R_b(φ)`, with
+  `|θ| > π/2` split in halves. `transpile` returns `outputs[k]`, the node of mode `k`.
+* **Map of a program**: averaged over outcomes, `x_out = X x_in + d + noise(Y)`, `X` of shape
+  `2|O| x 2|I|` in xxpp order of `inputs` and of the outputs (modes not measured at the end, in
+  register order). Noise variables have variance `½`; a preparation `(μ, V)` contributes
+  `(2V)^{1/2}`, a channel `(2Y)^{1/2}`, a detector the variance `(1 − η + v_el)/(2η)` on its
+  outcome. Shares by step add up to `Y` exactly; in `pattern_map` they are named `N<node>` (kind
+  `squeezing`). Supported: Gaussian preparations, gates and channels except `PhaseNoise`, `Homodyne`
+  without a fixed outcome, affine `X`/`Z` feed-forward.
+* **Pre-contraction**: a measured node is removable when it is not an input, has no input
+  neighbour, and has numeric `α`, `β` and `γ = 0`; the pattern must be in standard form. The
+  remaining resource is the graph state of `Z'` (MFvL rules: shear `P(2β)`, then homodyne of `p`)
+  with mean `gain · (m − α)`; it is prepared by `S = [[U^{−1/2}, 0], [V U^{−1/2}, U^{1/2}]]`
+  (`Z' = V + iU`) and shifts. The rest of the pattern takes the resource nodes as inputs and the
+  removed outcomes as numbers.
+* **Averaged and single-shot**: one shot's mean differs from the averaged output by `K (m − m̄)` with
+  `K = O(e^{−2r})` and `Std m = O(e^{r})`: the shot-to-shot spread is `O(e^{−r})` (wire: `|c|/√s`, tested).
+  With `|I| = |O|`, any two valid corrections of a flow give the same map (tested).
+
 ## Drawings **[tested]**
 
 `qassian.viz`, session V1, decision D19. A drawing is a scene of shapes in abstract units (one
@@ -410,6 +447,8 @@ fail with the printed version.
 | Gaussian graph `Z`, graph rules, canonical and H-graph states | N. C. Menicucci, S. T. Flammia, P. van Loock, Phys. Rev. A 83, 042335 (2011), arXiv:1007.0725 | same ħ = 1, vacuum `I/2`, xxpp and `ψ ∝ exp(i/2 qᵀZq)`. **Differences:** the paper's phase shift `S_phase(θ) = [[cos, sin], [−sin, cos]]` (Eq. 3.17) is qassian's `R(−θ)`; its `S_squeeze(r) = diag(e^r, e^{−r})` (Eq. 3.15) squeezes `p` and is qassian's `S(r, π)`; in Appendix C (Eqs. C15–C17) its `L` is the adjoint of the matrix given to `ops.interferometer` | equations 2.19–2.42, 3.7–3.23, 4.2–4.29, 4.39–4.41 and C15–C17 checked (`tests/test_graphs.py`, `TestPaperResults`); no error found |
 | Separability bound `Var u + Var v >= Σ_P \|Σ_{k∈P} h_k g_k\|` | P. van Loock, A. Furusawa, Phys. Rev. A 67, 052315 (2003), arXiv:quant-ph/0212052, Eqs. (17)–(21) | the paper has `[q, p] = i/2` and the bound `(…)/2`; in qassian's units the factor ½ disappears. Extended here to any two quadrature combinations (derivation in `qassian.mbqc.witnesses`) | re-derived; Eqs. 18–21 checked after conversion; random product states never violate it |
 | CV flow: correction matrix, flow equation, corrections, search by layers | R. I. Booth, D. Markham, Quantum 7, 1146 (2023), arXiv:2104.00572 (accepted version), Defs. 3, 5, 6, eqs. (30), (36)–(42), Appendix B | same ħ = 1, `[Q, P] = i`, `X(s) = e^{−isP}`, `Z(s) = e^{isQ}`, `CZ(w) = e^{iwQQ}`, measurement of `P` after `U(α, β, γ)`: no conversion. **Errata**: (1) Sec. 1.2, eq. (23) and Prop. 1 give the teleported output `X(wm) S(w) F U` and the correction `X(−wm)`; the paper's own proof (eqs. 74–75, `CZ(w) = S₂(w)* CZ(1) S₂(w)`) and eq. (30) give `S(1/w) F U` and `X(−m/w)`, and `S(w) = exp(−i ln w (QP + PQ))` is undefined for `w ≤ 0`; (2) eq. (39) sums the `Z` corrections over all of `V`: the measured nodes must be left out; (3) eq. (43) copies the `Z` part of the causal channel (it names `f(j)`); (4) Lemma 2 writes `N(k)` for `N(j)`; (5) Appendix B stores one correction per layer, `flow(k)`, where one per node is meant, and computes `O′` without using it; (6) cross-references: "equation (69)" for (38), "definition 20" for Def. 5, "equation (45)" for (36); (7) Prop. 25: the cube without a vertex has no g-flow (Prop. 10 over GF(2), brute force; graphix 0.4.1), so it is not an example of a g-flow without a CV flow; (8) Prop. 26: the hexagon's CV flow is not unique: one layer suffices; its figure labels the stabiliser `X(+m/2)` where eq. (38) applies `X(−m/2)` | Defs. 3, 5, 6, eqs. (30)–(42), Lemmas 7–8, Appendix B and Props. 25–26 read and checked; Fig. 2 numbers reproduced; errata (1), (2), (7), (8) tested (`tests/test_flows.py`, `tests/contract/test_contract_flows.py`); Sec. 3 (convergence when `\|I\| = \|O\|`) quoted, not re-proved |
+| Any single-mode Gaussian unitary in four measurement steps | R. Ukai, J. Yoshikawa, N. Iwata, P. van Loock, A. Furusawa, Phys. Rev. A 81, 032315 (2010) | steps `F P(s)` of unit-weight wires; the decomposition `U L U L` derived here | derived; tested by multiplying back and by the exact map of the gadget; citation from memory, the paper not re-read |
+| Averaged output of a pattern as a channel (deferred measurement) | standard quantum-information argument, e.g. M. A. Nielsen, I. L. Chuang, *Quantum Computation and Quantum Information*, Sec. 4.4 (principle of deferred measurement); for CV gate teleportation Gu et al. (2009) | measured `p` kept as an operator; affine shifts become controlled shifts | derived; deferred-measurement program on the backend, Fock oracle, wire closed form; citation from memory |
 | Squeezers and one interferometer give a cluster state | P. van Loock, C. Weedbrook, M. Gu, Phys. Rev. A 76, 032321 (2007) (reference [14] of MFvL) | `L = exp(i arctan A) O`; the closed form `Z = (A + iε)(I − iεA)⁻¹` is derived here from MFvL Eq. 2.24 | derived; Bloch–Messiah spectrum, The Walrus; the 2007 paper not re-read |
 
 One cited paper has errors: Booth and Markham (2023), listed above.

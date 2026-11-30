@@ -175,9 +175,9 @@ non-zero.
 Of 150 random weighted open graphs of 3 to 6 nodes, $\valFlowRandomFlows$ have a flow; L1 needs fewer
 feed-forward operations than L2 in $\valFlowLOneFewer$ of them ($\valFlowOpsLOne$ instead of
 $\valFlowOpsLTwo$ in total), and the build checks on every one that each choice is optimal for its
-norm. Which choice adds less noise at finite squeezing is not settled here: in the wire the
-noise added to the output, $\tfrac12\ee^{-2r}$ in $p$, does not depend on $c$ at all; the Gaussian map
-of a pattern with its noise attributed step by step comes with S17.
+norm. Neither choice adds less noise: with as many inputs as outputs, two valid corrections give the
+same exact map of the pattern, noise included (\cref{ch:circuits}, \cref{sec:program-map}), so L1 saves
+feed-forward operations for free.
 
 \section{The pattern of a flow}
 \label{sec:flow-pattern}
@@ -365,10 +365,8 @@ samples.
 \end{pitfall}
 
 \begin{planned}
-Logical circuits and their transpilation to patterns, and the exact Gaussian map of a pattern with its
-noise attributed step by step, which will say how the choice of correction affects the noise (S17); an
-interactive view stepping through a pattern (S18); qubit flows over $\mathbb Z_2$ sharing the search
-(Q3).
+An interactive view stepping through a pattern (S18); qubit flows over $\mathbb Z_2$ sharing the
+search (Q3).
 \end{planned}
 
 \booklisting{14_flows.py}{The paper's example: the flow, one correction equation by hand, a summed

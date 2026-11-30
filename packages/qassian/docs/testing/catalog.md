@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **685 test functions** in 36 modules,
-**1363 cases** with their parametrisations (Hypothesis tests count
+The suite has **715 test functions** in 40 modules,
+**1446 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -37,10 +37,11 @@ Columns of the tables:
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
-| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 30 (58) | 0 (0) |
+| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 31 (59) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (120) | 0 (0) |
+| `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 27 (67) | 2 (16) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (119) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -74,6 +75,18 @@ Contract: qassian.gaussian.channels against qttlind.gaussian.ops (marker `qttlin
 | `test_against_qttlind` | Loss and amplifier with thermal environment, and additive noise, applied to a random state: same output moments as qttlind.gaussian.ops. | qttlind, property | — | 1 |
 | `test_cp_check_agrees_with_qttlind` | The complete-positivity check accepts and refuses the same (X, Y) pairs as qttlind's check_channel, on both sides of the bound. | qttlind | — | 1 |
 | `test_against_the_walrus` | Thermal loss on one mode and a random lossy passive transformation: same output moments as thewalrus.symplectic (ħ = 2 converted). | The Walrus, property | — | 1 |
+
+(contract-test-contract-circuits)=
+## `contract/test_contract_circuits.py`
+
+Contract: S17 circuits and the map of their patterns against MrMustard 0.7.3 (ħ = 2, converted).
+
+2 test functions, 16 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_circuit_map_matches_mrmustard` | Random circuits: `gaussian_map` applied to the input equals MrMustard's output (ħ converted). | MrMustard | `TOL`, `atol=TOL * scale`, `rtol=0` | 12 |
+| `test_transpiled_pattern_is_mrmustards_circuit_plus_its_noise` | At `r = 2`, the transpiled pattern's averaged output minus its booked noise `Y` is MrMustard's output. | MrMustard | `TOL`, `atol=TOL * scale`, `rtol=0` | 4 |
 
 (contract-test-contract-conventions)=
 ## `contract/test_contract_conventions.py`
@@ -386,6 +399,28 @@ qassian.gaussian.channels and qassian.gaussian.ledger.
 | `TestConstructionErrors.test_ancilla_gate_must_be_symplectic` | The gate coupling system and ancilla must be a Gaussian unitary. | — | — | 1 |
 | `TestConstructionErrors.test_apply_channel_is_the_loss_closed_form` | `apply_channel`: loss η takes \|α⟩ to \|√η α⟩, still at the vacuum covariance. | — | `atol=1e-14`, `rtol=0` | 1 |
 | `test_transmissivities_list_only_loss_like_steps` | Additive noise has no transmissivity: only the loss `η = 0.5` is reported. | — | `abs=1e-15` | 1 |
+
+(test-circuits)=
+## `test_circuits.py`
+
+qassian.mbqc (S17): logical circuits, the four-step single-mode gadget and transpilation to patterns.
+
+12 test functions, 38 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_circuit_map_against_the_fock_oracle` | Two modes, every kind of gate, small parameters: the Fock backend's moments equal the circuit's map applied to a squeezed and a coherent input (1e-8, truncation at cutoff 30). | — | `atol=1e-08`, `rtol=0` | 1 |
+| `test_circuit_lowering_is_one_operation_per_gate` | `to_program` names the modes `c0, c1, …`, puts the inputs first and the gates one for one, unchanged. | — | — | 1 |
+| `test_circuit_rejects_what_is_not_a_logical_gate` | A non-gate, a gate outside the set, a mode out of range, an outcome-dependent or free parameter, and an input that measures raise InputError naming the problem. | — | — | 1 |
+| `test_shear_steps_multiply_back` | `F P(s₄) F P(s₃) F P(s₂) F P(s₁)` is the matrix asked for, random or with a zero lower-left entry. | — | `atol=TOL`, `rtol=0` | 10 |
+| `test_shear_steps_of_simple_gates` | The identity is one `L(1)` step and three that undo it; `F` itself needs the `c ≠ 0` branch only. | — | — | 1 |
+| `test_weighted_steps_multiply_back` | `… D(w₂) F P(s₂) D(w₁) F P(s₁)` is the matrix asked for: random matrices (two or three steps), matrices with `d = 0` (one step) and with `\|d\| < \|c\|` (a leading `F` step). | — | `atol=TOL`, `rtol=0` | 10 |
+| `test_weighted_steps_of_simple_gates` | `F` is one step of weight 1; `F⁻¹` one of weight −1; the identity two steps of weight 1 and −1; a rotation by 1.2 (`\|d\| < \|c\|`) three. | — | — | 1 |
+| `test_single_mode_gadget_tends_to_its_gate` | The gadget's exact map, weighted or with unit weights, has `X = S` and `d` the shift at any `r`; its noise falls by `e²` per unit of `r` (ratio within 1 %). | — | `atol=TOL`, `rel=0.01`, `rtol=0` | 8 |
+| `test_cx_and_bs_reductions_are_exact` | The CZ and single-mode gates a CX or a beam splitter is reduced to multiply to its matrix, for angles on both sides of `π/2`. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_transpiled_circuit_has_the_circuits_map` | Every gate of the set on three modes, weighted or unit-weight steps: the pattern's `X` and `d` are the circuit's at `r = 2, 3, 4`, and its noise falls by `e²` per unit of `r` (within 1 %). | — | `atol=1e-11`, `rel=0.01`, `rtol=0` | 2 |
+| `test_transpiled_circuit_on_the_backend_with_sampled_outcomes` | Run once with sampled outcomes at `r = 10`: the output has the circuit's moments to 1e-3. For one outcome the mean is off by about `m e^{−2r}`, and a sampled outcome is of the order of the ancilla's anti-squeezed quadrature, `e^{r}`: the error of one shot falls as `e^{−r}` (5e-5 at `r = 10`, times the gains of the corrections), not `e^{−2r}`. | — | `atol=0.001`, `rtol=0` | 1 |
+| `test_transpilation_of_simple_circuits` | A CZ alone is one edge and no ancilla; an empty circuit is its inputs; consecutive single-mode gates are fused into one block (two weighted steps here, four with unit weights); a displacement alone is a pair of constant shifts. | — | — | 1 |
 
 (test-conventions)=
 ## `test_conventions.py`
@@ -825,6 +860,26 @@ qassian.core.linalg: the LAPACK seam and the symplectic decompositions.
 | `TestNearestPhysical.test_atol_validated` | Review S11: a negative atol projected physical inputs, nan projected everything. | — | `atol=atol` | 4 |
 | `TestNearestPhysical.test_not_even_positive_definite` | A covariance with a negative eigenvalue is repaired to a physical one. | — | — | 1 |
 
+(test-maps)=
+## `test_maps.py`
+
+qassian.gaussian.maps and mbqc.pattern_map (S17): the exact Gaussian map of a program with measurements.
+
+10 test functions, 21 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_map_equals_the_deferred_measurement_program` | For each pattern, `map.apply(input)` is the deferred program's output, at low and high squeezing; the uncorrected wire, whose output depends on the outcome, is no exception (its noise grows as `e^{2r}`). | — | `TOL`, `atol=TOL * scale`, `rtol=0` | 10 |
+| `test_map_of_the_wire_against_the_fock_oracle` | The deferred wire at `r = 0.3` on the dense Fock backend (cutoff 40) has the map's moments (1e-7). | — | `atol=1e-07`, `rtol=0` | 1 |
+| `test_wire_map_is_the_closed_form` | The wire's map is its ideal map exactly, with noise `diag(0, ½e^{−2r})`, at any squeezing. | — | `atol=TOL`, `rtol=0` | 3 |
+| `test_shares_sum_to_the_noise_and_name_the_nodes` | A three-step chain: one share per ancilla, `N1`, `N2`, `N3` (kind `squeezing`), summing to `Y`; the ledger of an input reproduces `map.apply` and books each share under its node, after a `program` step that carries the signal and adds no noise. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_last_step_noise_is_its_own_ancilla` | In a chain the last ancilla's noise reaches the output as `½e^{−2r}` in `p`, untouched by later gates. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_program_map_with_loss_and_a_noisy_detector` | A program with a loss, a detector of efficiency 0.8 and electronic noise 0.1, a channel that adds no noise and a correction with a constant term: the map equals the deferred program and books the loss, the detector and the ancilla separately; the shares sum to `Y`. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_invalid_programs_and_uses` | Non-affine feed-forward, phase noise, heterodyne, a fixed outcome, a free parameter, bad inputs, a non-square map as a channel and a state of the wrong size raise InputError naming the problem. | — | `atol=0`, `rtol=0` | 1 |
+| `test_l1_and_l2_corrections_give_the_same_map` | Node 2 measured first on the graph 0–2 (1.8), 1–3 (0.9), 2–3 (−1.8), inputs 1 and 2, outputs 0 and 3: its equation `1.8 c₀ − 1.8 c₃ = 1` has many solutions, `(0.278, −0.278)` by L2 and one node of weight 0.556 by L1. The two patterns have the same exact map, `X`, `Y` and `d`, at `r = 0.3` and `1.5` (1e-12): with as many inputs as outputs, the choice of correction changes the feed-forward, not the averaged computation or its noise. | — | `atol=1e-12`, `atol=TOL`, `rtol=0` | 1 |
+| `test_one_shot_is_off_by_e_minus_r` | The slope of the output mean in the outcome is the closed form `c/s` (`c = S V a`, S15) to 1e-10, and the spread over shots `\|c\|/√s` falls by `e` (not `e²`) per unit of `r`: the slope falls as `e^{−2r}` while the outcome grows as `e^{r}`. From `r = 3` to `4` the ratio is `e` within 5e-3: the next term, `aᵀVa/(w² e^{2r}/2)`, is 3e-3 at `r = 3`. | — | `atol=0`, `rel=0.005`, `rtol=1e-10` | 1 |
+| `test_sampled_shots_have_the_predicted_spread` | 4000 sampled shots of the wire at `r = 3`: the standard deviation of the output mean over shots equals `\|K\| √s` for each quadrature within 5σ (the relative error of a standard deviation from `N` samples is `1/√(2N)` = 1.1 %), and their average equals the map's mean within 5 standard errors. | — | — | 1 |
+
 (test-measure)=
 ## `test_measure.py`
 
@@ -854,7 +909,7 @@ qassian.gaussian.measure.
 
 Package surface: metadata, feature flags, errors and warnings, doctests.
 
-16 test functions, 48 cases.
+16 test functions, 47 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -865,7 +920,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestFeatures.test_require_implemented_features` | require() accepts every implemented feature. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_an_input_error` | A misspelt feature name raises InputError that quotes it. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_still_a_value_error` | The same error can be caught as ValueError. | — | — | 1 |
-| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 23 |
+| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 22 |
 | `TestErrors.test_hierarchy` | Each error class derives from QassianError and from the matching built-in exception. | — | — | 5 |
 | `TestErrors.test_one_except_catches_all` | Every qassian error can be caught as QassianError. | — | — | 1 |
 | `TestErrors.test_builtin_errors_are_not_qassian_errors` | A plain ValueError raised by NumPy must not be mistaken for a deliberate qassian error. | — | — | 1 |
@@ -942,6 +997,21 @@ Photon counting: matrix functions (qassian.core.hafnian) and statistics (qassian
 | `TestConsistency.test_fock_backend_pnr_sampling` | Sampled photon counts of a coherent state behind a 50 % detector have the Poisson mean within 5σ (4000 draws); sampled clicks have frequency 1 − e⁻¹ within 5σ (2000 draws). | — | — | 1 |
 | `TestValidation.test_invalid` | Patterns of the wrong length or sign, click values other than 0 and 1, bad detector parameters, a count at the cutoff and heralding on every mode raise InputError. | — | — | 11 |
 | `TestValidation.test_fock_backend_outcome_range` | A post-selected Threshold outcome other than 0 or 1 raises InputError saying it is out of range. | — | — | 1 |
+
+(test-precontraction)=
+## `test_precontraction.py`
+
+qassian.mbqc.precontraction (S17): non-adaptive homodyne nodes measured on the resource first.
+
+5 test functions, 8 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_same_output_for_the_same_outcomes` | The original program and the pre-contracted one give the same state for the same (random) outcomes. | — | `TOL`, `atol=TOL * scale`, `rtol=0` | 4 |
+| `test_reduced_resource_is_the_backends_conditional_state` | The resource of the chain alone, run with fixed outcomes on its removed nodes: the remaining nodes hold the graph state of `Z'` displaced by `gain · (m − α)`. | — | `atol=1e-10`, `rtol=0` | 1 |
+| `test_which_nodes_are_removable` | Inputs, neighbours of inputs, adaptive and cubic measurements stay; a standard-form chain before signal shifting has none removable (its settings depend on outcomes), after it every node from the second on. | — | — | 1 |
+| `test_precontract_a_chosen_node_and_errors` | Removing only some removable nodes is allowed; a pattern not in standard form, a node that cannot be removed and missing outcomes raise InputError naming the problem. | — | — | 1 |
+| `test_everything_removable_leaves_no_resource` | A pattern whose prepared nodes are all removed keeps only its inputs; the resource operations are empty. | — | — | 1 |
 
 (test-sources)=
 ## `test_sources.py`
@@ -1055,7 +1125,7 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 
 qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 
-30 test functions, 58 cases.
+31 test functions, 59 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -1076,6 +1146,7 @@ qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 | `TestPattern.test_inputs_outputs_and_measurements` | One node per pattern node with its own number, a square per input, a second ring per output, one line per measurement in time order (`p` when every parameter is zero). | — | — | 1 |
 | `TestPattern.test_layered_layout_reads_from_inputs_to_outputs` | A chain lies on one row; the CZ gadget is a square, inputs in column 0 and outputs in column 1. | — | `atol=1e-15`, `rtol=0` | 1 |
 | `TestPattern.test_pattern_drawings_keep_the_other_drawings_unchanged` | The pattern rules enter the SVG style only for patterns; positions are given in node order. | — | — | 1 |
+| `TestLogicalCircuit.test_a_circuit_is_drawn_as_its_lowered_program` | A logical circuit gives the same drawing as its gate-by-gate program, on modes `c0, c1`, in both styles; positions are refused. | — | — | 1 |
 | `TestFlow.test_one_arrow_per_correction_from_its_node_to_its_target` | Each correction `c_k` of node `j` is one line, one arrowhead and one label, owned by `j`; the line starts at the rim of `j`, the arrowhead's tip ends before the ring of `k`, and the label is `c_k`. | — | — | 1 |
 | `TestFlow.test_layers_are_columns_and_edges_are_dashed` | The first measured layer is the leftmost column and the outputs the rightmost; every graph edge is dashed; inputs and outputs are marked as in a pattern. | — | — | 1 |
 | `TestFlow.test_positions_can_be_given` | Positions given in the order of the open graph's nodes replace the columns of the layers. | — | — | 1 |

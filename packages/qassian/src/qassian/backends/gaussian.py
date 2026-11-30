@@ -30,7 +30,8 @@ import numpy as np
 
 from ..core import conventions as cv
 from ..errors import InputError
-from ..gaussian import GaussianChannel, GaussianState, NoiseLedger, channels, measure, ops
+from ..gaussian import GaussianState, NoiseLedger, channels, measure, ops
+from ..gaussian.program_ops import op_alpha, op_channel, op_state, op_symplectic
 from ..ir import Op, Program, Ref
 from .base import (
     Capabilities,
@@ -45,77 +46,12 @@ from .base import (
     with_outcomes,
 )
 
-__all__ = ["GaussianBackend", "op_alpha", "op_symplectic"]
+__all__ = ["GaussianBackend"]
 
 _GATES = ("D", "X", "Z", "R", "S", "P", "F", "BS", "S2", "CZ", "CX", "Interferometer", "Symplectic")
 _PREPARE = ("Vacuum", "Coherent", "Squeezed", "Thermal")
 _CHANNELS = ("Loss", "Amplifier", "AdditiveNoise", "PhaseNoise")
 _MEASURE = ("Homodyne", "HomodyneLO", "Heterodyne")
-
-
-def op_symplectic(o: Op) -> np.ndarray:
-    """Symplectic matrix of a Gaussian gate (on the op's own modes), from ``core.conventions``.
-
-    Parameters
-    ----------
-    o
-        A gate op other than the displacements ``D``, ``X`` and ``Z``.
-    """
-    p = o.params
-    return {
-        "R": lambda: cv.rotation(p.get("theta", 0.0)),
-        "S": lambda: cv.squeezing(p.get("r", 0.0), p.get("phi", 0.0)),
-        "P": lambda: cv.shear(p.get("s", 0.0)),
-        "F": cv.fourier,
-        "BS": lambda: cv.beamsplitter(p.get("theta", 0.0), p.get("phi", 0.0)),
-        "S2": lambda: cv.two_mode_squeezing(p.get("r", 0.0), p.get("phi", 0.0)),
-        "CZ": lambda: cv.cz(np.array([[0.0, p.get("g", 0.0)], [p.get("g", 0.0), 0.0]])),
-        "CX": lambda: cv.cx(p.get("g", 0.0)),
-        "Interferometer": lambda: cv.interferometer(np.asarray(p.get("U"), dtype=complex)),
-        "Symplectic": lambda: np.asarray(p.get("S"), dtype=float),
-    }[o.name]()
-
-
-def op_channel(o: Op) -> GaussianChannel:
-    """The :class:`GaussianChannel` of a channel op (PhaseNoise excluded).
-
-    Parameters
-    ----------
-    o
-        Loss, Amplifier or AdditiveNoise op.
-    """
-    p = o.params
-    if o.name == "Loss":
-        return GaussianChannel.loss(p["eta"], p["nbar"])
-    if o.name == "Amplifier":
-        return GaussianChannel.amplifier(p["gain"], p["nbar"])
-    return GaussianChannel.additive_noise(p["sigma2"])
-
-
-def op_alpha(o: Op) -> complex:
-    """Amplitude ``α`` of a displacement op: ``D(α)``, or the quadrature shifts ``X(s)``, ``Z(t)``.
-
-    Parameters
-    ----------
-    o
-        A ``D``, ``X`` or ``Z`` op.
-    """
-    if o.name == "X":
-        return cv.alpha_from_shift(o.params["s"], 0.0)
-    if o.name == "Z":
-        return cv.alpha_from_shift(0.0, o.params["t"])
-    return complex(o.params["alpha"])
-
-
-def _prepared(o: Op) -> GaussianState:
-    p = o.params
-    if o.name == "Vacuum":
-        return GaussianState.vacuum(1)
-    if o.name == "Coherent":
-        return GaussianState.coherent(complex(p["alpha"]))
-    if o.name == "Squeezed":
-        return GaussianState.squeezed(p["r"], p["phi"])
-    return GaussianState.thermal(p["nbar"])
 
 
 def _insert(
@@ -204,7 +140,7 @@ class GaussianBackend:
                     state_rest = None if not rest else state.reduce([live.index(x) for x in rest])  # type: ignore[union-attr]
                 else:
                     rest, state_rest = live, state
-                state, live = _insert(state_rest, rest, _prepared(o), m)
+                state, live = _insert(state_rest, rest, op_state(o), m)
                 continue
             seen_other = True
             assert state is not None  # a measured mode is only reused after a preparation (IR check)
@@ -248,7 +184,7 @@ class GaussianBackend:
         prep = [o for o in program.ops if o.kind == "prepare"]
         rest = [o for o in program.ops if o.kind != "prepare"]
         M = program.num_modes
-        singles = {o.modes[0]: _prepared(o) for o in prep}
+        singles = {o.modes[0]: op_state(o) for o in prep}
         initial = GaussianState.product(*(singles.get(m, GaussianState.vacuum(1)) for m in range(M)))
         led = NoiseLedger.start(initial)
         for o in rest:

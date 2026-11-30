@@ -42,6 +42,7 @@ from qassian.gaussian import GaussianChannel, GaussianState, NoiseLedger, photon
 from qassian.gaussian import symplectic as sy
 from qassian.hardware import excess, jsa, sources
 from qassian.mbqc import (
+    Circuit,
     Graph,
     M,
     OpenGraph,
@@ -49,12 +50,16 @@ from qassian.mbqc import (
     X,
     Z,
     causal_flow,
+    check_order,
     find_cv_flow,
     gadgets,
     graph_rules,
     graph_states,
     graphs,
+    pattern_map,
+    precontract,
     to_program,
+    transpile,
     witnesses,
 )
 
@@ -249,6 +254,34 @@ def ladder_space(lengths: list[int]) -> tuple[list[int], list[int]]:
         before.append(pattern.standardize().max_space())
         after.append(pattern.minimize_space().max_space())
     return before, after
+
+
+def two_mode_gate() -> Circuit:
+    """The circuit of tutorial 11 and of the book: a squeezer on mode 0, then a beam splitter."""
+    return Circuit(2, [ir.op("S", 0, r=0.4), ir.op("BS", (0, 1), theta=0.6, phi=0.2)])
+
+
+def ordered_map(circuit: Circuit, r: float, unit_weights: bool = False) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """``(X, d, Y)`` of the transpiled circuit at squeezing ``r``, rows in the order of the logical modes."""
+    t = transpile(circuit, r, unit_weights)
+    m = pattern_map(t.pattern)
+    rows = [m.outputs.index(n) for n in t.outputs]
+    rows += [len(rows) + k for k in rows]
+    return m.X[rows], m.d[rows], m.Y[np.ix_(rows, rows)]
+
+
+def gate_infidelity(rs: np.ndarray, unit_weights: bool = False) -> np.ndarray:
+    """``1 − F`` of the averaged output of the two-mode gate's pattern, coherent input ``(0.5, 0.3i)``."""
+    circuit = two_mode_gate()
+    S, d = circuit.gaussian_map()
+    coherent = GaussianState.coherent([0.5, 0.3j])
+    ideal = GaussianState(S @ coherent.mean + d, S @ coherent.cov @ S.T)
+    out = []
+    for r in rs:
+        X, dd, Y = ordered_map(circuit, float(r), unit_weights)
+        assert np.abs(X - S).max() < 1e-11 and np.abs(dd - d).max() < 1e-11  # exact at every r
+        out.append(1 - GaussianState(X @ coherent.mean + dd, X @ coherent.cov @ X.T + Y).fidelity(ideal))
+    return np.array(out)
 
 
 def compute_values() -> dict[str, str]:
@@ -496,6 +529,46 @@ def compute_values() -> dict[str, str]:
 
     assert (adaptive(standard), adaptive(shifted)) == (3, 0)
     out["valFlowAdaptive"] = str(adaptive(standard))
+
+    # circuits (S17): the four-step decomposition of F and of a matrix with c = 0
+    assert gadgets.shear_steps(cv.fourier())[0] == 0.0 and gadgets.shear_steps(np.eye(2))[0] == 1.0
+    # the two-mode gate: size of its pattern, noise exponent, squeezing for F = 0.99
+    gate = two_mode_gate()
+    t = transpile(gate, 1.0)
+    out["valCircAncillas"] = str(len(t.pattern.nodes) - gate.num_modes)
+    out["valCircAncillasUnit"] = str(len(transpile(gate, 1.0, unit_weights=True).pattern.nodes) - gate.num_modes)
+    rs = np.linspace(2.5, 4.0, 7)
+    noise = [float(np.trace(ordered_map(gate, float(r))[2])) for r in rs]
+    slope = -np.polyfit(rs, np.log(noise), 1)[0]
+    assert abs(slope - 2) < 1e-6  # every share is exactly proportional to e^{-2r} for a deterministic pattern
+    out["valCircNoiseSlope"] = f"{slope:.4f}"
+    grid = np.linspace(0.5, 4.0, 15)
+    for key, unit in (("valCircDbNinetyNine", False), ("valCircDbNinetyNineUnit", True)):
+        infid = gate_infidelity(grid, unit)
+        assert infid.min() < 0.01 < infid.max()
+        out[key] = f"{float(np.interp(0.99, 1 - infid, cv.db_from_r(grid))):.1f}"
+    # the choice of correction: L1 and L2 of a sequential order with a real choice give the same map
+    og = OpenGraph(Graph.from_edges(4, [(0, 2, 1.8), (1, 3, 0.9), (2, 3, -1.8)]), inputs=[1, 2], outputs=[0, 3])
+    maps = [pattern_map(check_order(og, [2, 1], method).to_pattern(1.0)) for method in ("l2", "l1")]
+    assert np.allclose(maps[0].X, maps[1].X, rtol=0, atol=1e-12) and np.allclose(
+        maps[0].Y, maps[1].Y, rtol=0, atol=1e-12
+    )
+    # the wire's map is its closed form, and the shares of a chain sum to Y
+    wire = pattern_map(gadgets.wire(1.5, 1.3, 0.3, 0.2))
+    assert np.allclose(wire.Y, np.diag([0.0, math.exp(-3.0) / 2]), rtol=0, atol=1e-12)
+    chain_map = pattern_map(gadgets.chain(1.0, [(0.2, -0.1), (0.0, 0.4), (0.5, 0.3)]))
+    assert np.allclose(sum(s.cov for s in chain_map.shares), chain_map.Y, rtol=0, atol=1e-12)
+    # pre-contraction of the transpiled gate after signal shifting: same output for the same outcomes
+    shifted, _ = t.pattern.standardize().shift_signals()
+    pc = precontract(shifted)
+    out["valCircRemoved"], out["valCircResource"] = str(len(pc.removed)), str(len(pc.resource_nodes))
+    rng = np.random.default_rng(1117)
+    outcomes = {f"m{j}": float(rng.normal(0, 3)) for j in shifted.measured}
+    inputs = [ir.op("Coherent", 0, alpha=0.5), ir.op("Squeezed", 1, r=0.2, phi=1.0)]
+    a = backends.run(to_program(shifted, inputs), outcomes=outcomes).state
+    rest = {k: v for k, v in outcomes.items() if int(k[1:]) not in pc.removed}
+    b = backends.run(pc.to_program(inputs, outcomes), outcomes=rest).state
+    assert max(float(np.abs(a.mean - b.mean).max()), float(np.abs(a.cov - b.cov).max())) < 1e-10
     return out
 
 
@@ -541,6 +614,14 @@ def drawings() -> dict[str, str]:
     roles = [s.role for s in d.scene.shapes]
     assert roles.count("node") == 6 and roles.count("output") == 3 and roles.count("correction") == 3 * 9
     out["tikz_flow_hexagon.tex"] = d.tikz()
+    d = viz.draw(two_mode_gate())
+    assert {s.owner for s in d.scene.shapes if s.owner is not None} == {0, 1}
+    out["tikz_circuit_gate.tex"] = d.tikz()
+    S = cv.squeezing(0.4) @ cv.rotation(0.3)
+    d = viz.draw(gadgets.single_mode(2.0, S))
+    settings = [s.text for s in d.scene.shapes if s.role == "setting"]
+    assert len(settings) == 2 and settings[0].startswith("M0:")  # two weighted steps
+    out["tikz_single_mode.tex"] = d.tikz()
     return out
 
 
@@ -907,6 +988,36 @@ def fig_flows() -> None:
     plt.close(fig)
 
 
+def fig_circuits() -> None:
+    """Left: infidelity of the averaged output of the two-mode gate's pattern against squeezing. Right: the share of
+    each ancilla in the noise of p of mode 0 at 15 dB."""
+    import matplotlib.pyplot as plt
+
+    grid = np.linspace(0.5, 4.0, 15)
+    infid, infid_unit = gate_infidelity(grid), gate_infidelity(grid, unit_weights=True)
+    gate = two_mode_gate()
+    t = transpile(gate, float(cv.r_from_db(15.0)))
+    m = pattern_map(t.pattern)
+    row = 2 + m.outputs.index(t.outputs[0])
+    shares = [(s.component, s.cov[row, row]) for s in m.shares]
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.2, 2.6), gridspec_kw={"width_ratios": [1, 1.3]})
+    ax1.semilogy(cv.db_from_r(grid), infid, color=BLUE)
+    ax1.semilogy(cv.db_from_r(grid), infid_unit, color=ORANGE, ls="--")
+    ax1.text(13, 0.5, "unit weights", color=ORANGE)
+    ax1.text(4.5, 0.05, "weighted", color=BLUE)
+    ax1.axhline(0.01, color=MUTED, lw=0.8)
+    ax1.text(4.5, 0.013, "$F = 0.99$", color=MUTED)
+    ax1.set_xlabel("ancilla squeezing (dB)")
+    ax1.set_ylabel("$1 - F$, averaged output")
+    ax2.bar(range(len(shares)), [v for _, v in shares], color=BLUE)
+    ax2.set_xticks(range(0, len(shares), 4), [shares[k][0] for k in range(0, len(shares), 4)])
+    ax2.set_xlabel("ancilla")
+    ax2.set_ylabel("share of the $p$ variance")
+    fig.tight_layout()
+    _save(fig, "circuits")
+    plt.close(fig)
+
+
 def make_figures() -> None:
     _style()
     (BOOK / "figures").mkdir(exist_ok=True)
@@ -922,6 +1033,7 @@ def make_figures() -> None:
     fig_graphs()
     fig_patterns()
     fig_flows()
+    fig_circuits()
 
 
 # ------------------------------------------------------------------------------- listings and LaTeX

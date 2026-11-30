@@ -7,6 +7,9 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Changed
 
+- `op_symplectic`, `op_channel` and `op_alpha` move from `qassian.backends.gaussian` to
+  `qassian.gaussian.program_ops` (with `op_state`), so that layer 2 can use them; the backend imports
+  them from there.
 - **Explicit tolerances.** 238 comparisons in the tests, tools, book listings and guide examples, and
   four in the package (symmetry checks of `cz` and of the hafnians, loss detection of the ledger, a
   doctest), relied on NumPy's hidden `rtol=1e-5` or pytest's default `rel=1e-6`; each now states
@@ -32,6 +35,20 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **S17 — circuits and the map of a pattern** (`qassian.mbqc`, `qassian.gaussian.maps`, decision
+  D20). `Circuit` of Gaussian gates (R, S, P, F, D, X, Z, CZ, CX, BS) with `gaussian_map()` and the
+  gate-by-gate `to_program()`; `transpile(circuit, r, unit_weights=False)` to a pattern (fused
+  single-mode blocks in one to three weighted wire steps, `gadgets.weighted_steps`, or four of weight
+  1, `gadgets.shear_steps`, via `gadgets.single_mode`; CZ as an edge; CX and BS reduced exactly to CZ
+  and single-mode gates). Weighted steps halve the ancillas of the example gate (16 against 32) and
+  lower the squeezing it needs for a fidelity of 0.99 from 30.4 to 26.8 dB. Two findings, tested: with
+  as many inputs as outputs, the L1 and L2 corrections of a flow give the same exact map; one shot is
+  off by `e^{−r}` while the average is off by `e^{−2r}`. `gaussian.maps.program_map` and `mbqc.pattern_map`: the exact
+  Gaussian map, averaged over outcomes, of a program with homodyne measurements and affine
+  feed-forward, with its noise shares by step and a `NoiseLedger`. `precontract` and `removable`:
+  non-adaptive homodyne nodes measured on the resource first, leaving a Gaussian graph `Z'`.
+  `viz.draw(circuit)`. Contract tests against MrMustard; guide page "circuits", tutorial 11,
+  guide-book chapter "Circuits and the map of a pattern" (edition 1.12).
 - **S16 — CV flow** (`qassian.mbqc.flows`, Booth and Markham, Quantum 7, 1146, 2023).
   `find_cv_flow(og, method)` searches the flow by layers (layer 0 the outputs), with minimum-norm
   (`"l2"`) or least-L1 (`"l1"`) corrections; `check_order` checks a given measurement order;

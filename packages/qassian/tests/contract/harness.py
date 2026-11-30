@@ -15,6 +15,7 @@ Every test module here carries ``pytestmark = pytest.mark.qttlind`` and gets qtt
 from __future__ import annotations
 
 import importlib
+import math
 from types import ModuleType
 
 import numpy as np
@@ -234,3 +235,62 @@ def from_qlustrix_commands(commands, inputs):
             shift = sum(-float(v) * outcome(int(j)) for j, v in domain.items())
             out.append(X(c["node"], shift) if kind == "X" else Z(c["node"], shift))
     return Pattern(out, inputs)
+
+
+def to_mrmustard(p) -> tuple[list, list]:
+    """qassian IR -> MrMustard lab objects, with the conventions of docs/design/equivalence.md.
+
+    ``X(s)``, ``Z(t)`` and ``D(α)`` become ``Dgate(x, y)`` with ``α = x + iy``; MrMustard's ħ = 2 displacement
+    of ``(x, y)`` is qassian's ``α`` (convention map).
+    """
+    from qassian.core import conventions as cv
+
+    init: list = [None] * p.num_modes
+    gates: list = []
+    for o in p.ops:
+        q = o.params
+        if o.kind == "prepare":
+            assert init[o.modes[0]] is None, "re-preparation is not translated"
+            init[o.modes[0]] = {
+                "Vacuum": ["Vacuum", {"num_modes": 1}],
+                "Coherent": ["Coherent", {"x": complex(q.get("alpha", 0)).real, "y": complex(q.get("alpha", 0)).imag}],
+                "Squeezed": ["SqueezedVacuum", {"r": q.get("r"), "phi": q.get("phi")}],
+                "Thermal": ["Thermal", {"nbar": q.get("nbar")}],
+            }[o.name]
+            continue
+        m = list(o.modes)
+        name = o.name
+        if name in ("D", "X", "Z"):
+            alpha = complex(q["alpha"]) if name == "D" else cv.alpha_from_shift(q.get("s", 0.0), q.get("t", 0.0))
+            gates.append(["Dgate", {"x": alpha.real, "y": alpha.imag}, m])
+        elif name in ("R", "F"):
+            gates.append(["Rgate", {"angle": q["theta"] if name == "R" else math.pi / 2}, m])
+        elif name == "S":
+            gates.append(["Sgate", {"r": q["r"], "phi": q["phi"]}, m])
+        elif name == "P":
+            gates.append(["Pgate", {"shearing": q["s"]}, m])
+        elif name == "BS":
+            gates.append(["BSgate", {"theta": q["theta"], "phi": q["phi"]}, m])
+        elif name == "S2":
+            gates.append(["S2gate", {"r": q["r"], "phi": q["phi"] + math.pi}, m])  # S2 phase convention
+        elif name in ("CZ", "CX"):
+            gates.append([f"{name}gate", {"s": q["g"]}, m])
+        elif name == "Interferometer":
+            U = np.asarray(q["U"])
+            gates.append(
+                ["Interferometer", {"num_modes": len(m), "unitary": {"re": U.real.tolist(), "im": U.imag.tolist()}}, m]
+            )
+        elif name == "Symplectic":
+            gates.append(["Ggate", {"num_modes": len(m), "symplectic": np.asarray(q["S"]).tolist()}, m])
+        elif name == "Loss":
+            gates.append(["Attenuator", {"transmissivity": q["eta"], "nbar": q["nbar"]}, m])
+        elif name == "Amplifier":
+            gates.append(["Amplifier", {"gain": q["gain"], "nbar": q["nbar"]}, m])
+        elif name == "AdditiveNoise":
+            gates.append(["AdditiveNoise", {"noise": 2 * q["sigma2"]}, m])  # Y = noise · ħ/2 (ħ = 2)
+        elif name == "PhaseNoise":
+            gates.append(["PhaseNoise", {"phase_stdev": q["sigma"]}, m])
+        else:  # pragma: no cover
+            raise AssertionError(name)
+    init = [i if i is not None else ["Vacuum", {"num_modes": 1}] for i in init]
+    return init, gates

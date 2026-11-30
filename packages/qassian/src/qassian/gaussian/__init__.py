@@ -9,12 +9,14 @@
 * :mod:`.measure` — homodyne (any angle, any local-oscillator mode), heterodyne, general-dyne,
   with detector efficiency and electronic noise (S07);
 * :mod:`.photon` — photon-number and click statistics, Fock density matrices, heralding with
-  realistic detectors (S10).
+  realistic detectors (S10);
+* :mod:`.program_ops` — the Gaussian meaning of IR operations: symplectic matrices, channels,
+  displacements and prepared states.
 """
 
 from __future__ import annotations
 
-from . import channels, ledger, measure, ops, photon, symplectic
+from . import channels, ledger, measure, ops, photon, program_ops, symplectic
 from .channels import GaussianChannel
 from .ledger import NoiseLedger
 from .states import PURE_TOL, GaussianState
@@ -29,5 +31,6 @@ __all__ = [
     "measure",
     "ops",
     "photon",
+    "program_ops",
     "symplectic",
 ]

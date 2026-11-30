@@ -1,6 +1,6 @@
 # Equivalence report: qassian against qttlind, The Walrus, MrMustard, qlustrix and graphix
 
-Updated every session (CONTRIBUTING.md, "Reference baselines"); state after S16.
+Updated every session (CONTRIBUTING.md, "Reference baselines"); state after S17.
 
 qassian is compared with five independent implementations:
 
@@ -61,7 +61,7 @@ mixed, squeezed up to `r = 1` per mode.
 Test files: `test_contract_{conventions,states,ops,channels,measure}.py` (qttlind),
 `test_contract_thewalrus.py` and `test_contract_thewalrus_gaussian.py` (The Walrus),
 `test_contract_mrmustard.py` (MrMustard), `test_contract_graphs.py` (both, S14),
-`test_contract_patterns.py` (qlustrix, S15), `test_contract_flows.py` (qlustrix and graphix, S16).
+`test_contract_patterns.py` (qlustrix, S15), `test_contract_flows.py` (qlustrix and graphix, S16), `test_contract_circuits.py` (MrMustard, S17).
 
 ## Upstream issues found
 
@@ -297,6 +297,31 @@ What neither library offers, or not through its public API, is checked otherwise
 | Space minimisation | live-node formula and exhaustive search over measurement orders; same state for the same outcomes | exact; 1e-11 |
 | Flow drawings | structure (one arrow per correction, ends at the rims), reference files | exact |
 
+## S17: circuits and the map of a pattern
+
+MrMustard runs the logical circuit; nothing in the reference libraries runs a measurement-based
+computation, transpiles a circuit, gives the averaged map of a program with feed-forward or
+pre-contracts a pattern.
+
+| Comparison | Test | Agreement |
+| --- | --- | --- |
+| 12 random circuits of the gate set on a squeezed and a coherent input: `gaussian_map` against MrMustard's run of `to_program` (ħ converted) | `test_circuit_map_matches_mrmustard` | 1e-11 relative |
+| 4 random circuits transpiled at `r = 2`: the pattern's averaged output minus its booked noise `Y` against MrMustard's ideal output | `test_transpiled_pattern_is_mrmustards_circuit_plus_its_noise` | 1e-11 relative to `e^{2r}` |
+
+What neither library offers is checked otherwise (`tests/test_circuits.py`, `test_maps.py`,
+`test_precontraction.py`):
+
+| Feature | Check | Agreement |
+| --- | --- | --- |
+| Gates of a circuit | dense Fock backend (exponentials of the Hamiltonians, cutoff 30) | 1e-8 |
+| Weighted and unit-weight single-mode steps, reductions of CX and BS | multiplied back against `core.conventions` | 1e-12 |
+| Transpiled circuit | exact map: `X`, `d` equal to the circuit's at `r = 2, 3, 4`, noise ratio `e²` per unit of `r`; one sampled run at `r = 10` | 1e-11; 1 %; 1e-3 |
+| Map of a program | deferred-measurement program (controlled shifts) on the Gaussian backend for the wire, a chain, the CZ gadget, a flow pattern and an uncorrected wire at `r = 0.5, 2`; with loss and a noisy detector; the Fock oracle on the wire; the wire's closed form | 1e-11 relative to `e^{2r}`; 1e-7; 1e-11 |
+| Ledger of a pattern | shares sum to `Y`; the ledger's state equals the map's output | 1e-11 |
+| Choice of correction | L1 and L2 corrections of a sequential order with a real choice: the same map | 1e-12 |
+| One shot against the average | the slope of the mean in the outcome against the closed form `c/s`; spread ratio `e` per unit of `r`; 4000 sampled shots | 1e-10; 5e-3; 5σ |
+| Pre-contraction | same output as the original pattern for the same outcomes (chain, ladder, `r = 0.6, 2`); `Z'` and the mean against the backend's homodyne conditioning of the resource | 1e-11 relative to `e^{2r}`; 1e-10 |
+
 ## Only in qassian, and how it is checked
 
 | Feature | Check |
@@ -313,6 +338,7 @@ What neither library offers, or not through its public API, is checked otherwise
 | Gaussian graphs, graph rules, nullifiers, witnesses (S14) | Fock oracle, homodyne conditioning, closed forms of Menicucci et al. 2011, see "S14: graphs and graph states" |
 | Drawings of programs and graphs (V1) | structure against the program or graph, reference files, XML and pdfLaTeX, see "V1: drawings" |
 | Standard form with cubic measurements, exact finite-squeezing wire, ideal maps and fidelity to them, pattern drawings (S15) | polynomial identity, closed forms, Fock oracle, see "S15: patterns" |
+| Transpilation, the exact map of a program with its ledger, pre-contraction (S17) | deferred measurement, Fock oracle, closed forms, see "S17: circuits and the map of a pattern" |
 | Signal shifting, space minimisation, flow drawings (S16) | same states for the same (shifted) outcomes, exhaustive search, structure, see "S16: CV flow" |
 
 ## Only in the references (for now)

@@ -90,6 +90,7 @@ _implemented: set[str] = {
     "visualisation",
     "patterns",
     "cv_flow",
+    "circuits",
 }
 
 FEATURES: frozenset[str] = frozenset(_implemented)

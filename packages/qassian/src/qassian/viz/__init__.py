@@ -10,7 +10,8 @@ figure. Two views exist (V1):
   self-loops. Node positions come from :mod:`qassian.viz.layouts` or are given;
 * an ``mbqc.Pattern`` is drawn as the graph of its ``E`` commands, with its inputs, outputs and
   measurements (S15);
-* an ``mbqc.CVFlow`` is drawn as its open graph by layers, with the correction arrows (S16).
+* an ``mbqc.CVFlow`` is drawn as its open graph by layers, with the correction arrows (S16);
+* an ``mbqc.Circuit`` is drawn as the circuit of its gate-by-gate lowering, on modes ``c0, c1, …`` (S17).
 
 Nothing is drawn unless ``draw`` is called: programs and graphs do not depend on this package.
 
@@ -33,7 +34,7 @@ import numpy.typing as npt
 
 from ..errors import InputError
 from ..ir import Program
-from ..mbqc import CVFlow, Graph, Pattern
+from ..mbqc import Circuit, CVFlow, Graph, Pattern
 from . import layouts
 from .circuit import STYLES, circuit_scene
 from .graph import flow_scene, graph_scene, pattern_scene
@@ -117,20 +118,20 @@ class Drawing:
 
 
 def draw(
-    obj: Program | Pattern | CVFlow | Graph | npt.ArrayLike,
+    obj: Program | Circuit | Pattern | CVFlow | Graph | npt.ArrayLike,
     *,
     style: str = "gates",
     positions: npt.ArrayLike | None = None,
 ) -> Drawing:
-    """Draw a program as a circuit, a graph, a pattern or a flow as nodes and edges.
+    """Draw a program or a logical circuit as a circuit, a graph, a pattern or a flow as nodes and edges.
 
     Parameters
     ----------
     obj
-        An ``ir.Program``, an ``mbqc.Pattern``, an ``mbqc.CVFlow``, an ``mbqc.Graph`` or an adjacency
-        matrix.
+        An ``ir.Program``, an ``mbqc.Circuit``, an ``mbqc.Pattern``, an ``mbqc.CVFlow``, an ``mbqc.Graph``
+        or an adjacency matrix.
     style
-        For a program: ``"gates"`` or ``"optics"``.
+        For a program or a circuit: ``"gates"`` or ``"optics"``.
     positions
         For a graph, a pattern or a flow: ``N x 2`` node positions in units (``y`` down), in the
         order of the nodes (``Pattern.nodes``, ``CVFlow.open_graph.nodes``); by default the spectral
@@ -141,9 +142,11 @@ def draw(
     InputError
         ``obj`` cannot be drawn, or an option does not apply to it.
     """
+    if isinstance(obj, Circuit):
+        obj = obj.to_program()
     if isinstance(obj, Program):
         if positions is not None:
-            raise InputError("positions apply to graphs, not to programs")
+            raise InputError("positions apply to graphs, not to programs or circuits")
         return Drawing(circuit_scene(obj, style))
     if style != "gates":
         raise InputError("style applies to programs, not to graphs, patterns or flows")
@@ -154,6 +157,6 @@ def draw(
     if isinstance(obj, (Graph, np.ndarray, list, tuple)):
         return Drawing(graph_scene(obj, positions))
     raise InputError(
-        f"cannot draw a {type(obj).__name__}: give an ir.Program, an mbqc.Pattern, an mbqc.CVFlow, an mbqc.Graph"
-        " or an adjacency matrix"
+        f"cannot draw a {type(obj).__name__}: give an ir.Program, an mbqc.Circuit, an mbqc.Pattern, an mbqc.CVFlow,"
+        " an mbqc.Graph or an adjacency matrix"
     )

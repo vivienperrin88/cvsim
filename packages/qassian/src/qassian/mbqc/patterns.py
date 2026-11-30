@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -417,7 +417,7 @@ def _absorb(m: M, p: X | Z) -> M:
     return replace(m, alpha=m.alpha + 2 * m.beta * s + 3 * m.gamma * s * s, beta=m.beta + 3 * m.gamma * s)
 
 
-def _substituted(c: Command, values: dict[Ref, Poly]) -> Command:
+def _substituted(c: Command, values: Mapping[Ref, Poly | float]) -> Command:
     """``c`` with the outcomes in its parameters replaced as ``values`` says."""
     if not values or isinstance(c, (N, E)):
         return c

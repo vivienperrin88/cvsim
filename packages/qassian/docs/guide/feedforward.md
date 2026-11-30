@@ -122,8 +122,9 @@ assert math.isclose(backends.run(adaptive).outcomes[1].density, second.density, 
 - **Outcome independence is a property of the gain.** Unit-gain teleportation is independent of
   the outcomes only as $r \to \infty$; at finite squeezing the conditional mean still depends on
   them. The gain $\tanh r$ makes coherent states exactly independent, at the price of attenuation.
-- **The noise ledger** stops at the first measurement; the Gaussian map of a whole pattern, with
-  its noise attributed step by step, comes with S17 and uses `feedforward_is_affine`.
+- **The noise ledger** of the backend stops at the first measurement; the exact Gaussian map of a
+  whole program with affine feed-forward, with its noise attributed step by step, is
+  `gaussian.maps.program_map` ([circuits](circuits.md)).
 - **Other libraries.** MrMustard 0.7.3, The Walrus and qttlind condition a state on a given outcome
   but have no feed-forward. The comparison with MrMustard is made at fixed outcomes, the correction
   applied by hand, and agrees to $O(e^{-2r})$ of its finite homodyne squeezing

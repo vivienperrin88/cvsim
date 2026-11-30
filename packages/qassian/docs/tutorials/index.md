@@ -19,6 +19,7 @@ notebooks/07_a_shaped_local_oscillator_shot_by_shot
 notebooks/08_a_cluster_state_from_squeezers_to_certified_resource
 notebooks/09_a_first_measurement_based_gate
 notebooks/10_which_corrections_cv_flow_on_a_graph
+notebooks/11_from_a_circuit_to_a_pattern
 ```
 
 | Tutorial | Features | Guide page |
@@ -33,6 +34,7 @@ notebooks/10_which_corrections_cv_flow_on_a_graph
 | A cluster state, from squeezers to a certified resource | grid graphs, canonical and interferometer cluster states, the Gaussian graph Z, nullifiers under loss, witnesses on every cut, graph rules of a measurement | [graphs](../guide/graphs.md) |
 | A first measurement-based gate | patterns, the wire and its exact finite-squeezing state, noise and fidelity against squeezing, shots with corrections, a chain in standard form, the CZ gadget, pattern drawings | [patterns](../guide/patterns.md) |
 | Which corrections? CV flow on a graph | the paper's example, brute force over orders, causal against CV flow, determinism against squeezing, L1 and L2 corrections, signal shifting, space minimisation, flow drawings | [CV flow](../guide/flows.md), [patterns](../guide/patterns.md) |
+| From a circuit to a pattern: the noise of a measurement-based gate | circuits, transpilation, the exact map against sampled shots, squeezing needed for a gate, the noise ledger by ancilla, pre-contraction | [circuits](../guide/circuits.md) |
 
 Reproductions of published experiments arrive with the hardware layer; they will run in quick mode
 by default and at full size with `QASSIAN_PAPER_SIZE=1`.
