@@ -45,7 +45,7 @@ from ..core import conventions as cv
 from ..core import linalg as la
 from ..core._types import FloatArray
 from ..errors import InputError
-from ..ir import Op, Poly, Program, Ref
+from ..ir import Op, Poly, Program
 from .channels import GaussianChannel
 from .ledger import NoiseLedger
 from .measure import homodyne_noise
@@ -224,13 +224,9 @@ def _value(t: _Tracker, v: Poly, outcomes: dict[str, tuple[np.ndarray, float]]) 
     for mono, coeff in v.terms:
         if mono:
             ((ref, _),) = mono
-            r_row, r_c = outcomes[_key(ref)]
+            r_row, r_c = outcomes[ref.label]  # homodyne outcomes: a label, no quadrature
             row, c = row + coeff * t.pad(r_row), c + coeff * r_c
     return row, c
-
-
-def _key(ref: Ref) -> str:
-    return f"{ref.label}.{ref.quadrature}" if ref.quadrature else ref.label
 
 
 def _step(t: _Tracker, o: Op, k: int, outcomes: dict[str, tuple[np.ndarray, float]], live: set[int]) -> None:
