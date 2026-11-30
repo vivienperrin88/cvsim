@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **710 test functions** in 40 modules,
-**1427 cases** with their parametrisations (Hypothesis tests count
+The suite has **712 test functions** in 40 modules,
+**1443 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -40,7 +40,7 @@ Columns of the tables:
 | `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 31 (59) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
-| `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 22 (48) | 2 (16) |
+| `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 24 (64) | 2 (16) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (119) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -405,7 +405,7 @@ qassian.gaussian.channels and qassian.gaussian.ledger.
 
 qassian.mbqc (S17): logical circuits, the four-step single-mode gadget and transpilation to patterns.
 
-10 test functions, 22 cases.
+12 test functions, 38 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -414,11 +414,13 @@ qassian.mbqc (S17): logical circuits, the four-step single-mode gadget and trans
 | `test_circuit_rejects_what_is_not_a_logical_gate` | A non-gate, a gate outside the set, a mode out of range, an outcome-dependent or free parameter, and an input that measures raise InputError naming the problem. | — | — | 1 |
 | `test_shear_steps_multiply_back` | `F P(s₄) F P(s₃) F P(s₂) F P(s₁)` is the matrix asked for, random or with a zero lower-left entry. | — | `atol=TOL`, `rtol=0` | 10 |
 | `test_shear_steps_of_simple_gates` | The identity is one `L(1)` step and three that undo it; `F` itself needs the `c ≠ 0` branch only. | — | — | 1 |
-| `test_single_mode_gadget_tends_to_its_gate` | The four-step gadget's exact map has `X = S` and `d` the shift at any `r`; its noise falls by `e²` per unit of `r` (ratio within 1 %). | — | `atol=TOL`, `rel=0.01`, `rtol=0` | 4 |
+| `test_weighted_steps_multiply_back` | `… D(w₂) F P(s₂) D(w₁) F P(s₁)` is the matrix asked for: random matrices (two or three steps), matrices with `d = 0` (one step) and with `\|d\| < \|c\|` (a leading `F` step). | — | `atol=TOL`, `rtol=0` | 10 |
+| `test_weighted_steps_of_simple_gates` | `F` is one step of weight 1; `F⁻¹` one of weight −1; the identity two steps of weight 1 and −1; a rotation by 1.2 (`\|d\| < \|c\|`) three. | — | — | 1 |
+| `test_single_mode_gadget_tends_to_its_gate` | The gadget's exact map, weighted or with unit weights, has `X = S` and `d` the shift at any `r`; its noise falls by `e²` per unit of `r` (ratio within 1 %). | — | `atol=TOL`, `rel=0.01`, `rtol=0` | 8 |
 | `test_cx_and_bs_reductions_are_exact` | The CZ and single-mode gates a CX or a beam splitter is reduced to multiply to its matrix, for angles on both sides of `π/2`. | — | `atol=TOL`, `rtol=0` | 1 |
-| `test_transpiled_circuit_has_the_circuits_map` | Every gate of the set on three modes: the pattern's `X` and `d` are the circuit's at `r = 2, 3, 4`, and its noise falls by `e²` per unit of `r` (within 1 %). | — | `atol=1e-11`, `rel=0.01`, `rtol=0` | 1 |
+| `test_transpiled_circuit_has_the_circuits_map` | Every gate of the set on three modes, weighted or unit-weight steps: the pattern's `X` and `d` are the circuit's at `r = 2, 3, 4`, and its noise falls by `e²` per unit of `r` (within 1 %). | — | `atol=1e-11`, `rel=0.01`, `rtol=0` | 2 |
 | `test_transpiled_circuit_on_the_backend_with_sampled_outcomes` | Run once with sampled outcomes at `r = 10`: the output has the circuit's moments to 1e-3. For one outcome the mean is off by about `m e^{−2r}`, and a sampled outcome is of the order of the ancilla's anti-squeezed quadrature, `e^{r}`: the error of one shot falls as `e^{−r}` (5e-5 at `r = 10`, times the gains of the corrections), not `e^{−2r}`. | — | `atol=0.001`, `rtol=0` | 1 |
-| `test_transpilation_of_simple_circuits` | A CZ alone is one edge and no ancilla; an empty circuit is its inputs; consecutive single-mode gates are fused into one four-step block; a displacement alone is a pair of constant shifts. | — | — | 1 |
+| `test_transpilation_of_simple_circuits` | A CZ alone is one edge and no ancilla; an empty circuit is its inputs; consecutive single-mode gates are fused into one block (two weighted steps here, four with unit weights); a displacement alone is a pair of constant shifts. | — | — | 1 |
 
 (test-conventions)=
 ## `test_conventions.py`

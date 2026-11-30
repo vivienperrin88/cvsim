@@ -116,13 +116,40 @@ def test_shear_steps_of_simple_gates():
         gadgets.shear_steps([[1.0, 0.0], [0.0, 2.0]])
 
 
+@pytest.mark.parametrize("seed", range(10))
+def test_weighted_steps_multiply_back(seed):
+    """``… D(w₂) F P(s₂) D(w₁) F P(s₁)`` is the matrix asked for: random matrices (two or three steps), matrices
+    with ``d = 0`` (one step) and with ``|d| < |c|`` (a leading ``F`` step)."""
+    rng = np.random.default_rng(20 + seed)
+    S = [sy.random_symplectic(rng, 1, 1.0), cv.fourier() @ cv.squeezing(rng.normal()), cv.rotation(1.2)][seed % 3]
+    steps = gadgets.weighted_steps(S)
+    T = np.eye(2)
+    for w, s in steps:
+        T = np.diag([1 / w, w]) @ cv.fourier() @ cv.shear(s) @ T
+    assert np.allclose(T, S, rtol=0, atol=TOL)
+    (_, _), (c, d) = S
+    assert len(steps) == (1 if d == 0 else 2 if abs(d) >= abs(c) else 3)
+
+
+def test_weighted_steps_of_simple_gates():
+    """``F`` is one step of weight 1; ``F⁻¹`` one of weight −1; the identity two steps of weight 1 and −1; a rotation by
+    1.2 (``|d| < |c|``) three."""
+    assert gadgets.weighted_steps(cv.fourier()) == ((1.0, 0.0),)
+    assert gadgets.weighted_steps(cv.fourier().T) == ((-1.0, 0.0),)
+    assert gadgets.weighted_steps(np.eye(2)) == ((1.0, 0.0), (-1.0, 0.0))
+    assert len(gadgets.weighted_steps(cv.rotation(1.2))) == 3
+    with pytest.raises(InputError, match="determinant 1"):
+        gadgets.weighted_steps([[2.0, 0.0], [0.0, 2.0]])
+
+
+@pytest.mark.parametrize("unit_weights", [False, True])
 @pytest.mark.parametrize("seed", range(4))
-def test_single_mode_gadget_tends_to_its_gate(seed):
-    """The four-step gadget's exact map has ``X = S`` and ``d`` the shift at any ``r``; its noise falls by ``e²`` per
-    unit of ``r`` (ratio within 1 %)."""
+def test_single_mode_gadget_tends_to_its_gate(seed, unit_weights):
+    """The gadget's exact map, weighted or with unit weights, has ``X = S`` and ``d`` the shift at any ``r``; its noise
+    falls by ``e²`` per unit of ``r`` (ratio within 1 %)."""
     rng = np.random.default_rng(10 + seed)
     S, d = sy.random_symplectic(rng, 1, 0.8), rng.normal(size=2)
-    maps = [pattern_map(gadgets.single_mode(r, S, d)) for r in (3.0, 4.0)]
+    maps = [pattern_map(gadgets.single_mode(r, S, d, unit_weights)) for r in (3.0, 4.0)]
     for m in maps:
         assert np.allclose(m.X, S, rtol=0, atol=TOL) and np.allclose(m.d, d, rtol=0, atol=TOL)
     assert np.abs(maps[0].Y).max() / np.abs(maps[1].Y).max() == pytest.approx(math.e**2, rel=0.01)
@@ -140,23 +167,24 @@ def test_cx_and_bs_reductions_are_exact():
         assert np.allclose(Circuit(2, parts).gaussian_map()[0], Circuit(2, [g]).gaussian_map()[0], rtol=0, atol=TOL)
 
 
-def output_map(circuit: Circuit, r: float):
+def output_map(circuit: Circuit, r: float, unit_weights: bool = False):
     """``(X, d, Y)`` of the transpiled pattern, its outputs put in the order of the circuit's modes."""
-    t = transpile(circuit, r)
+    t = transpile(circuit, r, unit_weights)
     m = pattern_map(t.pattern)
     order = [m.outputs.index(n) for n in t.outputs]
     rows = order + [len(order) + k for k in order]
     return m.X[rows], m.d[rows], m.Y[np.ix_(rows, rows)]
 
 
-def test_transpiled_circuit_has_the_circuits_map():
-    """Every gate of the set on three modes: the pattern's ``X`` and ``d`` are the circuit's at ``r = 2, 3, 4``, and its
-    noise falls by ``e²`` per unit of ``r`` (within 1 %)."""
+@pytest.mark.parametrize("unit_weights", [False, True])
+def test_transpiled_circuit_has_the_circuits_map(unit_weights):
+    """Every gate of the set on three modes, weighted or unit-weight steps: the pattern's ``X`` and ``d`` are the
+    circuit's at ``r = 2, 3, 4``, and its noise falls by ``e²`` per unit of ``r`` (within 1 %)."""
     c = mixed_circuit()
     S, d = c.gaussian_map()
     noise = []
     for r in (2.0, 3.0, 4.0):
-        X, dd, Y = output_map(c, r)
+        X, dd, Y = output_map(c, r, unit_weights)
         assert np.allclose(X, S, rtol=0, atol=1e-11) and np.allclose(dd, d, rtol=0, atol=1e-11)
         noise.append(np.abs(Y).max())
     assert noise[1] / noise[2] == pytest.approx(math.e**2, rel=0.01)
@@ -180,11 +208,13 @@ def test_transpiled_circuit_on_the_backend_with_sampled_outcomes():
 
 def test_transpilation_of_simple_circuits():
     """A CZ alone is one edge and no ancilla; an empty circuit is its inputs; consecutive single-mode gates are fused
-    into one four-step block; a displacement alone is a pair of constant shifts."""
+    into one block (two weighted steps here, four with unit weights); a displacement alone is a pair of constant
+    shifts."""
     cz = transpile(Circuit(2, [ir.op("CZ", (0, 1), g=0.5)]), 1.0)
     assert str(cz.pattern) == "E0,1(w=0.5)" and cz.outputs == (0, 1)
     assert transpile(Circuit(2), 1.0).pattern.nodes == (0, 1)
-    fused = transpile(Circuit(1, [ir.op("S", 0, r=0.2), ir.op("R", 0, theta=0.3), ir.op("P", 0, s=0.1)]), 1.0)
-    assert len(fused.pattern.nodes) == 5 and fused.outputs == (4,)
+    block = Circuit(1, [ir.op("S", 0, r=0.2), ir.op("R", 0, theta=0.3), ir.op("P", 0, s=0.1)])
+    assert transpile(block, 1.0).outputs == (2,) and len(transpile(block, 1.0).pattern.nodes) == 3
+    assert transpile(block, 1.0, unit_weights=True).outputs == (4,)
     shift = transpile(Circuit(1, [ir.op("D", 0, alpha=0.5 + 0.25j)]), 1.0).pattern
     assert [type(c).__name__ for c in shift.commands] == ["X", "Z"]

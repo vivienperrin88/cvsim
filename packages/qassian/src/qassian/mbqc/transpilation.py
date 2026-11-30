@@ -4,9 +4,10 @@ Each logical mode ``k`` starts on input node ``k`` and moves to a new node at ev
 gates are first reduced to two kinds, with exact identities of ``core.conventions``:
 
 * **single-mode gates** (``R``, ``S``, ``P``, ``F``, ``D``, ``X``, ``Z``) on one mode are multiplied together
-  until a two-mode gate needs the mode; the product ``x → S x + d`` is then implemented by the
-  four-step gadget of :func:`~qassian.mbqc.gadgets.single_mode` on the mode's current node (no step
-  when ``S`` is the identity), followed by the shifts of ``d``;
+  until a two-mode gate needs the mode; the product ``x → S x + d`` is then implemented by the wire
+  steps of :func:`~qassian.mbqc.gadgets.single_mode_steps` on the mode's current node (one to three
+  weighted steps, or four of weight 1 with ``unit_weights=True``; none when ``S`` is the identity),
+  followed by the shifts of ``d``;
 * **CZ(g)** is the edge ``E(g)`` between the two current nodes: the gate the edge makes, applied to
   the data where it now is;
 * **CX(g)** on ``(a, b)`` is ``F_b``, then ``CZ(g)``, then ``F_b⁻¹`` (``F_b⁻¹ CZ(g) F_b`` as matrices);
@@ -16,9 +17,10 @@ gates are first reduced to two kinds, with exact identities of ``core.convention
   the same matrices act on ``(p_a, p_b)`` because a rotation is its own inverse transpose. A beam
   splitter with ``|θ| > π/2`` is split into two halves, where ``tan(θ/2)`` stays bounded.
 
-The edges between steps have weight 1, so every step is the wire ``D(1) F U(0, β) = F P(2β)``. In
-the ideal limit the pattern's outputs hold the circuit's output: the tests compare its exact Gaussian
-map (:func:`qassian.mbqc.pattern_map`) with :meth:`Circuit.gaussian_map`.
+Every step is the wire ``D(w) F U(0, β) = D(w) F P(2β)``. In the ideal limit the pattern's outputs
+hold the circuit's output: the tests compare its exact Gaussian map (:func:`qassian.mbqc.pattern_map`)
+with :meth:`Circuit.gaussian_map`. Weighted steps need about half the ancillas of unit-weight ones,
+and add less noise (tutorial 11).
 """
 
 from __future__ import annotations
@@ -33,7 +35,7 @@ from ..core._types import FloatArray
 from ..gaussian.program_ops import op_alpha, op_symplectic
 from ..ir import Op, op
 from .circuits import SHIFTS, Circuit
-from .gadgets import shear_steps
+from .gadgets import single_mode_steps
 from .patterns import E, M, N, Pattern, X, Z, outcome
 
 __all__ = ["Transpiled", "transpile"]
@@ -63,7 +65,7 @@ def _two_mode_cz(g: Op) -> list[Op]:
     return [h for k in gates for h in (_two_mode_cz(k) if k.name == "CX" else [k])]
 
 
-def transpile(circuit: Circuit, r: float) -> Transpiled:
+def transpile(circuit: Circuit, r: float, unit_weights: bool = False) -> Transpiled:
     """The pattern of ``circuit``: inputs ``0 … M−1`` hold the modes, every ancilla squeezed by ``r``.
 
     Parameters
@@ -72,6 +74,10 @@ def transpile(circuit: Circuit, r: float) -> Transpiled:
         A logical circuit.
     r
         Squeezing of every prepared node.
+    unit_weights
+        Make every wire step with an edge of weight 1 (four steps per block of single-mode gates),
+        for devices whose edges cannot be weighted; by default the steps are weighted (one to three
+        per block). The ``CZ`` edges keep the circuit's weights in both cases.
 
     Returns
     -------
@@ -89,10 +95,10 @@ def transpile(circuit: Circuit, r: float) -> Transpiled:
         nonlocal next_node
         S, d = pending[k]
         if not np.array_equal(S, np.eye(2)):
-            for s in shear_steps(S):
+            for w, s in single_mode_steps(S, unit_weights):
                 node, new = current[k], next_node
                 next_node += 1
-                commands.extend([N(new, r), E(node, new, 1.0), M(node, 0.0, s / 2), X(new, -outcome(node))])
+                commands.extend([N(new, r), E(node, new, w), M(node, 0.0, s / 2), X(new, -outcome(node) / w)])
                 current[k] = new
         if d[0]:
             commands.append(X(current[k], float(d[0])))
