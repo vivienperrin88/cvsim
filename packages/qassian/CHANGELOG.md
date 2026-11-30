@@ -37,9 +37,13 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 - **S17 — circuits and the map of a pattern** (`qassian.mbqc`, `qassian.gaussian.maps`, decision
   D20). `Circuit` of Gaussian gates (R, S, P, F, D, X, Z, CZ, CX, BS) with `gaussian_map()` and the
-  gate-by-gate `to_program()`; `transpile(circuit, r)` to a pattern (fused single-mode blocks in four
-  wire steps, `gadgets.single_mode` and `gadgets.shear_steps`; CZ as an edge; CX and BS reduced
-  exactly to CZ and single-mode gates). `gaussian.maps.program_map` and `mbqc.pattern_map`: the exact
+  gate-by-gate `to_program()`; `transpile(circuit, r, unit_weights=False)` to a pattern (fused
+  single-mode blocks in one to three weighted wire steps, `gadgets.weighted_steps`, or four of weight
+  1, `gadgets.shear_steps`, via `gadgets.single_mode`; CZ as an edge; CX and BS reduced exactly to CZ
+  and single-mode gates). Weighted steps halve the ancillas of the example gate (16 against 32) and
+  lower the squeezing it needs for a fidelity of 0.99 from 30.4 to 26.8 dB. Two findings, tested: with
+  as many inputs as outputs, the L1 and L2 corrections of a flow give the same exact map; one shot is
+  off by `e^{−r}` while the average is off by `e^{−2r}`. `gaussian.maps.program_map` and `mbqc.pattern_map`: the exact
   Gaussian map, averaged over outcomes, of a program with homodyne measurements and affine
   feed-forward, with its noise shares by step and a `NoiseLedger`. `precontract` and `removable`:
   non-adaptive homodyne nodes measured on the resource first, leaving a Gaussian graph `Z'`.
