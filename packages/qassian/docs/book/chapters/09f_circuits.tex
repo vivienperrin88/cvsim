@@ -3,11 +3,12 @@
 
 A measurement-based computer implements a \emph{logical} computation: Gaussian gates on a few modes.
 This chapter covers what session S17 added: the logical \code{Circuit} of \code{qassian.mbqc}
-(decision D20), its transpilation into a pattern with a four-step gadget for any single-mode gate,
+(decision D20), its transpilation into a pattern with a gadget of one to four wire steps for any
+single-mode gate,
 the exact Gaussian map of a program with measurements and feed-forward, with its noise booked step
 by step (\code{qassian.gaussian.maps}), and the pre-contraction of non-adaptive homodyne nodes onto a
 smaller resource. Everything here is derived in \qa's conventions; the one result cited from the
-literature, that four steps suffice, is re-derived and tested.
+literature, that four unit-weight steps suffice, is re-derived and tested.
 
 \section{Logical circuits}
 \label{sec:circuit}
@@ -36,10 +37,29 @@ the example of this chapter, drawn as its program.
 \code{to_program(inputs)}; \code{viz.draw(circuit)}.
 \end{incode}
 
-\section{Any single-mode gate in four steps}
+\section{Any single-mode gate in a few steps}
 \label{sec:four-steps}
 
-A unit-weight wire measured with $\alpha = 0$ and $\beta = s/2$ implements $F P(s)$
+\paragraph{Weighted steps (the default).} A wire of weight $w$ measured with $\alpha = 0$ and
+$\beta = s/2$ implements (\cref{eq:wiremap})
+\begin{equation}
+D(w)\,F\,P(s) = \begin{pmatrix} -s/w & -1/w \\ w & 0 \end{pmatrix}.
+\end{equation}
+One step therefore makes every $\begin{psmallmatrix}a&b\\c&d\end{psmallmatrix}$ with $d = 0$, with
+$w = c$ and $s = -ac$ ($b = -1/c$ by the determinant): $F$ itself, $F^{-1}$. Two steps give
+\begin{equation}
+D(w_2)FP(s_2)\,D(w_1)FP(s_1) = \begin{pmatrix} \dfrac{s_1s_2}{w_1w_2} - \dfrac{w_1}{w_2} & \dfrac{s_2}{w_1w_2}
+\\[14pt] -\dfrac{s_1w_2}{w_1} & -\dfrac{w_2}{w_1}\end{pmatrix},
+\end{equation}
+which equals the target when $w_2 = -d\,w_1$, $s_1 = c/d$ and $s_2 = b\,w_1w_2$: the upper-left entry is
+then $cb/d + 1/d = a$ by $ad - bc = 1$. So every $S$ with $d \ne 0$ takes two steps; $w_1$ is free, and
+$w_1 = \lvert d\rvert^{-1/2}$ makes $\lvert w_1\rvert$ and $\lvert w_2\rvert$ reciprocal. When $\lvert d\rvert <
+\lvert c\rvert$, a first step $F$ ($w = 1$, $s = 0$) is taken out and the other two make $SF^{-1}$, whose
+lower-right entry is the old $c$: weights and shears then stay of the order of the entries of $S$
+instead of $1/d$. At most three steps, each corrected by $X(-m/w)$.
+
+\paragraph{Unit-weight steps.} On a device whose edges all have weight 1 (\code{unit_weights=True}),
+a unit-weight wire measured with $\alpha = 0$ and $\beta = s/2$ implements $F P(s)$
 (\cref{eq:wiremap} with $w = 1$). Four wire steps implement
 $T = F P(s_4)\,F P(s_3)\,F P(s_2)\,F P(s_1)$. Write $L(s) = P(s) = \begin{psmallmatrix}1&0\\s&1\end{psmallmatrix}$
 ($p \to p + sq$) and $U(x) = \begin{psmallmatrix}1&x\\0&1\end{psmallmatrix}$ ($q \to q + xp$). With
@@ -61,20 +81,22 @@ the first step takes $s_1 = 1$ and the other three factor $M L(-1)$, whose lower
 $-d \ne 0$. Four steps therefore make every single-mode Gaussian unitary, as Ukai, Yoshikawa, Iwata,
 van Loock and Furusawa showed (Phys.\ Rev.\ A 81, 032315, 2010; cited from memory, the paper not
 re-read). The displacement $\bm d$ of a gate is applied by the shifts $X(d_q)$, $Z(d_p)$ on the last
-node. \Cref{fig:single-mode} shows the gadget.
+node. \Cref{fig:single-mode} shows the weighted gadget.
 
 \begin{figure}[ht]
 \centering
 \scalebox{1.2}{\input{generated/tikz_single_mode.tex}}
-\caption{The four-step gadget of $S(0.4)R(0.3)$ drawn by \qa: input node 0, output node 4, each
-step measured with its $\beta = s_k/2$.}
+\caption{The weighted gadget of $S(0.4)R(0.3)$ drawn by \qa: two steps, each edge with its weight
+and each measurement with its $\beta = s_k/2$.}
 \label{fig:single-mode}
 \end{figure}
 
 \begin{incode}
-\code{gadgets.shear_steps(S)} returns $(s_1, s_2, s_3, s_4)$; \code{gadgets.single_mode(r, S, d)} the
-pattern. The case $c = 0$ is detected with $\lvert c\rvert < 10^{-8}$. Tested by multiplying back
-(random matrices and $c = 0$) and by the exact map of the gadget (\cref{sec:program-map}).
+\code{gadgets.weighted_steps(S)} returns the steps $(w, s)$; \code{gadgets.shear_steps(S)} the four
+shears of unit weight, its case $c = 0$ detected with $\lvert c\rvert < 10^{-8}$;
+\code{gadgets.single_mode(r, S, d, unit_weights=False)} the pattern. Tested by multiplying back (random
+matrices, $d = 0$, $\lvert d\rvert < \lvert c\rvert$, $c = 0$) and by the exact map of the gadget
+(\cref{sec:program-map}).
 \end{incode}
 
 \section{Transpilation}
@@ -111,16 +133,17 @@ $BS(\theta, \varphi)$ is $R_b(-\varphi)$, $BS(\theta, 0)$, $R_b(\varphi)$. When 
   \EndIf
 \EndFor
 \State flush every mode
-\Statex \textbf{flush}$(k)$: if $S \ne I$, for each $s$ of \code{shear_steps}$(S)$ append
-$N_n(r)\,E_{cn}(1)\,M_c(0, s/2)\,X_n(-m_c)$ with $c = $ current$[k]$, $n$ a new node, and set
+\Statex \textbf{flush}$(k)$: if $S \ne I$, for each step $(w, s)$ of $S$ (weighted or unit weight) append
+$N_n(r)\,E_{cn}(w)\,M_c(0, s/2)\,X_n(-m_c/w)$ with $c = $ current$[k]$, $n$ a new node, and set
 current$[k] \gets n$; then the shifts of $\bm d$
 \Ensure the pattern, and current$[k]$, the output node of mode $k$
 \end{algorithmic}
 \end{algorithm}
 
-\paragraph{Cost.} At most four ancillas per block of single-mode gates. A beam splitter becomes
-three CZ edges and up to eight blocks around them, so the example gate needs $\valCircAncillas$
-ancillas. The pattern is not minimised; signal shifting and space minimisation (\cref{ch:flows}) and
+\paragraph{Cost.} At most three ancillas per block of single-mode gates with weighted steps (four with
+unit weights). A beam splitter becomes three CZ edges and up to eight blocks around them, whose
+Fourier transforms take one weighted step each, so the example gate needs $\valCircAncillas$ ancillas
+($\valCircAncillasUnit$ with unit weights). The pattern is not minimised; signal shifting and space minimisation (\cref{ch:flows}) and
 pre-contraction (\cref{sec:precontract}) reduce what a device must hold.
 
 \section{The exact map of a program}
@@ -192,12 +215,29 @@ fixed outcome, affine $X$/$Z$ feed-forward; input modes
 \paragraph{Averaged, not conditional.} The map describes the output averaged over outcomes. For one
 outcome the output is another Gaussian state, whose mean is off by about $m\,\ee^{-2r}$; a typical
 outcome is of order $\ee^{r}$, the anti-squeezed quadrature of an ancilla, so one shot is off by
-$\ee^{-r}$ (\cref{sec:wire} quoted the error for a fixed, moderate outcome).
+$\ee^{-r}$ (\cref{sec:wire} quoted the error for a fixed, moderate outcome). For the wire,
+\cref{eq:wireexact} makes it exact: the mean of one shot is the averaged mean plus
+$\bm c\,(m - \bar m)/s$ with $\operatorname{Var} m = s = \bm a^\T V\bm a + w^2\ee^{2r}/2$, so its spread
+over shots is $\lvert\bm c\rvert/\sqrt s \to \lvert\bm c\rvert\sqrt2\,\ee^{-r}/w$. The tests check the slope
+$\bm c/s$ against the backend, the ratio $\ee$ per unit of $r$, and 4000 sampled shots against the
+predicted spread.
+
+\paragraph{The choice of correction does not change the map.} Two valid corrections of a flow
+(\cref{sec:flow-choice}) for node $j$ differ by $\Delta$ with $A[P, C]\Delta = 0$: the difference is the
+operation $\ee^{\ii m_j\sum_k\Delta_k\delta_k}$, whose back-action on the past vanishes, and in the
+Heisenberg picture it adds to the output rows $m_j$ times a vector $\bm v$ that does not depend on $r$.
+The row of $m_j$ carries the anti-squeezed noise $\ee^{r}v_q$ of the node's prepared neighbours. With
+$\lvert I\rvert = \lvert O\rvert$ both patterns have a limit as $r \to \infty$ (Booth and Markham,
+Sec.~3, quoted), which leaves no room for an $\ee^{r}$ term: $\bm v = 0$, and the two maps are equal at
+every $r$, noise included. L1 corrections then save feed-forward operations at no cost. A test checks
+it on a four-node graph where the two choices differ; on random graphs the search by layers even
+found the correction unique whenever $\lvert I\rvert = \lvert O\rvert$ (observed, not proven). With fewer
+inputs than outputs there is no limit, and the outputs do depend on the choice.
 
 \paragraph{How much squeezing for a good gate?} \Cref{fig:circuits} (left) shows the infidelity of the
 averaged output of the example gate's pattern, for a coherent input, against the squeezing of its
 ancillas: a fidelity of $0.99$ needs $\valCircDbNinetyNine\dB$, because the noise of
-$\valCircAncillas$ ancillas adds up. The right panel books the noise of $p$ of mode 0, at 15 dB, by
+$\valCircAncillas$ ancillas adds up; with unit-weight steps it needs $\valCircDbNinetyNineUnit\dB$. The right panel books the noise of $p$ of mode 0, at 15 dB, by
 ancilla: many add nothing to this quadrature and a few dominate.
 
 \begin{figure}[ht]
@@ -257,7 +297,7 @@ required) returning a \code{Precontracted}: \code{removed}, \code{resource_nodes
 
 \paragraph{Against independent references.} The unit tests (\code{test_circuits.py},
 \code{test_maps.py} and \code{test_precontraction.py} in \code{tests}) compare the gates of a circuit against the dense Fock backend (cutoff 30,
-$10^{-8}$); the four-step decomposition and the reductions of CX and BS multiplied back
+$10^{-8}$); both single-mode decompositions and the reductions of CX and BS multiplied back
 ($10^{-12}$); the transpiled circuit's $X$ and $\bm d$ equal to the circuit's at $r = 2, 3, 4$ and its
 noise ratio $\ee^2$ per unit of $r$; one sampled run at $r = 10$. The map against the
 deferred-measurement program (measurements left undone, corrections as controlled shifts) run on the
@@ -293,5 +333,5 @@ compiler and its passes for a target, among them the post-processing of correcti
 circuits (Q5).
 \end{planned}
 
-\booklisting{15_circuits.py}{The four steps, the wire's map, a transpiled gate whose noise is exactly
+\booklisting{15_circuits.py}{The four unit-weight steps, the wire's map, a transpiled gate whose noise is exactly
 $\ee^{-2r}$ times a fixed matrix, and pre-contraction.}{ex:circuits}

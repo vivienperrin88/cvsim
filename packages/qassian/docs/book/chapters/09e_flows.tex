@@ -175,9 +175,9 @@ non-zero.
 Of 150 random weighted open graphs of 3 to 6 nodes, $\valFlowRandomFlows$ have a flow; L1 needs fewer
 feed-forward operations than L2 in $\valFlowLOneFewer$ of them ($\valFlowOpsLOne$ instead of
 $\valFlowOpsLTwo$ in total), and the build checks on every one that each choice is optimal for its
-norm. Which choice adds less noise at finite squeezing is not settled here: in the wire the
-noise added to the output, $\tfrac12\ee^{-2r}$ in $p$, does not depend on $c$ at all; the exact map
-of a pattern (\cref{ch:circuits}) can now answer the question, which has not been studied yet.
+norm. Neither choice adds less noise: with as many inputs as outputs, two valid corrections give the
+same exact map of the pattern, noise included (\cref{ch:circuits}, \cref{sec:program-map}), so L1 saves
+feed-forward operations for free.
 
 \section{The pattern of a flow}
 \label{sec:flow-pattern}
