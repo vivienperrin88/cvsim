@@ -14,8 +14,9 @@ the density, and consumes its qubit; preparing a qubit again first removes it: t
 traces it out, the state vector requires it to be in a product state with the others (otherwise the
 result would not be pure) and raises ``InputError`` if it is not. Feed-forward is evaluated as in every
 backend: a measurement's label gives its bit, and ``qRX``/``qRY``/``qRZ`` angles and ``qMeasure`` angles
-may depend on earlier bits. A post-selected outcome of probability zero (below ``1e-14``, round-off)
-raises ``InputError``.
+may depend on earlier bits, and so may the ``power`` of the Paulis ``qX``, ``qY``, ``qZ``: the
+correction ``X^s`` is ``qX(power=s)``, applied when the power is odd. A post-selected outcome of
+probability zero (below ``1e-14``, round-off) raises ``InputError``.
 """
 
 from __future__ import annotations
@@ -44,10 +45,8 @@ _PREPARE = ("qZero", "qPlus", "qPlanar")
 _GATES = ("qX", "qY", "qZ", "qH", "qS", "qSDG", "qRX", "qRY", "qRZ", "qClifford", "qCZ", "qCX", "qSWAP")
 _CHANNELS = ("qKraus", "qDepolarizing", "qDephasing", "qAmplitudeDamping")
 _MEASURE = ("qMeasure",)
+_PAULIS = {"qX": gates.X, "qY": gates.Y, "qZ": gates.Z}
 _FIXED = {
-    "qX": gates.X,
-    "qY": gates.Y,
-    "qZ": gates.Z,
     "qH": gates.H,
     "qS": gates.S,
     "qSDG": gates.SDG,
@@ -72,6 +71,8 @@ def gate_matrix(o: Op) -> np.ndarray:
     o
         A gate ``q…`` of the IR.
     """
+    if o.name in _PAULIS:  # P^power: the Pauli when the power is odd, the identity when even
+        return _PAULIS[o.name] if int(o.params["power"]) % 2 else gates.I
     if o.name in _FIXED:
         return _FIXED[o.name]
     if o.name in _ROTATIONS:

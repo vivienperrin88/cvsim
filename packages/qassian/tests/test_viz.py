@@ -143,6 +143,13 @@ def wire_rows(scene):
 
 # ------------------------------------------------------------------------------- circuit structure
 class TestCircuit:
+    def test_pauli_powers_are_written_as_exponents(self):
+        """A Pauli of power 1 is its letter; another power, an outcome or an expression is its exponent."""
+        cases = [(op("qX", 0), "X"), (op("qZ", 0, power=ir.ref("s")), "Z^s"), (op("qY", 0, power=3), "Y^3")]
+        cases.append((op("qX", 0, power=ir.ref("a") + ir.ref("b")), "X^(a + b)"))
+        for o, text in cases:
+            assert label(o) == text
+
     def test_qubit_cz_and_cx_have_control_dots(self):
         """In the gates style a qubit CZ is two filled dots joined by a line and a qubit CX a dot and a ring, as for
         modes."""

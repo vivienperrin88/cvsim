@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **758 test functions** in 45 modules,
-**1511 cases** with their parametrisations (Hypothesis tests count
+The suite has **760 test functions** in 45 modules,
+**1513 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -37,12 +37,12 @@ Columns of the tables:
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
-| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz), [`test_stepping.py`](#test-stepping) | 39 (74) | 0 (0) |
+| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz), [`test_stepping.py`](#test-stepping) | 40 (75) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
 | `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 27 (67) | 2 (16) |
 | `experiments` | [experiments.md](../guide/experiments.md) | [`test_experiments.py`](#test-experiments) | 9 (9) | 0 (0) |
-| `qubit` | [qubits.md](../guide/qubits.md) | [`test_qubit.py`](#test-qubit), [`test_qubit_backends.py`](#test-qubit-backends), [`contract/test_contract_qubit.py`](#contract-test-contract-qubit) | 22 (33) | 4 (9) |
+| `qubit` | [qubits.md](../guide/qubits.md) | [`test_qubit.py`](#test-qubit), [`test_qubit_backends.py`](#test-qubit-backends), [`contract/test_contract_qubit.py`](#contract-test-contract-qubit) | 23 (34) | 4 (9) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (118) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -1076,15 +1076,16 @@ qassian.qubit (Q1): gates, measurement planes, Cliffords, channels and states.
 
 Qubit operations of the IR and the qubit backends (Q1): `statevector` and `density_matrix`.
 
-9 test functions, 20 cases.
+10 test functions, 21 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
-| `TestOperations.test_validation` | Planes, bits, Clifford indices and Kraus shapes are checked; `qKraus` takes its number of qubits from its operators; only angles may depend on outcomes; a program cannot mix qubit and mode operations. | — | — | 1 |
+| `TestOperations.test_validation` | Planes, bits, Clifford indices, Pauli powers and Kraus shapes are checked; `qKraus` takes its number of qubits from its operators; only angles and Pauli powers may depend on outcomes; a program cannot mix qubit and mode operations. | — | — | 1 |
 | `TestOperations.test_json_and_repr` | A program with a Kraus array, planes and an outcome-dependent angle reads back equal from JSON; the representation shows the array's shape. | — | — | 1 |
 | `test_random_programs_match_the_oracle` | Random 4-qubit programs, pure and mixed: the final state (up to phase for vectors), the qubits left and the probability of every post-selected outcome agree with the oracle. | oracle | `atol=TOL`, `rtol=0` | 12 |
 | `test_the_two_backends_agree_on_pure_programs` | A pure program run on both backends: the density matrix is `\|ψ⟩⟨ψ\|` of the state vector. | — | `atol=TOL` | 1 |
 | `test_one_bit_teleportation_with_feed_forward` | `ψ ⊗ \|+⟩`, `CZ`, `X` measurement of qubit 0 with outcome `m`: qubit 1 holds `X^m H ψ`; the correction `RX(π m)` gives `Hψ` up to phase, for both outcomes, each of probability 1/2. | — | `atol=TOL` | 1 |
+| `test_conditional_paulis_correct_exactly` | One-bit teleportation corrected by `qX(power=m)`: `X^m X^m H ψ = Hψ` exactly, global phase included; a power of 2 is the identity, of −1 the Pauli; a power that is not an integer is refused, also from feed-forward. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_sampled_outcomes_follow_born_rule` | `RY(θ)\|0⟩` (Bloch vector `(sin θ, 0, cos θ)`) measured along `n` of the XZ plane at angle `α` (`n = (sin α, 0, cos α)`): the frequency of 0 over 4000 shots is `(1 + cos(θ − α))/2` within 5σ. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_preparing_a_qubit_again` | The density matrix traces a qubit of a Bell pair out (the other is left in `I/2`) before preparing it again; the state vector refuses an entangled qubit and accepts one in a product state. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_preparing_a_qubit_in_a_basis_state_and_measuring_the_last_one` | A qubit in `\|1⟩` (or `\|0⟩`) next to others is removed exactly when prepared again, on both backends (one of its projections has probability 0); the density matrix measures its last qubit like the state vector. | — | `atol=TOL`, `rtol=0` | 1 |
@@ -1216,10 +1217,11 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 
 qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 
-35 test functions, 68 cases.
+36 test functions, 69 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
+| `TestCircuit.test_pauli_powers_are_written_as_exponents` | A Pauli of power 1 is its letter; another power, an outcome or an expression is its exponent. | — | — | 1 |
 | `TestCircuit.test_qubit_cz_and_cx_have_control_dots` | In the gates style a qubit CZ is two filled dots joined by a line and a qubit CX a dot and a ring, as for modes. | — | — | 1 |
 | `TestCircuit.test_every_operation_is_drawn_once_with_its_label` | Each operation owns shapes and exactly one main label equal to label(op), in both styles. | — | — | 6 |
 | `TestCircuit.test_order_rows_and_no_overlap` | On every mode the operations appear left to right in program order; each covers the wires of its modes; two operations in the same column do not overlap. | — | `TOL` | 3 |

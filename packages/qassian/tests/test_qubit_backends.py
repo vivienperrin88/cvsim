@@ -27,7 +27,7 @@ from qassian.qubit import DensityMatrix, StateVector, clifford, gates
 from qassian.reference import qubit_dense as dense
 
 TOL = 1e-11
-_ORACLE_GATES = {"qX": "X", "qY": "Y", "qZ": "Z", "qH": "H", "qS": "S", "qSDG": "SDG", "qCZ": "CZ", "qCX": "CX"}
+_ORACLE_GATES = {"qH": "H", "qS": "S", "qSDG": "SDG", "qCZ": "CZ", "qCX": "CX"}
 _ORACLE_GATES |= {"qSWAP": "SWAP"}
 
 
@@ -46,6 +46,8 @@ def oracle_kraus(o: ir.Op) -> list[np.ndarray]:
 
 
 def oracle_gate(o: ir.Op) -> np.ndarray:
+    if o.name in ("qX", "qY", "qZ"):  # the Pauli multiplied by itself |power| times (P⁻¹ = P)
+        return np.linalg.matrix_power(dense.gate(o.name[1]), abs(int(o.params["power"])))
     if o.name in _ORACLE_GATES:
         return dense.gate(_ORACLE_GATES[o.name])
     if o.name in ("qRX", "qRY", "qRZ"):
@@ -139,7 +141,9 @@ def random_program(rng: np.random.Generator, n: int, length: int, mixed: bool) -
             q, name = int(rng.choice(live)), str(rng.choice(singles))
             params = {"theta": float(rng.uniform(-3, 3)) + (math.pi * ref(labels[-1]) if labels else 0.0)}
             params = {"index": int(rng.integers(24))} if name == "qClifford" else params
-            ops.append(op(name, q, **(params if name in ("qRX", "qRY", "qRZ", "qClifford") else {})))
+            if name in ("qX", "qY", "qZ"):  # a correction P^s, or a fixed power
+                params = {"power": sum(ref(x) for x in labels[-2:]) if labels else int(rng.integers(-2, 3))}
+            ops.append(op(name, q, **(params if name in ("qRX", "qRY", "qRZ", "qClifford", "qX", "qY", "qZ") else {})))
     # fix each measurement, in order, to its more likely outcome, so that every post-selection has probability >= 1/2
     fixed: dict[str, int] = {}
     for k, o in enumerate(ops):
@@ -152,8 +156,9 @@ def random_program(rng: np.random.Generator, n: int, length: int, mixed: bool) -
 # ----------------------------------------------------------------------------- the IR
 class TestOperations:
     def test_validation(self):
-        """Planes, bits, Clifford indices and Kraus shapes are checked; ``qKraus`` takes its number of qubits from
-        its operators; only angles may depend on outcomes; a program cannot mix qubit and mode operations."""
+        """Planes, bits, Clifford indices, Pauli powers and Kraus shapes are checked; ``qKraus`` takes its number of
+        qubits from its operators; only angles and Pauli powers may depend on outcomes; a program cannot mix qubit and
+        mode operations."""
         assert op("qKraus", (0, 1), kraus=[np.eye(4)]).modes == (0, 1)
         assert op("qMeasure", 0).params == {"plane": "XY", "angle": 0.0, "outcome": None}
         cases = [
@@ -165,6 +170,7 @@ class TestOperations:
             (lambda: op("qClifford", 0, index=ref("m")), "cannot depend"),
             (lambda: ir.Program(2, [op("qH", 0), op("R", 1, theta=0.1)]), "not both"),
             (lambda: op("qDepolarizing", 0, p=1.5), r"\[0.0, 1.0\]"),
+            (lambda: op("qX", 0, power="1"), "integer, got str"),
         ]
         for call, match in cases:
             with pytest.raises((InputError, ShapeError), match=match):
@@ -239,6 +245,32 @@ def test_one_bit_teleportation_with_feed_forward():
         result = backends.run(program)
         assert result.backend == "statevector" and result.modes == (1,)
         assert abs(result.outcomes[0].density - 0.5) < TOL and result.state.isclose(expected, atol=TOL)
+
+
+def test_conditional_paulis_correct_exactly():
+    """One-bit teleportation corrected by ``qX(power=m)``: ``X^m X^m H ψ = Hψ`` exactly, global phase included; a
+    power of 2 is the identity, of −1 the Pauli; a power that is not an integer is refused, also from feed-forward."""
+    psi = StateVector.zero(1).apply(gates.ry(0.7), [0])
+    for m in (0, 1):
+        program = ir.Program(
+            2,
+            [
+                op("qRY", 0, theta=0.7),
+                op("qPlus", 1),
+                op("qCZ", (0, 1)),
+                op("qMeasure", 0, plane="XY", angle=0.0, outcome=m, label="m"),
+                op("qX", 1, power=ref("m")),
+            ],
+        )
+        result = backends.run(program)
+        assert np.allclose(result.state.vector, psi.apply(gates.H, [0]).vector, rtol=0, atol=TOL)
+    twice = backends.run(ir.Program(1, [op("qH", 0), op("qZ", 0, power=2), op("qY", 0, power=-1)])).state
+    assert np.allclose(twice.vector, gates.Y @ gates.H @ [1, 0], rtol=0, atol=TOL)
+    with pytest.raises(InputError, match="integer"):
+        op("qX", 0, power=0.5)
+    half = ir.Program(1, [op("qMeasure", 0, plane="XZ", label="a"), op("qPlus", 0), op("qZ", 0, power=0.5 + ref("a"))])
+    with pytest.raises(InputError, match="feed-forward"):
+        backends.run(half, outcomes={"a": 0})
 
 
 def test_sampled_outcomes_follow_born_rule():

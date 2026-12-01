@@ -138,6 +138,12 @@ def _bit(v: Any) -> str | None:
     return None
 
 
+def _integral(v: Any) -> str | None:
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)):
+        return f"must be an integer, got {type(v).__name__}"
+    return None if math.isfinite(float(v)) and float(v).is_integer() else f"must be an integer, got {v!r}"
+
+
 def _clifford_index(v: Any) -> str | None:
     if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)) or not 0 <= int(v) < 24:
         return f"must be an integer in [0, 23], got {v!r}"
@@ -259,11 +265,25 @@ SPECS: Mapping[str, OpSpec] = {
         register="qubit",
     ),
     **{
+        name: OpSpec(
+            "gate",
+            1,
+            {"power": _integral},
+            {"power": 1},
+            gaussian=False,
+            doc=doc,
+            controlled=("power",),
+            register="qubit",
+        )
+        for name, doc in (
+            ("qX", "Pauli X^power: X when power is odd, I when even (a correction X^s)"),
+            ("qY", "Pauli Y^power"),
+            ("qZ", "Pauli Z^power: Z when power is odd, I when even (a correction Z^t)"),
+        )
+    },
+    **{
         name: OpSpec("gate", 1, {}, gaussian=False, doc=doc, register="qubit")
         for name, doc in (
-            ("qX", "Pauli X"),
-            ("qY", "Pauli Y"),
-            ("qZ", "Pauli Z"),
             ("qH", "Hadamard"),
             ("qS", "S = diag(1, i)"),
             ("qSDG", "S† = diag(1, −i)"),

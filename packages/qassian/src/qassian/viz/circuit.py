@@ -77,7 +77,8 @@ def value_text(v: Any) -> str:
 def label(o: Op) -> str:
     """The text of an operation: its short name and the parameters that differ from their defaults.
 
-    A qubit operation is named without its ``q`` (``qRX`` is ``RX``). Matrices and mode functions are not
+    A qubit operation is named without its ``q`` (``qRX`` is ``RX``), a Pauli with its power (``X^(s1 + s3)``).
+    Matrices and mode functions are not
     printed; ``Fock`` shows its photon number, a homodyne its
     quadrature (``x``, ``p`` or ``x(φ)``).
 
@@ -98,6 +99,12 @@ def label(o: Op) -> str:
         if not isinstance(phi, (Poly, Parameter)) and math.isclose(float(phi), math.pi / 2, abs_tol=1e-12):
             return "p"
         return f"x({value_text(phi)})"
+    if o.name in ("qX", "qY", "qZ"):  # a Pauli to a power, the correction X^s or Z^t
+        power = o.params["power"]
+        if isinstance(power, (Poly, Parameter)) or power != 1:
+            text = value_text(power)
+            return f"{o.name[1]}^{text}" if text.isdigit() or text.isidentifier() else f"{o.name[1]}^({text})"
+        return o.name[1]
     shown = []
     for name, v in o.params.items():
         if isinstance(v, np.ndarray) or v is None or name in ("outcome", "efficiency", "electronic"):
