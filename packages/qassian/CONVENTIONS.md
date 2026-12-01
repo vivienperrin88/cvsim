@@ -221,6 +221,35 @@ decision D20:
   `K = O(e^{−2r})` and `Std m = O(e^{r})`: the shot-to-shot spread is `O(e^{−r})` (wire: `|c|/√s`, tested).
   With `|I| = |O|`, any two valid corrections of a flow give the same map (tested).
 
+## Qubits **[tested]**
+
+`qassian.qubit`, the qubit operations of the IR and the qubit backends, roadmap Q1, decision D16:
+
+* **States.** `|0⟩ = (1, 0)`, `|1⟩ = (0, 1)`. Qubit 0 is the most significant bit: the amplitude of
+  `|b₀ b₁ … b_{n−1}⟩` is entry `Σ b_k 2^{n−1−k}` (graphix's order). A gate on qubits `(q₁, …, q_k)` is a
+  `2^k x 2^k` matrix whose first qubit `q₁` is the most significant.
+* **Gates.** `H = (X + Z)/√2`, `S = diag(1, i)`, `S† = diag(1, −i)`, `RX(θ) = exp(−iθX/2)` (likewise `RY`,
+  `RZ`), angles in **radians**; `CZ = diag(1, 1, 1, −1)`, `CX` with the first qubit the control, `SWAP`.
+* **Measurement planes.** Plane `XY`, `YZ` or `XZ` at angle `α` measures `cos α A + sin α B` with
+  `(A, B) = (X, Y)`, `(Z, Y)`, `(Z, X)`; outcome 0 is the eigenvalue `+1`. The state of outcome 0 is
+  `(|0⟩ + e^{iα}|1⟩)/√2`, `cos(α/2)|0⟩ + i sin(α/2)|1⟩` or `cos(α/2)|0⟩ + sin(α/2)|1⟩` (graphix's
+  `PlanarState`, phase included); outcome 1 is the state at `α + π`. Owner's decision for Q1: graphix
+  0.4.1's orientation, not the older one with `cos α` on `Y` (in `YZ`) and on `X` (in `XZ`).
+* **Cliffords.** Index `k` is graphix's `Clifford(k)`; the matrix is the product of the word `WORDS[k]`
+  (`S H S` is `S @ H @ S`), equal to graphix's up to a global phase. `PAULI_IMAGE[k][P]` is
+  `C_k P C_k†`; graphix's `Clifford(k).measure(P)` is `C_k† P C_k`.
+* **Channels.** Depolarising `p`: `√(1 − p) I`, `√(p/3) {X, Y, Z}`; dephasing `p`: `√(1 − p) I`, `√p Z`;
+  amplitude damping `γ`: `[[1, 0], [0, √(1 − γ)]]`, `[[0, √γ], [0, 0]]`; graphix's parameters. A Kraus set
+  must satisfy `Σ K†K = I` to 1e-10.
+* **Programs.** Qubit operations are named `q…`; a program holds qubit operations or mode operations,
+  not both. Every qubit starts in `|0⟩`; a measurement consumes its qubit, reports 0 or 1 with its
+  probability as the density; its label gives the bit to expressions. Preparing a live qubit again
+  traces it out (density matrix) or requires it to be in a product state (state vector). A
+  post-selected outcome of probability below `1e-14` raises `InputError`. Backends `statevector` (≤ 20
+  qubits, no channels, priority 40) and `density_matrix` (≤ 10 qubits, priority 50).
+* **Drawings.** A qubit operation is labelled without its `q` (`qRX` is `RX(θ)`), a measurement with its
+  plane and angle.
+
 ## Experiments: samplers and sweeps **[tested]**
 
 `qassian.experiments`, roadmap S18:
@@ -462,6 +491,7 @@ fail with the printed version.
 | OPO output spectra `S_∓(Ω)` | M. J. Collett, C. W. Gardiner, Phys. Rev. A 30, 1386 (1984) | shot-noise units; booked as squeezing `r_k(Ω)` then loss `η` (identical spectra) | re-derived (input–output oracle `reference.sources.opo_spectra`); equation numbers not yet checked |
 | `sinc x ≈ exp(−γ x²)`, `γ = 0.193` | W. P. Grice, A. B. U'Ren, I. A. Walmsley, Phys. Rev. A 64, 063815 (2001); A. B. U'Ren et al., Laser Phys. 15, 146 (2005) | equal amplitude FWHM: `γ = ln 2/1.8955² = 0.1929` | checked numerically |
 | Mixed-state fidelity | L. Banchi, S. L. Braunstein, S. Pirandola, Phys. Rev. Lett. 115, 260501 (2015) | ħ = 1, xxpp; pure modes removed first (the closed form is singular at `ν = ½`) | checked against the Fock oracle; equation numbers not yet checked |
+| Measurement planes, Clifford order and channel parameters | graphix 0.4.1 (`graphix.fundamentals.Plane`, `graphix._db`, `graphix.channels`), read from its source (Apache-2.0) | angles in units of `π` there, radians here; same planes, order and parameters ("Qubits") | contract tests `tests/contract/test_contract_qubit.py` |
 | Rectangular mesh | W. R. Clements et al., Optica 3, 1460 (2016) | cell and phase conventions of "Decompositions" | reconstruction tests |
 | Waveguide with distributed loss | own derivation (`dV/dz = A V + V Aᵀ + (κ/2) I`) | — | Van Loan oracle `reference.sources.lossy_multimode_squeezer` |
 | Coherent-state teleportation, unit gain: output = input + `e^{−2r}` per quadrature | S. L. Braunstein, H. J. Kimble, Phys. Rev. Lett. 80, 869 (1998) | ħ = 1; corrections `X(√2 u)`, `Z(√2 v)` for the beam-splitter and two-mode-squeezing conventions above (derived in the guide book) | re-derived; Fock oracle, 5σ sampling and MrMustard; citation from memory, equation numbers not checked |

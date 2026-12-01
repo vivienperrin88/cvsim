@@ -57,9 +57,10 @@ aside    reference    dense oracles: import NumPy/SciPy only, never qassian
          errors       exception and warning types, imported by everyone
 ```
 
-Implemented today: `core`, `ir` (v2, with feed-forward), `gaussian`, `mbqc` (graphs and graph
-states, S14), `hardware` (sources only), `backends` (Gaussian and dense Fock, with a registry) and `viz`
-(drawings of programs and graphs, V1). Every other name is registered in `qassian/_layers.py`, so that the
+Implemented today: `core`, `ir` (v2, with feed-forward and qubit operations), `gaussian`, `qubit`
+(state vector, density matrix, Cliffords, channels, Q1), `mbqc` (graphs, patterns, CV flow, circuits),
+`hardware` (sources only), `backends` (Gaussian, dense Fock, state vector and density matrix, with a
+registry), `experiments` (samplers and sweeps) and `viz` (drawings and the step view). Every other name is registered in `qassian/_layers.py`, so that the
 layer rule applies to it from its first module, and appears in `qassian.KNOWN_FEATURES` with the
 session that delivers it.
 

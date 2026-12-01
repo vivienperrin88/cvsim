@@ -339,6 +339,29 @@ pattern measurement by measurement. Each part is checked otherwise (`tests/test_
 | Gaussian graph after each measurement | the backend's state after the first `k` measurements (fixed outcomes, two sets), its Gaussian graph: a chain, the CZ gadget, a flow pattern, squeezed inputs | 1e-11 relative |
 | Step view | frames, rings and captions against the steps; XHTML parsed | exact |
 
+## Q1: qubits
+
+graphix 0.4.1 is the reference (marker `graphix`, `tests/contract/test_contract_qubit.py`); the
+convention map (angles in units of `π`, planes, qubit order, Clifford order, `measure` as the inverse
+image) is in the module docstring and in CONVENTIONS.md, "Qubits".
+
+| Comparison | Test | Agreement |
+| --- | --- | --- |
+| The 24 Clifford matrices (up to phase), the multiplication and inverse tables, the Pauli images | `test_cliffords_and_their_tables_match_graphix` | exact (tables), 1e-12 |
+| Plane states in `XY`, `YZ`, `XZ` at 13 angles, phase included | `test_plane_states_match_graphix` | 1e-12 |
+| 30 random gates on 4 qubits from `|+⟩` (Cliffords, rotations, CZ, CX, SWAP): state-vector backend against `Statevector.evolve` | `test_state_vectors_match_graphix` | 1e-11, up to a global phase |
+| Depolarising, dephasing, amplitude damping on a random 2-qubit mixed state | `test_channels_match_graphix` | 1e-12 |
+
+What graphix is not compared on is checked otherwise (`tests/test_qubit.py`, `test_qubit_backends.py`):
+
+| Feature | Check | Agreement |
+| --- | --- | --- |
+| Gates, plane observables and bases | the dense oracle (`reference.qubit_dense`: `expm` of Paulis, projectors, `eigh`); eigen-relations; Bloch vectors | 1e-12 |
+| Clifford group | all 24³ products associative, identity, inverses, `XY = iZ` kept | exact |
+| Channels | action on the Bloch vector (closed forms) | 1e-12 |
+| States | projections, insertions, Kraus maps and expectations against the oracle | 1e-12 |
+| Backends | 12 random 4-qubit programs (gates, measurements in the three planes with feed-forward, channels, re-preparations) against the oracle; one-bit teleportation; Born rule over 4000 shots | 1e-11; 5σ |
+
 ## Only in qassian, and how it is checked
 
 | Feature | Check |
