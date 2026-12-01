@@ -115,8 +115,7 @@ def _start(std: Pattern, nodes: list[int], inputs: GaussianState | None) -> Gaus
 
 def _place(state: GaussianState, given: GaussianState, modes: list[int]) -> GaussianState:
     """``state`` (vacuum) with ``given`` on ``modes``."""
-    M_ = state.num_modes
-    idx = cv.mode_indices(modes, M_)
+    idx = cv.mode_indices(modes, state.num_modes)
     cov, mean = state.cov.copy(), state.mean.copy()
     cov[np.ix_(idx, idx)] = given.cov
     mean[idx] = given.mean

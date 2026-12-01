@@ -18,7 +18,7 @@ from ..gaussian import GaussianState
 from ..mbqc import Pattern
 from ..mbqc.stepping import measurement_steps
 from .graph import steps_scenes
-from .scene import Scene
+from .scene import Scene, Text
 from .svg import to_svg
 
 __all__ = ["Steps", "steps"]
@@ -131,5 +131,5 @@ def steps(pattern: Pattern, inputs: GaussianState | None = None, positions: npt.
     std = pattern.standardize()
     stepped = measurement_steps(std, inputs)
     scenes = steps_scenes(std, stepped, positions)
-    captions = [next(t.text for t in s.shapes if t.role == "setting") for s in scenes]  # type: ignore[union-attr]
+    captions = [next(t.text for t in s.shapes if isinstance(t, Text) and t.role == "setting") for s in scenes]
     return Steps(scenes, captions)
