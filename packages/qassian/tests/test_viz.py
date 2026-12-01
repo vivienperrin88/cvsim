@@ -143,6 +143,15 @@ def wire_rows(scene):
 
 # ------------------------------------------------------------------------------- circuit structure
 class TestCircuit:
+    def test_qubit_cz_and_cx_have_control_dots(self):
+        """In the gates style a qubit CZ is two filled dots joined by a line and a qubit CX a dot and a ring, as for
+        modes."""
+        program = ir.Program(3, [op("qCZ", (0, 2)), op("qCX", (1, 0))])
+        scene = viz.draw(program).scene
+        for k, filled in ((0, [True, True]), (1, [True, False])):
+            dots = [s for s in scene.owned_by(k) if isinstance(s, Circle)]
+            assert [d.filled for d in dots] == filled and not any(isinstance(s, Rect) for s in scene.owned_by(k))
+
     @pytest.mark.parametrize("name", PROGRAMS)
     @pytest.mark.parametrize("style", viz.STYLES)
     def test_every_operation_is_drawn_once_with_its_label(self, name, style):

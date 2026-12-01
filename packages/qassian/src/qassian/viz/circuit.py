@@ -226,9 +226,9 @@ def _operation(k: int, o: Op, x: float, w: float, ys: list[float], text: str, st
     top, bottom = ys[0] - BOX_H / 2, ys[-1] + BOX_H / 2
     role = "gate" if o.kind == "gate" else o.kind
     label_above = Text(x, top - 0.12, text, "label", owner=k)
-    if o.name in ("CZ", "CX") and style == "gates":
+    if o.name in ("CZ", "CX", "qCZ", "qCX") and style == "gates":
         dots = [Circle(x, y, 0.08, "gate", owner=k, filled=True) for y in ys]
-        if o.name == "CX":
+        if o.name in ("CX", "qCX"):
             dots[1] = Circle(x, ys[1], 0.16, "gate", owner=k)
         return [Line(x, ys[0], x, ys[-1], "gate", owner=k), *dots, label_above]
     if style == "optics":

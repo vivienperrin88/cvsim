@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **756 test functions** in 45 modules,
-**1509 cases** with their parametrisations (Hypothesis tests count
+The suite has **757 test functions** in 45 modules,
+**1510 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -37,7 +37,7 @@ Columns of the tables:
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
-| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz), [`test_stepping.py`](#test-stepping) | 38 (73) | 0 (0) |
+| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz), [`test_stepping.py`](#test-stepping) | 39 (74) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
 | `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 27 (67) | 2 (16) |
@@ -1215,10 +1215,11 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 
 qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 
-34 test functions, 67 cases.
+35 test functions, 68 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
+| `TestCircuit.test_qubit_cz_and_cx_have_control_dots` | In the gates style a qubit CZ is two filled dots joined by a line and a qubit CX a dot and a ring, as for modes. | — | — | 1 |
 | `TestCircuit.test_every_operation_is_drawn_once_with_its_label` | Each operation owns shapes and exactly one main label equal to label(op), in both styles. | — | — | 6 |
 | `TestCircuit.test_order_rows_and_no_overlap` | On every mode the operations appear left to right in program order; each covers the wires of its modes; two operations in the same column do not overlap. | — | `TOL` | 3 |
 | `TestCircuit.test_feed_forward_lines_run_from_measurement_to_target` | Each operation with an expression owns double lines that start just right of its source measurement, on that measurement's wire, and end on its own box; the outcome label sits on that line. | — | `TOL` | 1 |
