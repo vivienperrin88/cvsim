@@ -40,6 +40,11 @@ _VALUES = {
     "efficiency": 0.9,
     "electronic": 0.01,
     "outcome": None,
+    "plane": "YZ",
+    "angle": 0.4,
+    "index": 7,
+    "p": 0.1,
+    "gamma": 0.2,
 }
 
 
@@ -53,6 +58,8 @@ def sample_op(name: str, first_mode: int, rng: np.random.Generator) -> Op:
         params["S"] = np.eye(4)
     if name == "HomodyneLO":
         params["lo"] = np.array([0.6, 0.8j])
+    if name == "qKraus":
+        params["kraus"] = [np.eye(4)]
     n = spec.num_modes or 2
     return Op(name, params, tuple(range(first_mode, first_mode + n)))
 
@@ -73,8 +80,14 @@ def polynomials(draw, labels=("a", "b")):
 @st.composite
 def programs(draw):
     rng = np.random.default_rng(draw(st.integers(0, 2**32 - 1)))
-    names = draw(st.lists(st.sampled_from(sorted(n for n in SPECS if SPECS[n].kind != "measure")), max_size=8))
+    register = draw(st.sampled_from(["mode", "qubit"]))
+    usable = sorted(n for n, spec in SPECS.items() if spec.kind != "measure" and spec.register == register)
+    names = draw(st.lists(st.sampled_from(usable), max_size=8))
     ops = [sample_op(n, 0, rng) for n in names]
+    if register == "qubit":
+        ops.append(op("qMeasure", 2, plane="XZ", angle=draw(st.floats(-3, 3)), outcome=1, label="m"))
+        ops.append(op("qRX", 0, theta=draw(polynomials(["m"]))))
+        return Program(3, ops)
     if draw(st.booleans()):
         ops.append(op("Homodyne", 2, phi=draw(st.floats(-3, 3)), outcome=draw(st.floats(-2, 2)), label="m"))
         if draw(st.booleans()):

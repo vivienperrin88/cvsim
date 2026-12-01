@@ -95,6 +95,11 @@ class Program:
         for k, o in enumerate(self._ops):
             if not isinstance(o, Op):
                 raise InputError(f"operation {k} is not an Op: {o!r}")
+            if o.spec.register != self._ops[0].spec.register:
+                raise InputError(
+                    f"operation {k} ({o.name}) acts on a {o.spec.register}, operation 0 ({self._ops[0].name}) on a "
+                    f"{self._ops[0].spec.register}: a program holds qubit operations (q…) or mode operations, not both"
+                )
             bad = [m for m in o.modes if m >= M]
             if bad:
                 raise InputError(f"operation {k} ({o.name}) acts on mode(s) {bad}, the program has {M}")

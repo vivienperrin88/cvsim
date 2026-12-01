@@ -75,7 +75,7 @@ def every_operation() -> ir.Program:
         "PhaseNoise": {"sigma": 0.1}, "Homodyne": {"phi": 0.7}, "HomodyneLO": {"lo": [0.6, 0.8]},
         "Heterodyne": {}, "PNR": {}, "Threshold": {},
     }  # fmt: skip
-    assert set(samples) == set(SPECS)
+    assert set(samples) == {name for name, spec in SPECS.items() if spec.register == "mode"}
     modes = {"BS": (0, 2), "S2": (1, 3), "CZ": (0, 3), "CX": (2, 1), "Interferometer": (0, 1, 2), "Symplectic": (2, 3)}
     for name, params in samples.items():
         if name in ("Homodyne", "HomodyneLO", "Heterodyne", "PNR", "Threshold"):
@@ -84,11 +84,34 @@ def every_operation() -> ir.Program:
     p = p >> op("Heterodyne", 0, label="h") >> op("X", 1, s=0.5 * ir.ref("h", "x")) >> op("Vacuum", 0)
     p = p >> op("Homodyne", 0, phi=0.7) >> op("Vacuum", 0)
     p = p >> op("HomodyneLO", (2, 3), lo=[0.6, 0.8], label="b") >> op("PNR", 0) >> op("Threshold", 1, label="c")
-    assert {o.name for o in p.ops} == set(SPECS)
+    assert {o.name for o in p.ops} == set(samples)
     return p
 
 
-PROGRAMS = {"teleportation": teleportation(), "every_operation": every_operation()}
+def every_qubit_operation() -> ir.Program:
+    """Each qubit operation once (Q1), a two-qubit gate and a channel on non-adjacent qubits, a measured qubit prepared
+    again, and a rotation whose angle depends on an outcome."""
+    p = (
+        ir.Program(3)
+        >> [op("qZero", 0), op("qPlus", 1), op("qPlanar", 2, plane="YZ", angle=0.3)]
+        >> [op(name, 1) for name in ("qX", "qY", "qZ", "qH", "qS", "qSDG")]
+        >> [op("qRX", 0, theta=0.2), op("qRY", 1, theta=0.4), op("qClifford", 2, index=7)]
+        >> [op("qCZ", (0, 2)), op("qCX", (1, 0)), op("qSWAP", (1, 2))]
+        >> [op("qDepolarizing", 0, p=0.1), op("qDephasing", 1, p=0.1), op("qAmplitudeDamping", 2, gamma=0.2)]
+        >> op("qKraus", (0, 2), kraus=[np.eye(4)])
+        >> op("qMeasure", 0, plane="XZ", angle=0.5, label="m")
+        >> op("qRZ", 1, theta=np.pi * ir.ref("m"))
+        >> op("qZero", 0)
+    )
+    assert {o.name for o in p.ops} == {name for name, spec in SPECS.items() if spec.register == "qubit"}
+    return p
+
+
+PROGRAMS = {
+    "teleportation": teleportation(),
+    "every_operation": every_operation(),
+    "every_qubit_operation": every_qubit_operation(),
+}
 
 
 def labels_of(scene, k):

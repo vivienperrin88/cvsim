@@ -4,9 +4,12 @@
   decision D2, same programs and same :class:`Result` on either engine;
 * :class:`FockBackend` — dense density matrices with a photon cutoff: every operation, Gaussian or
   not;
+* :class:`StateVectorBackend` and :class:`DensityMatrixBackend` — qubit programs (operations ``q…``,
+  roadmap Q1), on pure states, or on mixed states with channels;
 * :mod:`.registry` — the backends by name, with the :class:`Capabilities` each declares
   (decision D12); :func:`select_backend` / :func:`run` choose the first, in order of priority, that
-  can run a program: the Gaussian backend when possible, the Fock backend otherwise.
+  can run a program: the Gaussian backend when possible, the Fock backend otherwise; for a qubit
+  program, the state vector when possible, the density matrix otherwise.
 * :func:`run` — one run (a :class:`Result`) or ``shots`` runs (:class:`Shots`), with outcomes chosen at
   run time (``outcomes={label: value}`` or ``"zero"``, :func:`with_outcomes`).
 * :func:`labelled_values` / :func:`resolve` — feed-forward: the values expressions see for each
@@ -41,11 +44,13 @@ from .base import (
 )
 from .fock import FockBackend, FockState
 from .gaussian import GaussianBackend
+from .qubit import DensityMatrixBackend, StateVectorBackend
 from .registry import available, register, registered, unregister
 
 __all__ = [
     "Backend",
     "Capabilities",
+    "DensityMatrixBackend",
     "FockBackend",
     "FockState",
     "GaussianBackend",
@@ -53,6 +58,7 @@ __all__ = [
     "OutcomePolicy",
     "Result",
     "Shots",
+    "StateVectorBackend",
     "available",
     "check_runnable",
     "labelled_values",
@@ -73,6 +79,8 @@ if (
 ):  # pragma: no branch - the other branch is tested in a subprocess (test_execution)
     register("qttlind", lambda: GaussianBackend("qttlind"), priority=20)
 register("fock", FockBackend, priority=30, options=("cutoff", "cutoff_tol"))
+register("statevector", StateVectorBackend, priority=40)
+register("density_matrix", DensityMatrixBackend, priority=50)
 
 
 def select_backend(program: Program, outcomes: OutcomePolicy = None, **options: Any) -> Backend:
@@ -102,7 +110,7 @@ def run(
     **options: Any,
 ) -> Result | Shots:
     """Run ``program`` on ``backend``: an instance, a registered name (``"gaussian"``, ``"qttlind"``,
-    ``"fock"``), or ``None`` to choose automatically.
+    ``"fock"``, ``"statevector"``, ``"density_matrix"``), or ``None`` to choose automatically.
 
     Parameters
     ----------

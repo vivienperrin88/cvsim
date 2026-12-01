@@ -61,12 +61,14 @@ def value_text(v: Any) -> str:
     Parameters
     ----------
     v
-        A number, an ``ir.Poly`` or an ``ir.Parameter``.
+        A number, an ``ir.Poly``, an ``ir.Parameter`` or a string (a measurement plane).
     """
     if isinstance(v, Poly):  # coefficients with three significant digits, like every other number
         return str(Poly({mono: float(f"{c:.3g}") for mono, c in v.terms}))
     if isinstance(v, Parameter):
         return v.name
+    if isinstance(v, str):  # a qubit measurement's plane
+        return v
     if isinstance(v, (complex, np.complexfloating)) and v.imag != 0:
         return f"{v.real:.3g}{v.imag:+.3g}i"
     return f"{float(np.real(v)):.3g}"
@@ -75,7 +77,8 @@ def value_text(v: Any) -> str:
 def label(o: Op) -> str:
     """The text of an operation: its short name and the parameters that differ from their defaults.
 
-    Matrices and mode functions are not printed; ``Fock`` shows its photon number, a homodyne its
+    A qubit operation is named without its ``q`` (``qRX`` is ``RX``). Matrices and mode functions are not
+    printed; ``Fock`` shows its photon number, a homodyne its
     quadrature (``x``, ``p`` or ``x(φ)``).
 
     Parameters
@@ -102,7 +105,7 @@ def label(o: Op) -> str:
         if name in spec.defaults and not isinstance(v, (Poly, Parameter)) and v == spec.defaults[name]:
             continue
         shown.append(value_text(v))
-    short = _SHORT.get(o.name, o.name)
+    short = _SHORT.get(o.name, o.name[1:] if spec.register == "qubit" else o.name)  # qubit names lose their "q"
     return f"{short}({', '.join(shown)})" if shown else short
 
 

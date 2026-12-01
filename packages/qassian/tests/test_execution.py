@@ -79,15 +79,17 @@ class VacuumOnly:
 
 class TestRegistry:
     def test_built_in_backends_in_order_of_priority(self):
-        """gaussian, then qttlind when installed, then fock; available() gives each one's capabilities."""
-        assert registered() == (("gaussian", "qttlind", "fock") if HAVE_QTTLIND else ("gaussian", "fock"))
+        """gaussian, then qttlind when installed, then fock, then the qubit backends; available() gives each one's
+        capabilities."""
+        modes = ("gaussian", "qttlind", "fock") if HAVE_QTTLIND else ("gaussian", "fock")
+        assert registered() == (*modes, "statevector", "density_matrix")
         caps = available()
         assert list(caps) == list(registered())
         assert "Kerr" in caps["fock"].operations and "Kerr" not in caps["gaussian"].operations
 
     def test_without_qttlind_it_is_not_registered(self):
-        """In an interpreter where qttlind cannot be imported (a bare installation), the registry holds gaussian and
-        fock only, and a Gaussian program still runs."""
+        """In an interpreter where qttlind cannot be imported (a bare installation), the registry holds gaussian, fock
+        and the qubit backends, and a Gaussian program still runs."""
         code = textwrap.dedent(
             """
             import sys
@@ -100,7 +102,8 @@ class TestRegistry:
         env = {**os.environ, "PYTHONPATH": str(SRC) + os.pathsep + os.environ.get("PYTHONPATH", "")}
         res = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, check=False)
         assert res.returncode == 0, res.stderr
-        assert res.stdout.split("\n")[:2] == ["('gaussian', 'fock')", "gaussian[qassian]"]
+        registry = "('gaussian', 'fock', 'statevector', 'density_matrix')"
+        assert res.stdout.split("\n")[:2] == [registry, "gaussian[qassian]"]
 
     def test_choice_follows_priority_and_capabilities(self):
         """A Gaussian program goes to the Gaussian backend, one with a Kerr gate to the Fock backend (with its

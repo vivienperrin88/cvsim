@@ -22,10 +22,13 @@ import numpy as np
 from ..errors import InputError, ShapeError
 from .expr import Poly, Ref
 
-__all__ = ["KINDS", "SPECS", "Op", "OpSpec", "Parameter", "op"]
+__all__ = ["KINDS", "PLANES", "SPECS", "Op", "OpSpec", "Parameter", "op"]
 
 #: Kinds of operation, in the order a backend usually meets them.
 KINDS = ("prepare", "gate", "channel", "measure")
+
+#: Planes of a qubit measurement (``qMeasure``), as in :mod:`qassian.qubit.gates`.
+PLANES = ("XY", "YZ", "XZ")
 
 
 @dataclass(frozen=True)
@@ -111,8 +114,9 @@ def _int(lo: int) -> Check:
 @dataclass(frozen=True)
 class OpSpec:
     """Registry entry: ``kind``, number of modes (``None``: any, fixed by an array parameter),
-    parameter checks and defaults, whether the operation keeps states Gaussian, and the parameters
-    that may depend on earlier outcomes (``controlled``, decision D18)."""
+    parameter checks and defaults, whether the operation keeps states Gaussian, the parameters
+    that may depend on earlier outcomes (``controlled``, decision D18), and the ``register`` it acts on:
+    ``"mode"`` (continuous variables) or ``"qubit"`` (the operations named ``q…``, roadmap Q1)."""
 
     kind: str
     num_modes: int | None
@@ -121,6 +125,35 @@ class OpSpec:
     gaussian: bool = True
     doc: str = ""
     controlled: tuple[str, ...] = ()
+    register: str = "mode"
+
+
+def _plane(v: Any) -> str | None:
+    return None if v in PLANES else f"must be one of {list(PLANES)}, got {v!r}"
+
+
+def _bit(v: Any) -> str | None:
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)) or int(v) not in (0, 1):
+        return f"must be 0 or 1, got {v!r}"
+    return None
+
+
+def _clifford_index(v: Any) -> str | None:
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)) or not 0 <= int(v) < 24:
+        return f"must be an integer in [0, 23], got {v!r}"
+    return None
+
+
+def _kraus(v: Any) -> str | None:
+    a = np.asarray(v)
+    if a.ndim == 2:
+        a = a[np.newaxis]
+    d = a.shape[-1] if a.ndim == 3 else 0
+    if a.ndim != 3 or a.shape[0] == 0 or a.shape[1] != d or d < 2 or d & (d - 1):
+        return f"must be d x d matrices with d a power of two, got shape {np.shape(v)}"
+    if not np.all(np.isfinite(a)):
+        return "has non-finite entries"
+    return None
 
 
 _ANGLE = _real()
@@ -212,12 +245,70 @@ SPECS: Mapping[str, OpSpec] = {
         gaussian=False,
         doc="click detector (outcome 0 or 1; dark-click probability)",
     ),
+    # qubits (roadmap Q1): names start with "q"; a program uses qubit or mode operations, not both
+    **{
+        name: OpSpec("prepare", 1, {}, gaussian=False, doc=doc, register="qubit")
+        for name, doc in (("qZero", "|0⟩"), ("qPlus", "|+⟩"))
+    },
+    "qPlanar": OpSpec(
+        "prepare",
+        1,
+        {"plane": _plane, "angle": _ANGLE},
+        gaussian=False,
+        doc="the +1 eigenstate of cos α A + sin α B in the plane (qubit.gates.plane_state)",
+        register="qubit",
+    ),
+    **{
+        name: OpSpec("gate", 1, {}, gaussian=False, doc=doc, register="qubit")
+        for name, doc in (
+            ("qX", "Pauli X"),
+            ("qY", "Pauli Y"),
+            ("qZ", "Pauli Z"),
+            ("qH", "Hadamard"),
+            ("qS", "S = diag(1, i)"),
+            ("qSDG", "S† = diag(1, −i)"),
+        )
+    },
+    **{
+        name: OpSpec("gate", 1, {"theta": _ANGLE}, gaussian=False, doc=doc, controlled=("theta",), register="qubit")
+        for name, doc in (("qRX", "exp(−iθX/2)"), ("qRY", "exp(−iθY/2)"), ("qRZ", "exp(−iθZ/2)"))
+    },
+    "qClifford": OpSpec(
+        "gate", 1, {"index": _clifford_index}, gaussian=False, doc="Clifford gate, graphix's index", register="qubit"
+    ),
+    **{
+        name: OpSpec("gate", 2, {}, gaussian=False, doc=doc, register="qubit")
+        for name, doc in (("qCZ", "controlled Z"), ("qCX", "controlled X, first qubit the control"), ("qSWAP", "swap"))
+    },
+    "qKraus": OpSpec(
+        "channel", None, {"kraus": _kraus}, gaussian=False, doc="ρ → Σ K ρ K† (Σ K†K = I)", register="qubit"
+    ),
+    "qDepolarizing": OpSpec(
+        "channel", 1, {"p": _real(0.0, 1.0)}, gaussian=False, doc="each Pauli with probability p/3", register="qubit"
+    ),
+    "qDephasing": OpSpec(
+        "channel", 1, {"p": _real(0.0, 1.0)}, gaussian=False, doc="Z with probability p", register="qubit"
+    ),
+    "qAmplitudeDamping": OpSpec(
+        "channel", 1, {"gamma": _real(0.0, 1.0)}, gaussian=False, doc="|1⟩ → |0⟩ with probability γ", register="qubit"
+    ),
+    "qMeasure": OpSpec(
+        "measure",
+        1,
+        {"plane": _plane, "angle": _ANGLE, "outcome": _optional(_bit)},
+        {"plane": "XY", "angle": 0.0, "outcome": None},
+        gaussian=False,
+        doc="cos α A + sin α B in the plane; outcome 0 for +1, 1 for −1",
+        controlled=("angle",),
+        register="qubit",
+    ),
 }
 
 _ARRAY_MODES = {
     "Interferometer": lambda a: a.shape[0],
     "Symplectic": lambda a: a.shape[0] // 2,
     "HomodyneLO": lambda a: a.shape[0],
+    "qKraus": lambda a: a.shape[-1].bit_length() - 1,
 }
 
 
@@ -390,7 +481,7 @@ class Op:
     def __repr__(self) -> str:
         parts = []
         for k, v in self.params.items():
-            parts.append(f"{k}=<{v.shape[0]}x{v.shape[1]}>" if isinstance(v, np.ndarray) else f"{k}={v!r}")
+            parts.append(f"{k}=<{'x'.join(map(str, v.shape))}>" if isinstance(v, np.ndarray) else f"{k}={v!r}")
         tag = f", component={self.component!r}" if self.component else ""
         tag += f", label={self.label!r}" if self.label else ""
         return f"{self.name}({', '.join(parts)}) on {list(self.modes)}{tag}"

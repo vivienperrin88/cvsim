@@ -26,6 +26,7 @@ from ..errors import InputError
 from ..gaussian import GaussianState, NoiseLedger
 from ..gaussian import symplectic as sy
 from ..ir import Op, Program, Ref
+from ..qubit import DensityMatrix, StateVector
 
 if TYPE_CHECKING:  # the Fock backend imports this module
     from .fock import FockState
@@ -109,13 +110,14 @@ class Outcome:
 class Result:
     """What a run produces.
 
-    ``state`` is a :class:`~qassian.gaussian.GaussianState` (Gaussian backends) or a
-    :class:`~qassian.backends.fock.FockState`, on the program modes listed in ``modes``, or ``None``
-    when every mode was measured. ``ledger`` is the noise ledger when the backend keeps one.
+    ``state`` is a :class:`~qassian.gaussian.GaussianState` (Gaussian backends), a
+    :class:`~qassian.backends.fock.FockState`, or a qubit :class:`~qassian.qubit.StateVector` or
+    :class:`~qassian.qubit.DensityMatrix`, on the program modes (or qubits) listed in ``modes``, or
+    ``None`` when every mode was measured. ``ledger`` is the noise ledger when the backend keeps one.
     ``log_density`` is the sum of the log densities of all outcomes (``0`` without measurements).
     """
 
-    state: GaussianState | FockState | None
+    state: GaussianState | FockState | StateVector | DensityMatrix | None
     modes: tuple[int, ...]
     outcomes: tuple[Outcome, ...] = ()
     backend: str = ""
@@ -164,7 +166,7 @@ class Shots:
 
     records: tuple[tuple[Outcome, ...], ...]
     backend: str = ""
-    states: tuple[GaussianState | FockState | None, ...] | None = None
+    states: tuple[GaussianState | FockState | StateVector | DensityMatrix | None, ...] | None = None
 
     def __len__(self) -> int:
         return len(self.records)

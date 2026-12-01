@@ -31,6 +31,7 @@ FILES = [
     "docs/guide/flows.md",
     "docs/guide/circuits.md",
     "docs/guide/experiments.md",
+    "docs/guide/qubits.md",
     "docs/guide/visualisation.md",
     "docs/guide/photon_counting.md",
     "docs/guide/sources.md",
