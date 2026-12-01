@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **757 test functions** in 45 modules,
-**1510 cases** with their parametrisations (Hypothesis tests count
+The suite has **758 test functions** in 45 modules,
+**1511 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -42,7 +42,7 @@ Columns of the tables:
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
 | `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 27 (67) | 2 (16) |
 | `experiments` | [experiments.md](../guide/experiments.md) | [`test_experiments.py`](#test-experiments) | 9 (9) | 0 (0) |
-| `qubit` | [qubits.md](../guide/qubits.md) | [`test_qubit.py`](#test-qubit), [`test_qubit_backends.py`](#test-qubit-backends), [`contract/test_contract_qubit.py`](#contract-test-contract-qubit) | 21 (32) | 4 (9) |
+| `qubit` | [qubits.md](../guide/qubits.md) | [`test_qubit.py`](#test-qubit), [`test_qubit_backends.py`](#test-qubit-backends), [`contract/test_contract_qubit.py`](#contract-test-contract-qubit) | 22 (33) | 4 (9) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (118) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -1060,7 +1060,7 @@ qassian.qubit (Q1): gates, measurement planes, Cliffords, channels and states.
 | `TestGates.test_gates_equal_their_definitions` | Every fixed gate and the rotations at several angles equal the oracle's matrices built from definitions. | oracle | `atol=TOL`, `rtol=0` | 1 |
 | `TestGates.test_measurement_bases` | In each plane, outcome 0 is the eigenvector for +1 of `cos α A + sin α B` and outcome 1 for −1, the two orthonormal; the observable is the oracle's; the Bloch vector of the plane state is `cos α a + sin α b`. | oracle | `atol=TOL`, `rtol=0` | 1 |
 | `TestGates.test_plane_states_have_the_documented_phase` | The closed forms of the docstring: `(\|0⟩ + e^{iα}\|1⟩)/√2`, `cos(α/2)\|0⟩ + i sin(α/2)\|1⟩`, `cos(α/2)\|0⟩ + sin(α/2)\|1⟩`. | — | `atol=TOL`, `rtol=0` | 1 |
-| `TestGates.test_invalid_planes_and_angles` | An unknown plane or a non-finite angle raises InputError. | — | — | 1 |
+| `TestGates.test_invalid_planes_and_angles` | An unknown plane or a non-finite angle raises InputError (and the oracle knows no gate `T`). | oracle | — | 1 |
 | `TestClifford.test_the_24_are_distinct_cliffords` | The 24 matrices are unitary, distinct up to phase, map each Pauli to a signed Pauli and keep `XY = iZ`; the first seven are I, X, Y, Z, S, S†, H. | — | `atol=TOL`, `rtol=0` | 1 |
 | `TestClifford.test_tables_form_the_group` | Identity row and column, inverses, and associativity over all 24³ triples; the products agree with the matrices up to phase; known images: H swaps X and Z and negates Y, S sends X to Y and Y to −X. | — | — | 1 |
 | `TestClifford.test_errors` | A non-Clifford matrix, a matrix of the wrong size and an index out of range raise InputError. | — | — | 1 |
@@ -1076,7 +1076,7 @@ qassian.qubit (Q1): gates, measurement planes, Cliffords, channels and states.
 
 Qubit operations of the IR and the qubit backends (Q1): `statevector` and `density_matrix`.
 
-8 test functions, 19 cases.
+9 test functions, 20 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -1087,6 +1087,7 @@ Qubit operations of the IR and the qubit backends (Q1): `statevector` and `densi
 | `test_one_bit_teleportation_with_feed_forward` | `ψ ⊗ \|+⟩`, `CZ`, `X` measurement of qubit 0 with outcome `m`: qubit 1 holds `X^m H ψ`; the correction `RX(π m)` gives `Hψ` up to phase, for both outcomes, each of probability 1/2. | — | `atol=TOL` | 1 |
 | `test_sampled_outcomes_follow_born_rule` | `RY(θ)\|0⟩` (Bloch vector `(sin θ, 0, cos θ)`) measured along `n` of the XZ plane at angle `α` (`n = (sin α, 0, cos α)`): the frequency of 0 over 4000 shots is `(1 + cos(θ − α))/2` within 5σ. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_preparing_a_qubit_again` | The density matrix traces a qubit of a Bell pair out (the other is left in `I/2`) before preparing it again; the state vector refuses an entangled qubit and accepts one in a product state. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_preparing_a_qubit_in_a_basis_state_and_measuring_the_last_one` | A qubit in `\|1⟩` (or `\|0⟩`) next to others is removed exactly when prepared again, on both backends (one of its projections has probability 0); the density matrix measures its last qubit like the state vector. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_selection_and_errors` | The registry picks the state vector without channels and the density matrix with them; CV backends refuse qubit operations; size limits, an impossible post-selection, a sampled outcome without a generator and a Kraus set that is not trace preserving raise InputError; measuring every qubit leaves no state. | — | `TOL` | 1 |
 
 (test-sources)=

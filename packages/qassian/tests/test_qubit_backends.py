@@ -269,6 +269,21 @@ def test_preparing_a_qubit_again():
     assert single.state.isclose(StateVector.zero(1))
 
 
+def test_preparing_a_qubit_in_a_basis_state_and_measuring_the_last_one():
+    """A qubit in ``|1⟩`` (or ``|0⟩``) next to others is removed exactly when prepared again, on both backends (one of
+    its projections has probability 0); the density matrix measures its last qubit like the state vector."""
+    ops = [op("qX", 0), op("qH", 1), op("qPlus", 0)]
+    expected = StateVector(np.kron(gates.plane_state("XY", 0.0), gates.plane_state("XY", 0.0)))
+    assert backends.run(ir.Program(2, ops), "statevector").state.isclose(expected)
+    assert backends.run(ir.Program(2, ops), "density_matrix").state.isclose(expected.density_matrix(), atol=TOL)
+    last = [op("qRY", 0, theta=1.1), op("qMeasure", 0, plane="XZ", angle=0.0, outcome=1)]
+    for name in ("statevector", "density_matrix"):
+        result = backends.run(ir.Program(1, last), name)
+        assert result.state is None and abs(result.outcomes[0].density - math.sin(0.55) ** 2) < TOL
+        again = backends.run(ir.Program(1, [*last, op("qPlus", 0)]), name).state  # a new qubit after the last one
+        assert np.allclose(again.expectation(gates.X, [0]), 1.0, rtol=0, atol=TOL)
+
+
 # ----------------------------------------------------------------------------- selection and errors
 def test_selection_and_errors():
     """The registry picks the state vector without channels and the density matrix with them; CV backends refuse

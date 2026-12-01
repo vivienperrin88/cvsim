@@ -81,7 +81,9 @@ class TestGates:
         assert np.allclose(gates.plane_state("XZ", a), [math.cos(a / 2), math.sin(a / 2)], rtol=0, atol=TOL)
 
     def test_invalid_planes_and_angles(self):
-        """An unknown plane or a non-finite angle raises InputError."""
+        """An unknown plane or a non-finite angle raises InputError (and the oracle knows no gate ``T``)."""
+        with pytest.raises(KeyError):
+            dense.gate("T")
         with pytest.raises(InputError, match="plane"):
             gates.observable("XX", 0.0)
         with pytest.raises(InputError, match="angle"):
