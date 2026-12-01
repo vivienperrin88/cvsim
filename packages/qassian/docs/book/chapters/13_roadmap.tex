@@ -26,8 +26,9 @@ pre-contraction; since S18 (\cref{ch:experiments}) seeded samplers, parameter sw
 step-by-step view of a pattern. The
 semantics follow the existing
 libraries \textsf{qlustrix} (CV) and \textsf{graphix} (qubits), which become reference
-implementations for comparison tests. A qubit engine with the same pattern language is planned
-alongside, sharing the graph and flow code.
+implementations for comparison tests. A qubit engine with the same pattern language is under way:
+since Q1 (\cref{ch:qubits}) qubit states, gates, measurement planes, Cliffords, channels and two
+backends; patterns, flows and circuits follow, sharing the graph and flow code.
 
 \paragraph{Compilation.} A pipeline of passes from a pattern to an \code{ir.Program} for a
 \emph{target}: the ideal canonical device, or a description of the laboratory set-up. For the
@@ -131,7 +132,7 @@ A, consolidate & A0--A3 & audit and rename; user guide and tutorials; test strat
 B, a thin end-to-end slice & S12--S18, V1 & IR with feed-forward (done); execution model (done); graph states (done);
   visualisation of circuits and graphs (V1, done); patterns (done); CV flow (done); circuits to patterns (done); samplers, sweeps
   and the step-by-step view (done) \\
-Qubit engine & Q1--Q7 & state-vector and density-matrix simulators, patterns, flows,
+Qubit engine & Q1--Q7 & state-vector and density-matrix simulators (done), patterns, flows,
   Pauli-measurement preprocessing, circuits, noise, GKP encoding \\
 C, digital twin & S19--S25, V2 & mode bases and pulse shaper; phase matching from material data;
   detectors; targets; compilation to the platform; drawings of compiled jobs (V2); reproductions;

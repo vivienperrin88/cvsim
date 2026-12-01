@@ -38,7 +38,7 @@ imports of every module, so the diagram cannot drift from the code.
 \begin{tikzpicture}[node distance=3mm and 1.8mm]
   \def\w{2.5cm}
   % layer 4
-  \node[done,minimum width=\w] (backends) {\code{backends}\\[-1pt]\footnotesize registry: Gaussian, Fock};
+  \node[done,minimum width=\w] (backends) {\code{backends}\\[-1pt]\footnotesize Gaussian, Fock, qubit};
   \node[done,minimum width=\w,right=of backends] (experiments) {\code{experiments}\\[-1pt]\footnotesize samplers, sweeps};
   \node[todo,minimum width=\w,right=of experiments] (protocols) {\code{protocols}\\[-1pt]\footnotesize routing, reservoir, \dots};
   \node[todo,minimum width=\w,right=of protocols] (compiler) {\code{compiler}\\[-1pt]\footnotesize pattern $\to$ program};
@@ -48,9 +48,9 @@ imports of every module, so the diagram cannot drift from the code.
   \node[todo,minimum width=\w,right=of hardware] (characterise) {\code{characterise}\\[-1pt]\footnotesize estimation, witnesses};
   % layer 2
   \node[done,minimum width=\w,below=7mm of hardware] (gaussian) {\code{gaussian}\\[-1pt]\footnotesize states, channels, ledger};
-  \node[todo,minimum width=\w,right=of gaussian] (fock) {\code{fock}, \code{lcg},\\[-1pt]\code{polygauss}, \code{qubit}\\[-1pt]\footnotesize other representations};
-  \node[todo,minimum width=\w,right=of fock] (lindblad) {\code{lindblad}\\[-1pt]\footnotesize open systems};
-  \node[done,minimum width=\w,right=of lindblad] (mbqc) {\code{mbqc}\\[-1pt]\footnotesize graph states, patterns};
+  \node[done,minimum width=\w,right=of gaussian] (qubit) {\code{qubit}\\[-1pt]\footnotesize states, Cliffords (Q1)};
+  \node[todo,minimum width=\w,right=of qubit] (fock) {\code{fock}, \code{lcg},\\[-1pt]\code{polygauss},\\[-1pt]\code{lindblad}};
+  \node[done,minimum width=\w,right=of fock] (mbqc) {\code{mbqc}\\[-1pt]\footnotesize graph states, patterns};
   % layer 1
   \node[done,minimum width=\w,below=7mm of gaussian] (core) {\code{core}\\[-1pt]\footnotesize conventions, linalg, units};
   \node[done,minimum width=\w,right=of core] (ir) {\code{ir}\\[-1pt]\footnotesize programs, feed-forward};
@@ -81,6 +81,8 @@ module allowed to call LAPACK; it adds the symplectic decompositions with a repr
 conversions of laboratory units. \code{ir} defines programs as data, with no physics.
 \item[Layer 2, \code{gaussian}] States, gates, channels, the noise ledger, homodyne and
 heterodyne measurements, photon statistics of Gaussian states.
+\item[Layer 2, \code{qubit}] Pure and mixed states of qubits, gates, the bases of measurements in the
+three planes, the 24 single-qubit Cliffords and their tables, Kraus channels (\cref{ch:qubits}).
 \item[Layer 2, \code{mbqc}] Weighted graphs, finitely squeezed cluster states, the Gaussian graph
 of a pure state, graph rules and entanglement witnesses (\cref{ch:graphs}); measurement patterns,
 their standard form and their ideal lowering to programs (\cref{ch:patterns}); CV flow, which derives
@@ -94,7 +96,7 @@ figures (\cref{ch:drawings}); imported by no other subpackage.
 \item[Layer 4, \code{experiments}] Seeded samplers of settings and circuits, and reproducible parameter
 sweeps saved as JSON (\cref{ch:experiments}).
 \item[Layer 4, \code{backends}] Executors of programs: the Gaussian backend on \qa's engine or
-on \textsf{qttlind}'s, the dense Fock backend, and the registry that chooses the first able to run a program; shots
+on \textsf{qttlind}'s, the dense Fock backend, the qubit state-vector and density-matrix backends, and the registry that chooses the first able to run a program; shots
 and outcomes chosen at run time.
 \end{description}
 
