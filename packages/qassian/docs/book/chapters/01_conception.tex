@@ -39,7 +39,7 @@ imports of every module, so the diagram cannot drift from the code.
   \def\w{2.5cm}
   % layer 4
   \node[done,minimum width=\w] (backends) {\code{backends}\\[-1pt]\footnotesize registry: Gaussian, Fock};
-  \node[todo,minimum width=\w,right=of backends] (experiments) {\code{experiments}\\[-1pt]\footnotesize target $\to$ program};
+  \node[done,minimum width=\w,right=of backends] (experiments) {\code{experiments}\\[-1pt]\footnotesize samplers, sweeps};
   \node[todo,minimum width=\w,right=of experiments] (protocols) {\code{protocols}\\[-1pt]\footnotesize routing, reservoir, \dots};
   \node[todo,minimum width=\w,right=of protocols] (compiler) {\code{compiler}\\[-1pt]\footnotesize pattern $\to$ program};
   \node[done,minimum width=\w,above=3mm of compiler] (viz) {\code{viz}\\[-1pt]\footnotesize drawings (V1)};
@@ -85,11 +85,14 @@ heterodyne measurements, photon statistics of Gaussian states.
 of a pure state, graph rules and entanglement witnesses (\cref{ch:graphs}); measurement patterns,
 their standard form and their ideal lowering to programs (\cref{ch:patterns}); CV flow, which derives
 the corrections and the measurement order from an open graph (\cref{ch:flows}); logical circuits,
-their transpilation, the exact map of a pattern and pre-contraction (\cref{ch:circuits}).
+their transpilation, the exact map of a pattern and pre-contraction (\cref{ch:circuits}); the
+Gaussian graph after each measurement of a pattern (\cref{sec:steps}).
 \item[Layer 3, \code{hardware}] Component models that produce states and ledgers: the joint
 spectral amplitude and its supermodes, the SPOPO, the waveguide, excess noise.
-\item[Layer 4, \code{viz}] Drawings of programs, circuits, graphs, patterns and flows as SVG, Ti\emph{k}Z, text or matplotlib
+\item[Layer 4, \code{viz}] Drawings of programs, circuits, graphs, patterns and flows, and the frames of a pattern step by step, as SVG, Ti\emph{k}Z, text or matplotlib
 figures (\cref{ch:drawings}); imported by no other subpackage.
+\item[Layer 4, \code{experiments}] Seeded samplers of settings and circuits, and reproducible parameter
+sweeps saved as JSON (\cref{ch:experiments}).
 \item[Layer 4, \code{backends}] Executors of programs: the Gaussian backend on \qa's engine or
 on \textsf{qttlind}'s, the dense Fock backend, and the registry that chooses the first able to run a program; shots
 and outcomes chosen at run time.

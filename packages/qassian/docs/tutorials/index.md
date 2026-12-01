@@ -20,6 +20,8 @@ notebooks/08_a_cluster_state_from_squeezers_to_certified_resource
 notebooks/09_a_first_measurement_based_gate
 notebooks/10_which_corrections_cv_flow_on_a_graph
 notebooks/11_from_a_circuit_to_a_pattern
+notebooks/12_a_first_cv_mbqc_program
+notebooks/13_gate_noise_against_squeezing_a_sweep
 ```
 
 | Tutorial | Features | Guide page |
@@ -35,6 +37,8 @@ notebooks/11_from_a_circuit_to_a_pattern
 | A first measurement-based gate | patterns, the wire and its exact finite-squeezing state, noise and fidelity against squeezing, shots with corrections, a chain in standard form, the CZ gadget, pattern drawings | [patterns](../guide/patterns.md) |
 | Which corrections? CV flow on a graph | the paper's example, brute force over orders, causal against CV flow, determinism against squeezing, L1 and L2 corrections, signal shifting, space minimisation, flow drawings | [CV flow](../guide/flows.md), [patterns](../guide/patterns.md) |
 | From a circuit to a pattern: the noise of a measurement-based gate | circuits, transpilation, the exact map against sampled shots, squeezing needed for a gate, the noise ledger by ancilla, pre-contraction | [circuits](../guide/circuits.md) |
+| A first CV-MBQC program, end to end | a circuit, its pattern and flow, the step-by-step view of the Gaussian graph, shots against the exact map, fidelity, pre-contraction | [circuits](../guide/circuits.md), [visualisation](../guide/visualisation.md) |
+| Gate noise against squeezing: a sweep over random gates | random circuits, seeded sweeps over squeezing and wire steps, the $e^{-2r}$ law circuit by circuit, JSON round trip, rerunning one trial | [experiments](../guide/experiments.md), [circuits](../guide/circuits.md) |
 
 Reproductions of published experiments arrive with the hardware layer; they will run in quick mode
 by default and at full size with `QASSIAN_PAPER_SIZE=1`.

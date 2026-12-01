@@ -13,6 +13,9 @@ figure. Two views exist (V1):
 * an ``mbqc.CVFlow`` is drawn as its open graph by layers, with the correction arrows (S16);
 * an ``mbqc.Circuit`` is drawn as the circuit of its gate-by-gate lowering, on modes ``c0, c1, …`` (S17).
 
+``steps(pattern)`` gives the step-by-step view of a pattern: the Gaussian graph of the nodes left after
+each measurement, one frame each, in a self-contained HTML page (S18).
+
 Nothing is drawn unless ``draw`` is called: programs and graphs do not depend on this package.
 
 Example
@@ -40,11 +43,12 @@ from .circuit import STYLES, circuit_scene
 from .graph import flow_scene, graph_scene, pattern_scene
 from .mpl import to_matplotlib
 from .scene import Scene
+from .steps import Steps, steps
 from .svg import to_svg
 from .text import to_text
 from .tikz import to_tikz
 
-__all__ = ["STYLES", "Drawing", "Scene", "draw", "layouts"]
+__all__ = ["STYLES", "Drawing", "Scene", "Steps", "draw", "layouts", "steps"]
 
 
 class Drawing:

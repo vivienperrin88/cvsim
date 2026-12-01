@@ -23,6 +23,7 @@ graphs
 patterns
 flows
 circuits
+experiments
 visualisation
 photon_counting
 sources

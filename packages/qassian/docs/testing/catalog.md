@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **715 test functions** in 40 modules,
-**1446 cases** with their parametrisations (Hypothesis tests count
+The suite has **731 test functions** in 42 modules,
+**1464 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -37,10 +37,11 @@ Columns of the tables:
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
-| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 31 (59) | 0 (0) |
+| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz), [`test_stepping.py`](#test-stepping) | 38 (68) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
 | `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 27 (67) | 2 (16) |
+| `experiments` | [experiments.md](../guide/experiments.md) | [`test_experiments.py`](#test-experiments) | 9 (9) | 0 (0) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (119) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -522,6 +523,25 @@ Execution model (S13, decision D12): the backend registry, declared capabilities
 | `TestHomodyneLO.test_a_basis_vector_is_a_plain_homodyne` | With lo = (0, e^{iθ}) the measured mode is b = e^{−iθ} a₁, whose quadrature x_{b,φ} is x_{φ+θ} of mode 1: the measurement is a homodyne of mode 1 at angle φ + θ, and mode 0 is discarded. | — | `rel=1e-12`, `tol=1e-12` | 1 |
 | `TestHomodyneLO.test_sampled_statistics` | 2000 sampled outcomes have the exact mean L d and variance L V Lᵀ of the measured quadrature within 5σ. | — | — | 1 |
 | `TestHomodyneLO.test_angle_from_feed_forward_and_json` | The angle may depend on an earlier outcome (it is evaluated before the measurement), and the program with its complex mode function survives JSON. | — | `rel=1e-14` | 1 |
+
+(test-experiments)=
+## `test_experiments.py`
+
+qassian.experiments (S18): seeded samplers and parameter sweeps.
+
+9 test functions, 9 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_measurement_settings_are_uniform_in_their_intervals` | α in (−0.3, 0.7) and β in (−0.5, 0.5): every draw inside, means and variances of 10 000 nodes at 5σ. | — | — | 1 |
+| `test_squeezings_are_uniform_in_decibels` | Squeezings uniform in (5, 15) dB: converted back to dB they lie in the interval with mean 10 dB at 5σ. | — | — | 1 |
+| `test_random_circuit` | 1000 gates on three modes with probability 0.3 of a two-mode gate: a valid circuit of the gate set, the fraction of two-mode gates at 5σ of 0.3; one mode gives only single-mode gates; the same seed gives the same circuit. | — | — | 1 |
+| `test_sampler_errors` | Reversed or non-finite intervals, negative decibels and bad counts raise InputError naming the problem. | — | — | 1 |
+| `test_sweep_rows_and_grid_order` | Two values of `r` and three of `n`, two repeats: 12 rows, `n` varying fastest after the repeats, trial indices in order, deterministic results computed from the parameters. | — | — | 1 |
+| `test_sweep_generators_are_numpys_spawned_streams` | Trial `k` received `default_rng(SeedSequence(5).spawn(12)[k])`: rebuilt by hand, by `generator(k)`; the same seed gives the same rows, a longer grid the same first rows, and another seed other rows. | — | — | 1 |
+| `test_sweep_draws_are_independent_standard_normals` | 2000 trials of one standard normal each: mean and variance at 5σ, and the correlation of consecutive trials at 5σ of zero (standard error `1/√N`). | — | — | 1 |
+| `test_sweep_json_and_pandas` | JSON gives back the same sweep, floats bit for bit; `where` selects rows; the data frame has the same columns and values. | — | — | 1 |
+| `test_sweep_errors` | Bad seeds and repeats, an empty grid entry, a reserved name, a result named like a parameter, a non-finite or non-plain result, a missing column, a trial out of range and a foreign JSON document raise InputError. | — | — | 1 |
 
 (test-feedforward)=
 ## `test_feedforward.py`
@@ -1062,6 +1082,20 @@ SPOPO, single-pass waveguide and excess antisqueezing (S11).
 | `TestValidation.test_numpy_integers_are_integers` | Review of the fix: 0-d NumPy arrays and NumPy floats of integral value are accepted sizes. | — | — | 1 |
 | `test_opo_oracle_refuses_parameters_outside_its_model` | The oracle is valid below threshold only (`0 <= σ < 1`, `0 < η <= 1`). | oracle | — | 1 |
 
+(test-stepping)=
+## `test_stepping.py`
+
+qassian.mbqc.stepping (S18): the Gaussian graph of the unmeasured nodes after each measurement.
+
+4 test functions, 6 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_steps_are_the_backends_conditional_graphs` | Every step's graph equals the Gaussian graph of the backend's state after that many measurements, for an input of squeezed modes and for two different sets of outcomes. | — | `TOL`, `atol=TOL * max(1.0, np.abs(Zb).max())`, `rtol=0` | 3 |
+| `test_the_start_is_the_canonical_graph_of_a_vacuum_input` | With a vacuum input, the first graph of a wire is the graph of the vacuum and of a node squeezed by `r` in `p`, joined by `w`: `[[i, w], [w, i e^{−2r}]]`. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_measuring_every_node_leaves_no_graph` | A pattern that measures its only node ends with no graph. | — | — | 1 |
+| `test_invalid_patterns_and_inputs` | An outcome-dependent `β` (from a cubic correction), a mixed input and an input of the wrong size raise InputError naming the problem. | — | — | 1 |
+
 (test-symplectic)=
 ## `test_symplectic.py`
 
@@ -1125,7 +1159,7 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 
 qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 
-31 test functions, 59 cases.
+34 test functions, 62 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -1147,6 +1181,9 @@ qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 | `TestPattern.test_layered_layout_reads_from_inputs_to_outputs` | A chain lies on one row; the CZ gadget is a square, inputs in column 0 and outputs in column 1. | — | `atol=1e-15`, `rtol=0` | 1 |
 | `TestPattern.test_pattern_drawings_keep_the_other_drawings_unchanged` | The pattern rules enter the SVG style only for patterns; positions are given in node order. | — | — | 1 |
 | `TestLogicalCircuit.test_a_circuit_is_drawn_as_its_lowered_program` | A logical circuit gives the same drawing as its gate-by-gate program, on modes `c0, c1`, in both styles; positions are refused. | — | — | 1 |
+| `TestSteps.test_one_frame_per_step_on_one_canvas` | A three-step chain: four frames of the same size; frame `k` shows the nodes left after `k` measurements, a ring on the node measured next (none on the last frame), and no caption: the captions are kept apart and the canvas is as wide as the graph. | — | — | 1 |
+| `TestSteps.test_a_node_keeps_its_place` | The output node is drawn at the same point in every frame. | — | — | 1 |
+| `TestSteps.test_html_page` | The page parses as XML (XHTML), holds one frame div per step with an SVG in it, the first shown and the others hidden; the same pattern gives the same text; the notebook fragment is the body of the page; it saves. | — | — | 1 |
 | `TestFlow.test_one_arrow_per_correction_from_its_node_to_its_target` | Each correction `c_k` of node `j` is one line, one arrowhead and one label, owned by `j`; the line starts at the rim of `j`, the arrowhead's tip ends before the ring of `k`, and the label is `c_k`. | — | — | 1 |
 | `TestFlow.test_layers_are_columns_and_edges_are_dashed` | The first measured layer is the leftmost column and the outputs the rightmost; every graph edge is dashed; inputs and outputs are marked as in a pattern. | — | — | 1 |
 | `TestFlow.test_positions_can_be_given` | Positions given in the order of the open graph's nodes replace the columns of the layers. | — | — | 1 |

@@ -1,0 +1,254 @@
+\chapter{Samplers, sweeps and a pattern step by step}
+\label{ch:experiments}
+
+A study of a measurement-based computer is rarely one run: it asks how a figure of merit changes with
+the squeezing, the measurement settings or the gate, over many random draws. This chapter covers
+what session S18 added for such studies: seeded \emph{samplers} of the settings of a trial and
+reproducible \emph{parameter sweeps} (\code{qassian.experiments}, layer 4), and a way to look inside one
+pattern, the Gaussian graph of the nodes not yet measured after each measurement
+(\code{qassian.mbqc.stepping}), drawn as the frames of an interactive page (\code{viz.steps}). Nothing
+here is new physics: the samplers and sweeps are bookkeeping of randomness, and the steps are the graph
+rules of \cref{sec:graph-rules} applied in the order of the pattern.
+
+\section{Randomness that can be replayed}
+\label{sec:seeds}
+
+Two rules keep a numerical study trustworthy. Every random draw comes from a generator that is passed
+down explicitly (\code{numpy.random.Generator}, never NumPy's global state), so that a result can be
+reproduced from one seed; and the draws of different runs are independent, so that averages and error
+bars mean what they say. The second rule is the delicate one. Seeding run $k$ with
+\code{default_rng(seed + k)} gives streams whose independence nothing guarantees; NumPy's
+\code{SeedSequence} is designed for this case. \code{SeedSequence(seed).spawn(N)} returns $N$ children
+whose states are hashed from the seed and the child's index through a 128-bit entropy pool, and NumPy's
+documentation states that the streams of the children are, with overwhelming probability, statistically
+independent (quoted from the NumPy documentation, not derived here; the test suite checks the mean,
+variance and lag-one correlation of 2000 draws at $5\sigma$).
+
+\paragraph{Numbering.} A sweep runs a \emph{trial}, a function \code{trial(rng, **parameters)} returning
+a dictionary of plain values, on every point of a grid, \code{repeats} times. The points are taken in the
+order of the grid's keys, the last key varying fastest, with the repeats innermost; run $k$ of
+$N$ receives
+\begin{equation}
+\code{rng}_k = \code{default_rng}\bigl(\code{SeedSequence(seed).spawn(N)}[k]\bigr).
+\end{equation}
+NumPy gives child $k$ the spawn key $(k)$, so its stream depends only on \code{seed} and $k$, not on
+$N$ (checked in the tests). The rows therefore come out identical in any order of evaluation (running
+them in parallel would not change them), and one row can be rerun alone with \code{Sweep.generator(k)}.
+Changing the grid or the number of repeats renumbers the runs: a point that gets another index gets
+another stream, so two sweeps over different grids are not paired point by point.
+
+\section{Samplers}
+\label{sec:samplers}
+
+A sampler draws the \emph{settings} of a trial from the generator it is given and from nothing else; the
+outcomes of measurements are sampled by the backends, as before (\cref{sec:registry}).
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Sampler & Distribution \\
+\midrule
+\code{measurement_settings} & $\{j: (\alpha_j, \beta_j)\}$, each uniform in its interval (default
+  $\alpha = 0$, $\beta \in (-\frac12, \frac12)$), drawn node by node, $\alpha$ then $\beta$ \\
+\code{squeezings} & $\{j: r_j\}$ with $10\log_{10}\ee^{2r_j}$ uniform in a range of decibels \\
+\code{random_circuit} & each gate two-mode with probability \code{two_mode} (default 0.4), the name
+  uniform in $R, S, P, F, D$ or $CZ, CX, BS$; angles uniform in $(-\pi, \pi)$ (a beam splitter's $\theta$
+  in $(-\pi/2, \pi/2)$), $r$ uniform in $(-\frac12, \frac12)$, shears and gains standard normal,
+  $\re\alpha$ and $\im\alpha$ normal of deviation $\frac12$ \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent The results are what the rest of the package takes: \code{CVFlow.to_pattern(r, measurements)}
+takes the first two (\cref{sec:flow-pattern}), \code{transpile} the third (\cref{sec:transpile}). Uniform in
+decibels is a choice: it spreads the draws evenly over the range in which a source is quoted, whereas
+uniform in $r$ is the same thing up to the factor $20/\ln 10$, and uniform in variance would crowd the
+draws at the weak end.
+
+\section{Sweeps and their file}
+\label{sec:sweep}
+
+A \code{Sweep} is a list of rows with fixed columns: the parameters, then \code{trial} and \code{repeat}
+(reserved names), then the results in the order the trial returns them. Values are plain (booleans,
+integers, finite floats, strings; NumPy scalars are converted), so that a row has one exact text form:
+the JSON document of schema \code{qassian.sweep/1} holds the seed, the grid, the number of repeats and
+the rows. Python writes a float as the shortest decimal string that reads back to the same double
+(guaranteed since Python 3.1, quoted), so the file reads back bit for bit; the tests compare every float.
+\code{column(name)} gives a NumPy array, \code{where(**values)} the rows that match, \code{to_pandas()} a data
+frame (optional extra \code{pandas}).
+
+\begin{algorithm}[ht]
+\caption{\code{sweep(trial, grid, seed, repeats)}}
+\label{alg:sweep}
+\begin{algorithmic}[1]
+\Require grid $\{\text{name}: \text{values}\}$, every list non-empty; $\code{seed} \ge 0$; $\code{repeats} \ge 1$
+\State points $\gets$ Cartesian product of the grid's values, in key order; $N \gets \lvert\text{points}\rvert \cdot \code{repeats}$
+\State children $\gets \code{SeedSequence(seed).spawn}(N)$
+\State $k \gets 0$
+\For{each point $\bm v$, then each repeat $j$}
+  \State results $\gets \code{trial}(\code{default_rng}(\text{children}[k]), **\bm v)$; check names and plain values
+  \State append the row $(\bm v, k, j, \text{results})$; $k \gets k + 1$
+\EndFor
+\Ensure a \code{Sweep} \Comment{$N$ calls of the trial; no state shared between them}
+\end{algorithmic}
+\end{algorithm}
+
+\section{A study: the error of random gates}
+\label{sec:random-gates}
+
+\Cref{sec:program-map} showed for one gate that the noise of a deterministic pattern is exactly
+$\ee^{-2r}$ times a matrix $Y_0$ of the pattern. A sweep asks how $Y_0$, and the gate error it makes,
+spread over random gates. The book's study draws $\valExpCircuits$ random circuits of four gates on two
+modes from one generator and runs each with weighted and unit-weight wire steps: $\valExpTrials$ trials.
+Each trial transpiles its circuit at $r = 2$ and $r = 3$, checks that $X$ and $\bm d$ are the circuit's
+and that $Y(3) = \ee^{-2}Y(2)$ (largest relative deviation over the study $\valExpLaw$), and uses that
+law for the infidelity of the averaged output at ten squeezing levels, for a squeezed input of random
+strength and angle drawn from the trial's generator.
+
+\begin{figure}[ht]
+\centering
+\includegraphics{figures/experiments.pdf}
+\caption{Left: $1 - F$ of the averaged output against the ancilla squeezing, for each random circuit
+with weighted steps (grey) and the medians of both kinds of step. Right: the noise coefficient
+$\operatorname{tr}Y_0$ of each circuit, unit-weight against weighted steps; the grey line marks equality.}
+\label{fig:experiments}
+\end{figure}
+
+\Cref{fig:experiments} shows three things. The error falls with the squeezing as the $\ee^{-2r}$ law says
+once it is small, every circuit at the same rate. The gate matters as much as the squeezing: over the
+circuits with weighted steps, $\operatorname{tr}Y_0$ varies by a factor $\valExpCoefRatio$, because a
+strong squeezer or a large shear amplifies the noise of the ancillas that follow it. And weighted steps
+never use more ancillas than unit-weight ones and add less noise: at 20\,dB the median infidelity is
+$\valExpMedianW$ with weighted steps against $\valExpMedianU$ with unit-weight steps. Tutorial 13 runs
+the same study with more circuits.
+
+\begin{incode}
+\code{experiments.measurement_settings(rng, nodes, alpha, beta)}, \code{squeezings(rng, nodes, db)},
+\code{random_circuit(rng, num_modes, num_gates, two_mode)}; \code{sweep(trial, grid, seed, repeats)}
+returning \code{Sweep}: \code{rows}, \code{columns}, \code{column}, \code{where}, \code{generator},
+\code{to_json}, \code{from_json}, \code{to_pandas}.
+\end{incode}
+
+\section{A pattern step by step}
+\label{sec:steps}
+
+A Gaussian pattern keeps its state pure until the end: preparations of squeezed vacua, CZ gates and
+homodyne measurements of pure Gaussian states leave pure Gaussian states. After every measurement the
+nodes not yet measured therefore have a Gaussian graph $Z$ (\cref{sec:Z}), and following $Z$ through the
+pattern shows how the measurements move the entanglement onto the outputs.
+
+\paragraph{The start.} The pattern is put in standard form (\cref{sec:standard}), so that every $E$ comes
+before every $M$. The start is the input state (vacuum by default; it must be pure) times the prepared
+nodes, $N_j(r, \theta)$ being $S(r, 2\theta)$ on vacuum, entangled by $\prod CZ(w)$ for the edges, and
+its graph is read with \cref{eq:SigmaZ}. For a wire with a vacuum input it is
+$\begin{psmallmatrix} \ii & w \\ w & \ii\ee^{-2r}\end{psmallmatrix}$.
+
+\paragraph{One measurement.} The command $M_j(\alpha, \beta)$ measures $p_j$ after
+$U(\alpha, \beta) = \ee^{\ii\alpha q}\ee^{\ii\beta q^2}$, and $\ee^{\ii\beta q^2} = P(2\beta)$
+(\cref{sec:commands}). The displacement $\ee^{\ii\alpha q}$ multiplies the wave function by a linear
+phase: it moves the mean, not $Z$. The shear $P(2\beta)$ multiplies
+$\psi(\bm q) \propto \exp(\frac\ii2\bm q^\T Z\bm q)$ by $\exp(\ii\beta q_j^2)$, so it adds $2\beta$ to
+the self-loop $t = Z_{jj}$; this is the rule of a gate (\cref{eq:mobius}) with $a = d = 1$, $b = 0$,
+$c = 2\beta$. The homodyne of $p_j$ then gives the Schur complement \cref{eq:pmeasure}. With $W$ the
+graph of the other nodes and $\bm r$ the links of $j$,
+\begin{equation}
+Z' = W - \frac{\bm r\bm r^\T}{t + 2\beta}.
+\label{eq:step}
+\end{equation}
+Since $\im t > 0$, the denominator never vanishes. The outcome enters only the mean, and the corrections
+$X$ and $Z$ that follow are displacements: \emph{the graphs do not depend on the outcomes}. The
+settings $\beta$ must be numbers; after signal shifting (\cref{sec:signal-shifting}) every setting of a
+Gaussian pattern is one. A cubic $\gamma$ leaves the Gaussian states and is refused.
+
+\paragraph{Round-off.} The rules divide by $t + 2\beta$; parts of $Z'$ that should be zero come out at
+$10^{-17}$ and would be drawn as edges. Real and imaginary parts below $10^{-12}$ of the largest entry
+of $Z$ are set to zero. On the example of \cref{fig:steps}, every step agrees with \cref{eq:step} written
+out by hand to $\valStepSchur$.
+
+\begin{algorithm}[ht]
+\caption{\code{measurement_steps(pattern, inputs)}}
+\label{alg:steps}
+\begin{algorithmic}[1]
+\Require pattern with numeric $\beta$ and $\gamma = 0$; a pure state of its inputs (vacuum by default)
+\State put the pattern in standard form
+\State $Z \gets$ graph of the inputs and prepared nodes after every $E$ \Comment{\cref{eq:SigmaZ}}
+\State steps $\gets [(\text{start}, Z)]$
+\For{each $M_j(\alpha, \beta)$, in order}
+  \State $Z \gets$ rule of $P(2\beta)$ on node $j$ \Comment{\code{graph_rules.apply_gate}, $O(n^3)$}
+  \State $Z \gets$ homodyne of $p_j$: delete $j$ after $R(-\pi/2)$ \Comment{\code{graph_rules.homodyne}, $O(n^3)$}
+  \State set the parts of $Z$ below $10^{-12}\max\lvert Z\rvert$ to zero; append $(j, Z)$
+\EndFor
+\Ensure $n_M + 1$ steps \Comment{$O(n^4)$ for $n$ nodes; no step depends on the outcomes}
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{The view.} \code{viz.steps(pattern)} draws each step as a graph view (\cref{sec:pattern-view}):
+the nodes keep their places in the pattern drawing from frame to frame, the frames share one canvas, the
+node measured next has a ring in the colour of measurements, and complex weights and self-loops are
+written as in \cref{ch:graphs}. The frames hold only the graph, so the canvas fits it; the caption of each
+step (\code{Steps.captions}) is written once, next to the controls. In a notebook the frames come as one
+self-contained page (XHTML, inline SVG, no external script) with \emph{previous} and \emph{next}
+buttons and a slider; \code{save(path)} writes it to a file. \Cref{fig:steps} shows the $\valStepFrames$ frames of the CZ gadget of
+\cref{sec:gadgets} at $r = 1$, its inputs measured with $\beta = 0.15$ and $-0.1$: each measurement of an
+input moves its loop and its link onto an output, and at the end the outputs hold the CZ of weight 0.7
+with self-loops of order $\ee^{-2r}$.
+
+\begin{figure}[ht]
+\centering
+\begin{tabular}{@{}c@{\hspace{4mm}}c@{\hspace{4mm}}c@{}}
+\input{generated/tikz_steps_0.tex} & \input{generated/tikz_steps_1.tex} & \input{generated/tikz_steps_2.tex} \\
+\footnotesize start; next: $M_0$ & \footnotesize after $M_0$; next: $M_1$ & \footnotesize after $M_1$: the outputs
+\end{tabular}
+\caption{The CZ gadget step by step, drawn by \code{viz.steps}: the start (all four nodes, before any
+measurement), after $M_0$, and after $M_1$ (the outputs). The ring marks the node measured next; the
+frames carry no caption, so the lines under them are set in \LaTeX.}
+\label{fig:steps}
+\end{figure}
+
+\begin{incode}
+\code{mbqc.stepping.measurement_steps(pattern, inputs=None)} returning \code{Step}s
+(\code{measured}, \code{setting}, \code{nodes}, \code{graph}); \code{viz.steps(pattern, inputs=None,
+positions=None)} returning \code{Steps}: \code{scenes}, \code{captions}, \code{html()},
+\code{fragment()}, \code{save(path)}.
+\end{incode}
+
+\section{Verification}
+\label{sec:experiments-verification}
+
+\paragraph{Samplers and sweeps} (\code{tests/test_experiments.py}). The moments of the uniform
+distributions and the fraction of two-mode gates over 10\,000 draws, at $5\sigma$; the generators of a
+sweep rebuilt by hand from \code{SeedSequence}; the same seed giving the same rows and another seed
+other rows; mean, variance and lag-one correlation of 2000 standard normals drawn by successive rows, at
+$5\sigma$; JSON and data frame round trips, bit for bit; every invalid input.
+
+\paragraph{Steps} (\code{tests/test_stepping.py}). The independent reference is the backend: the
+resource and the first $k$ measurements are lowered to a program and run on the Gaussian backend with
+fixed outcomes, and the Gaussian graph of the state left must be step $k$, for a chain, the CZ gadget
+and a flow pattern with squeezed inputs, and for two sets of outcomes ($10^{-11}$ relative). The start
+of a wire against its closed form. The view (\code{tests/test_viz.py}): frames, rings and captions
+against the steps, a canvas as wide as the graph, the page parsed as XML. No reference library follows a pattern measurement by
+measurement, and qlustrix's sweeps use their own streams, so nothing here is compared number for number
+with another library.
+
+\section{Pitfalls}
+\label{sec:experiments-pitfalls}
+
+\begin{pitfall}[Sweeps and steps]
+\begin{itemize}
+\item A trial must draw only from the generator it receives; anything else is not reproduced by the
+seed.
+\item Streams follow the trial index: changing the grid or the repeats renumbers the runs and gives
+most points other streams. Rerun a row with \code{generator(k)} of the sweep that produced it.
+\item Rows hold plain values: summarise arrays and states into numbers in the trial.
+\item The steps show $Z$, which does not depend on the outcomes; the means, which do, are not drawn.
+\item Settings $\beta$ that depend on outcomes are refused: shift the signals first.
+\end{itemize}
+\end{pitfall}
+
+\begin{planned}
+Sweeps over the parameters of a described device, with its budget reports (S22); the platform view of a
+compiled job (V2).
+\end{planned}
+
+\booklisting{16_experiments.py}{A seeded sweep of a wire's noise, read back and rerun row by row, and a
+wire followed through its measurement.}{ex:experiments}

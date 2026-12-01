@@ -13,6 +13,7 @@ The subpackages are listed in dependency order as they are implemented.
    qassian.gaussian
    qassian.mbqc
    qassian.backends
+   qassian.experiments
    qassian.viz
    qassian.hardware
    qassian.reference

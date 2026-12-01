@@ -221,6 +221,23 @@ decision D20:
   `K = O(e^{−2r})` and `Std m = O(e^{r})`: the shot-to-shot spread is `O(e^{−r})` (wire: `|c|/√s`, tested).
   With `|I| = |O|`, any two valid corrections of a flow give the same map (tested).
 
+## Experiments: samplers and sweeps **[tested]**
+
+`qassian.experiments`, roadmap S18:
+
+* **Samplers** take a `numpy.random.Generator` and nothing else random. `measurement_settings`:
+  `{node: (α, β)}`, each uniform in its interval, nodes in the order given (`α` then `β` per node).
+  `squeezings`: `{node: r}`, uniform in dB (`10 log₁₀ e^{2r}`). `random_circuit`: two-mode with
+  probability `two_mode` (when `M ≥ 2`), gate names uniform in `R S P F D` or `CZ CX BS`; `θ, φ`
+  uniform in `(−π, π)` (beam splitter `θ` in `(−π/2, π/2)`), `r` uniform in `(−0.5, 0.5)`, shears and
+  gains standard normal, `Re α`, `Im α` normal of deviation 0.5.
+* **Sweep**: trials numbered over the grid in the order of its keys, the last key varying fastest and
+  the repeats innermost; trial `k` receives `default_rng(SeedSequence(seed).spawn(N)[k])`, `N` the
+  number of trials; that child has spawn key `(k,)`, so its stream depends on `seed` and `k` only. Columns: the parameters, `trial`, `repeat`, then the results in the order the
+  trial returns them (`trial` and `repeat` are reserved). Values are plain (bool, int, finite float,
+  str); NumPy scalars are converted. JSON schema `qassian.sweep/1`; floats are written by `repr` and
+  read back bit for bit.
+
 ## Drawings **[tested]**
 
 `qassian.viz`, session V1, decision D19. A drawing is a scene of shapes in abstract units (one
@@ -252,6 +269,15 @@ circuit column or one layout unit), `y` pointing down; renderers map each shape'
   arrow (role `correction`) from each measured node `j` to each node `k` of its correction, labelled
   `c_k` a quarter of the way along (the correction is `X_k(−c_k m_j)`). The SVG rules of this role
   are written only into flow drawings.
+* **Steps** (S18). `mbqc.stepping.measurement_steps`: the pattern is standardised; step 0 is the
+  Gaussian graph after every `E`, step `k` after the `k`-th measurement (rule of `P(2β)`, then
+  homodyne of `p`); parts below `1e-12` of the largest entry of `Z` are set to zero. Needs numeric
+  `β` and `γ = 0`; the input, vacuum by default, must be pure. `viz.steps`: one scene per step on
+  a common canvas, nodes at their places in the pattern drawing, the next node ringed (role
+  `measure`, drawn under its label); the canvas fits the graph, with no caption in the frames.
+  `Steps.captions`: `start` or `step k: measured j`, then `; next: M<j>` or `; outputs left`, written
+  once in the HTML page, next to the controls. The page is self-contained XHTML with *previous*,
+  *next* and a slider, and no external script.
 * **Colours** (all renderers): blue operations and nodes, orange classical lines, self-loops and
   correction arrows, aqua measurements, grey channels and wires.
 * **Output.** SVG at 48 px per unit, TikZ at 0.8 cm per unit, two decimals; an unchanged scene gives

@@ -22,7 +22,8 @@ and $Z$, rewriting to a standard form, and the lowering to programs; since S16 (
 CV flow, which decides whether a pattern is deterministic and in what order to measure, signal
 shifting and space minimisation; since S17 (\cref{ch:circuits}) the logical circuit, its
 transpilation, the exact Gaussian map of a pattern with its noise attributed step by step, and
-pre-contraction. What remains is an interactive view of a pattern and parameter sweeps (S18). The
+pre-contraction; since S18 (\cref{ch:experiments}) seeded samplers, parameter sweeps and a
+step-by-step view of a pattern. The
 semantics follow the existing
 libraries \textsf{qlustrix} (CV) and \textsf{graphix} (qubits), which become reference
 implementations for comparison tests. A qubit engine with the same pattern language is planned
@@ -128,8 +129,8 @@ Phase & Sessions & Content \\
 A, consolidate & A0--A3 & audit and rename; user guide and tutorials; test strategy and
   catalogue; design records (done) \\
 B, a thin end-to-end slice & S12--S18, V1 & IR with feed-forward (done); execution model (done); graph states (done);
-  visualisation of circuits and graphs (V1, done); patterns (done); CV flow (done); circuits to patterns (done); an interactive
-  pattern view \\
+  visualisation of circuits and graphs (V1, done); patterns (done); CV flow (done); circuits to patterns (done); samplers, sweeps
+  and the step-by-step view (done) \\
 Qubit engine & Q1--Q7 & state-vector and density-matrix simulators, patterns, flows,
   Pauli-measurement preprocessing, circuits, noise, GKP encoding \\
 C, digital twin & S19--S25, V2 & mode bases and pulse shaper; phase matching from material data;

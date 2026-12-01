@@ -61,7 +61,10 @@ This is the CV counterpart of removing Pauli measurements from a qubit pattern.
 The guide book derives both decompositions, the reductions of `CX` and `BS` and the map
 (chapter "Circuits and the map of a pattern"); the tutorial
 [From a circuit to a pattern](../tutorials/notebooks/11_from_a_circuit_to_a_pattern.ipynb) uses all of
-them on a two-mode gate.
+them on a two-mode gate; [A first CV-MBQC program](../tutorials/notebooks/12_a_first_cv_mbqc_program.ipynb)
+follows one program from the circuit to its shots, and
+[Gate noise against squeezing](../tutorials/notebooks/13_gate_noise_against_squeezing_a_sweep.ipynb)
+looks at the error of many random gates.
 
 ## In qassian
 

@@ -17,6 +17,7 @@ each node ``k`` of its correction, labelled with ``c_k`` (the correction is ``X_
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import fields, replace
 from typing import Any
 
@@ -25,11 +26,12 @@ import numpy.typing as npt
 
 from ..errors import ShapeError
 from ..mbqc import CVFlow, Graph, M, Pattern
+from ..mbqc.stepping import Step
 from . import layouts
 from .circuit import value_text
 from .scene import Circle, Line, Polygon, Rect, Scene, Shape, Text
 
-__all__ = ["flow_scene", "graph_scene", "pattern_scene", "weight_text"]
+__all__ = ["flow_scene", "graph_scene", "pattern_scene", "steps_scenes", "weight_text"]
 
 NODE_R = 0.22
 LOOP_R = 0.2
@@ -142,6 +144,50 @@ def flow_scene(flow: CVFlow, positions: npt.ArrayLike | None = None) -> Scene:
             shapes += _arrow(xy[row[j]], xy[row[k]], weight_text(c), owner=j)
     shapes += _ends(xy, row, og.inputs, og.outputs)
     return _fitted(shapes)
+
+
+def steps_scenes(pattern: Pattern, steps: Sequence[Step], positions: npt.ArrayLike | None = None) -> list[Scene]:
+    """One scene per step of :func:`qassian.mbqc.stepping.measurement_steps`, on one canvas.
+
+    Each scene draws the Gaussian graph of the nodes left, at the positions of the whole pattern
+    (:func:`~qassian.viz.layouts.layered` from the inputs by default), with its self-loops; inputs
+    boxed, outputs ringed; the node measured next ringed in the colour of measurements. The captions of
+    the steps are not drawn: the canvas fits the graph, and :class:`qassian.viz.Steps` shows them once.
+
+    Parameters
+    ----------
+    pattern
+        The pattern the steps come from.
+    steps
+        Its steps.
+    positions
+        ``N x 2`` positions of ``pattern.nodes``, in that order.
+
+    Raises
+    ------
+    ShapeError
+        ``positions`` is not ``N x 2``.
+    """
+    g = pattern.graph()
+    labels = pattern.nodes
+    row = {n: k for k, n in enumerate(labels)}
+    if positions is None:
+        positions = layouts.layered(g, [row[n] for n in pattern.inputs])
+    xy = _positions(g, positions)
+    frames = []
+    for k, step in enumerate(steps):
+        nodes = step.nodes
+        sub = xy[[row[n] for n in nodes]]
+        shapes = _graph_shapes(step.graph, sub, nodes) if step.graph is not None else []
+        shapes += _ends(
+            xy, row, tuple(n for n in pattern.inputs if n in nodes), tuple(n for n in pattern.outputs if n in nodes)
+        )
+        nxt = steps[k + 1].measured if k + 1 < len(steps) else None
+        if nxt is not None:  # drawn first, so that the node and its label stay on top
+            x, y = xy[row[nxt]]
+            shapes.insert(0, Circle(float(x), float(y), NODE_R + 0.12, "measure", owner=nxt))
+        frames.append(shapes)
+    return _fitted_together(frames)
 
 
 def _ends(xy: np.ndarray, row: dict[int, int], inputs: tuple[int, ...], outputs: tuple[int, ...]) -> list[Shape]:
@@ -257,19 +303,25 @@ def _extent(s: Shape) -> tuple[float, float, float, float]:
 
 def _fitted(shapes: list[Shape]) -> Scene:
     """The scene with every shape moved so that the drawing starts at the margin, coordinates rounded to 1e-6."""
-    boxes = np.array([_extent(s) for s in shapes])
+    return _fitted_together([shapes])[0]
+
+
+def _fitted_together(frames: list[list[Shape]]) -> list[Scene]:
+    """Scenes of several frames moved by the same amount onto one canvas, so that a node keeps its place."""
+    boxes = np.array([_extent(s) for shapes in frames for s in shapes])
     dx, dy = MARGIN - boxes[:, 0].min(), MARGIN - boxes[:, 1].min()
-    width = float(boxes[:, 2].max() + dx + MARGIN)
-    height = float(boxes[:, 3].max() + dy + MARGIN)
-    moved = []
-    for s in shapes:
-        changes: dict[str, Any] = {}
-        for f in fields(s):
-            value = getattr(s, f.name)
-            if isinstance(value, float):
-                shift = dx if f.name in ("x", "x1", "x2", "cx") else dy if f.name in ("y", "y1", "y2", "cy") else 0.0
-                changes[f.name] = round(value + shift, 6)
-            elif f.name == "points":
-                changes[f.name] = tuple((round(x + dx, 6), round(y + dy, 6)) for x, y in value)
-        moved.append(replace(s, **changes))
-    return Scene(round(width, 6), round(height, 6), tuple(moved))
+    width = round(float(boxes[:, 2].max() + dx + MARGIN), 6)
+    height = round(float(boxes[:, 3].max() + dy + MARGIN), 6)
+    return [Scene(width, height, tuple(_moved(s, dx, dy) for s in shapes)) for shapes in frames]
+
+
+def _moved(s: Shape, dx: float, dy: float) -> Shape:
+    changes: dict[str, Any] = {}
+    for f in fields(s):
+        value = getattr(s, f.name)
+        if isinstance(value, float):
+            shift = dx if f.name in ("x", "x1", "x2", "cx") else dy if f.name in ("y", "y1", "y2", "cy") else 0.0
+            changes[f.name] = round(value + shift, 6)
+        elif f.name == "points":
+            changes[f.name] = tuple((round(x + dx, 6), round(y + dy, 6)) for x, y in value)
+    return replace(s, **changes)

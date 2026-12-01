@@ -322,6 +322,23 @@ What neither library offers is checked otherwise (`tests/test_circuits.py`, `tes
 | One shot against the average | the slope of the mean in the outcome against the closed form `c/s`; spread ratio `e` per unit of `r`; 4000 sampled shots | 1e-10; 5e-3; 5σ |
 | Pre-contraction | same output as the original pattern for the same outcomes (chain, ladder, `r = 0.6, 2`); `Z'` and the mean against the backend's homodyne conditioning of the resource | 1e-11 relative to `e^{2r}`; 1e-10 |
 
+## S18: samplers, sweeps and the pattern step by step
+
+Nothing is compared with a reference library. qlustrix has samplers of measurement settings and a
+sweep object around its own backend, but its random streams and file formats are its own, so its
+numbers cannot be matched draw for draw, and nothing in The Walrus, MrMustard or graphix follows a
+pattern measurement by measurement. Each part is checked otherwise (`tests/test_experiments.py`,
+`test_stepping.py`, `test_viz.py`):
+
+| Feature | Check | Agreement |
+| --- | --- | --- |
+| Samplers of settings, squeezings and circuits | moments of the uniform distributions and the two-mode fraction over 10 000 draws | 5σ |
+| Generators of a sweep | NumPy's `SeedSequence(seed).spawn(N)[k]` rebuilt by hand; same seed, same rows | exact |
+| Independence of the rows | mean, variance and lag-1 correlation of 2000 standard normals | 5σ |
+| JSON and data frame | round trip | bit for bit |
+| Gaussian graph after each measurement | the backend's state after the first `k` measurements (fixed outcomes, two sets), its Gaussian graph: a chain, the CZ gadget, a flow pattern, squeezed inputs | 1e-11 relative |
+| Step view | frames, rings and captions against the steps; XHTML parsed | exact |
+
 ## Only in qassian, and how it is checked
 
 | Feature | Check |
@@ -339,6 +356,7 @@ What neither library offers is checked otherwise (`tests/test_circuits.py`, `tes
 | Drawings of programs and graphs (V1) | structure against the program or graph, reference files, XML and pdfLaTeX, see "V1: drawings" |
 | Standard form with cubic measurements, exact finite-squeezing wire, ideal maps and fidelity to them, pattern drawings (S15) | polynomial identity, closed forms, Fock oracle, see "S15: patterns" |
 | Transpilation, the exact map of a program with its ledger, pre-contraction (S17) | deferred measurement, Fock oracle, closed forms, see "S17: circuits and the map of a pattern" |
+| Seeded samplers and sweeps, the Gaussian graph after each measurement and its view (S18) | moments at 5σ, NumPy's seeding, the backend's conditional states, see "S18: samplers, sweeps and the pattern step by step" |
 | Signal shifting, space minimisation, flow drawings (S16) | same states for the same (shifted) outcomes, exhaustive search, structure, see "S16: CV flow" |
 
 ## Only in the references (for now)

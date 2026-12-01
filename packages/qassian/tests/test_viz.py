@@ -40,7 +40,7 @@ from qassian.mbqc import (
 )
 from qassian.viz import layouts
 from qassian.viz.circuit import CHAR, label
-from qassian.viz.graph import weight_text
+from qassian.viz.graph import MARGIN, _extent, weight_text
 from qassian.viz.scene import Circle, Line, Polygon, Rect, Text
 from qassian.viz.tikz import latex_text
 
@@ -415,6 +415,54 @@ class TestLogicalCircuit:
         assert viz.draw(c).text().splitlines()[0].startswith("c0 ")
         with pytest.raises(InputError, match="positions apply"):
             viz.draw(c, positions=[[0, 0], [1, 0]])
+
+
+class TestSteps:
+    def test_one_frame_per_step_on_one_canvas(self):
+        """A three-step chain: four frames of the same size; frame ``k`` shows the nodes left after ``k`` measurements,
+        a ring on the node measured next (none on the last frame), and no caption: the captions are kept apart and the
+        canvas is as wide as the graph."""
+        pattern = gadgets.chain(1.0, [(0.1, 0.2), (0.0, 0.3), (0.2, -0.1)])
+        view = viz.steps(pattern)
+        assert len(view) == 4 and len({(s.width, s.height) for s in view.scenes}) == 1
+        for k, scene in enumerate(view.scenes):
+            labels = sorted(int(t.text) for t in scene.with_role("label"))
+            assert labels == list(range(k, 4))
+            rings = [s.owner for s in scene.with_role("measure")]
+            assert rings == ([k] if k < 3 else [])
+            assert not any(isinstance(s, Text) and s.role == "setting" for s in scene.shapes)
+        assert view.captions == (
+            "start; next: M0",
+            "step 1: measured 0; next: M1",
+            "step 2: measured 1; next: M2",
+            "step 3: measured 2; outputs left",
+        )
+        widest = max(_extent(s)[2] for scene in view.scenes for s in scene.shapes)
+        assert math.isclose(view.scenes[0].width, widest + MARGIN, abs_tol=1e-5)  # the graph sets the canvas
+
+    def test_a_node_keeps_its_place(self):
+        """The output node is drawn at the same point in every frame."""
+        view = viz.steps(gadgets.cz_gadget(1.0, 0.5))
+        nodes = [s for scene in view.scenes for s in scene.with_role("node") if isinstance(s, Circle)]
+        places = {(s.cx, s.cy) for s in nodes if s.owner == 3}
+        assert len(places) == 1
+        given = viz.steps(gadgets.wire(1.0), positions=[[0.0, 0.0], [0.0, 2.0]])
+        nodes = {s.owner: (s.cx, s.cy) for s in given.scenes[0].with_role("node") if isinstance(s, Circle)}
+        assert math.isclose(nodes[1][1] - nodes[0][1], 2.0) and math.isclose(nodes[1][0], nodes[0][0])
+
+    def test_html_page(self, tmp_path):
+        """The page parses as XML (XHTML), holds one frame div per step with an SVG in it, the first shown and the
+        others hidden; the same pattern gives the same text; the notebook fragment is the body of the page; it saves."""
+        view = viz.steps(gadgets.chain(1.0, [(0.1, 0.2), (0.0, 0.3)]))
+        root = ET.fromstring(view.html())
+        ns = {"h": "http://www.w3.org/1999/xhtml", "s": "http://www.w3.org/2000/svg"}
+        frames = root.findall(".//h:div[@class='qassian-frame']", ns)
+        assert len(frames) == 3 and all(f.find("s:svg", ns) is not None for f in frames)
+        assert [f.get("style") for f in frames] == ["display:block", "display:none", "display:none"]
+        assert root.find(".//h:input[@class='qassian-slider']", ns).get("max") == "2"
+        assert view.html() == viz.steps(gadgets.chain(1.0, [(0.1, 0.2), (0.0, 0.3)])).html()
+        assert view._repr_html_() in view.html() and repr(view) == "Steps(3 frames)"
+        assert view.save(tmp_path / "steps.html").read_text(encoding="utf-8") == view.html()
 
 
 class TestFlow:
