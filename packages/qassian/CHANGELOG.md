@@ -35,6 +35,16 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **S18 — samplers, sweeps and the pattern step by step** (`qassian.experiments`,
+  `qassian.mbqc.stepping`, `qassian.viz.steps`). Seeded samplers `measurement_settings`,
+  `squeezings` (uniform in dB) and `random_circuit`; `sweep(trial, grid, seed, repeats)` gives
+  trial `k` the generator `default_rng(SeedSequence(seed).spawn(N)[k])` and returns a `Sweep` of
+  plain rows (`column`, `where`, `generator(k)` to rerun one row, JSON schema `qassian.sweep/1` read
+  back bit for bit, `to_pandas`). `measurement_steps(pattern, inputs)`: the Gaussian graph of the
+  unmeasured nodes at the start and after each measurement, by the graph rules; `viz.steps` draws
+  them as frames of one self-contained HTML page with buttons and a slider. Guide page
+  "experiments", a step-view section in "visualisation", tutorials 12 (a first CV-MBQC program, end
+  to end) and 13 (gate noise against squeezing over random circuits, a seeded sweep).
 - **S17 — circuits and the map of a pattern** (`qassian.mbqc`, `qassian.gaussian.maps`, decision
   D20). `Circuit` of Gaussian gates (R, S, P, F, D, X, Z, CZ, CX, BS) with `gaussian_map()` and the
   gate-by-gate `to_program()`; `transpile(circuit, r, unit_weights=False)` to a pattern (fused

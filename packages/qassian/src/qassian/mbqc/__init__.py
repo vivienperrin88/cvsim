@@ -32,6 +32,11 @@ Implemented (S17):
   of a pattern;
 * :mod:`~qassian.mbqc.precontraction` -- non-adaptive homodyne nodes measured on the resource first.
 
+Implemented (S18):
+
+* :mod:`~qassian.mbqc.stepping` -- the Gaussian graph of the unmeasured nodes after each measurement
+  (drawn by :func:`qassian.viz.steps`); samplers and sweeps are in :mod:`qassian.experiments`.
+
 Planned: the qubit patterns and flows (Q2–Q4) and the GKP
 encoding (Q7).
 """
