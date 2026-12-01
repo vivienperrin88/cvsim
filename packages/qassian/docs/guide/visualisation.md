@@ -62,7 +62,8 @@ the measurement's $\beta$, then the homodyne of $p$. The node measured next has 
 measurements; nodes keep their places from frame to frame. The frames come in one self-contained HTML
 page with *previous* and *next* buttons and a slider, shown inline in a notebook and saved with
 `save("steps.html")`. The outcomes and the corrections only move the mean, so the graphs do not depend
-on them.
+on them. [A first CV-MBQC program](../tutorials/notebooks/12_a_first_cv_mbqc_program.ipynb) steps
+through the pattern of a two-mode circuit.
 
 ## In qassian
 

@@ -62,6 +62,9 @@ assert Sweep.from_json(s.to_json()) == s
 assert s.generator(7).uniform(-1, 1) == s.rows[7]["alpha"]  # rerun one row from its index
 ```
 
+[Gate noise against squeezing](../tutorials/notebooks/13_gate_noise_against_squeezing_a_sweep.ipynb)
+sweeps random circuits over squeezing levels and wire steps, saves the sweep and reruns one trial.
+
 ## Pitfalls
 
 - **Pass the generator down.** A trial that calls `np.random` directly, or creates its own generator
