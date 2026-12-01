@@ -40,7 +40,7 @@ from qassian.mbqc import (
 )
 from qassian.viz import layouts
 from qassian.viz.circuit import CHAR, label
-from qassian.viz.graph import weight_text
+from qassian.viz.graph import MARGIN, _extent, weight_text
 from qassian.viz.scene import Circle, Line, Polygon, Rect, Text
 from qassian.viz.tikz import latex_text
 
@@ -420,7 +420,8 @@ class TestLogicalCircuit:
 class TestSteps:
     def test_one_frame_per_step_on_one_canvas(self):
         """A three-step chain: four frames of the same size; frame ``k`` shows the nodes left after ``k`` measurements,
-        a ring on the node measured next (none on the last frame), and its caption."""
+        a ring on the node measured next (none on the last frame), and no caption: the captions are kept apart and the
+        canvas is as wide as the graph."""
         pattern = gadgets.chain(1.0, [(0.1, 0.2), (0.0, 0.3), (0.2, -0.1)])
         view = viz.steps(pattern)
         assert len(view) == 4 and len({(s.width, s.height) for s in view.scenes}) == 1
@@ -429,7 +430,15 @@ class TestSteps:
             assert labels == list(range(k, 4))
             rings = [s.owner for s in scene.with_role("measure")]
             assert rings == ([k] if k < 3 else [])
-        assert view.captions[0] == "start; next: M0" and view.captions[-1] == "step 3: measured 2; outputs left"
+            assert not any(isinstance(s, Text) and s.role == "setting" for s in scene.shapes)
+        assert view.captions == (
+            "start; next: M0",
+            "step 1: measured 0; next: M1",
+            "step 2: measured 1; next: M2",
+            "step 3: measured 2; outputs left",
+        )
+        widest = max(_extent(s)[2] for scene in view.scenes for s in scene.shapes)
+        assert math.isclose(view.scenes[0].width, widest + MARGIN, abs_tol=1e-5)  # the graph sets the canvas
 
     def test_a_node_keeps_its_place(self):
         """The output node is drawn at the same point in every frame."""

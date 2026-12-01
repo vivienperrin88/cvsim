@@ -151,8 +151,8 @@ def steps_scenes(pattern: Pattern, steps: Sequence[Step], positions: npt.ArrayLi
 
     Each scene draws the Gaussian graph of the nodes left, at the positions of the whole pattern
     (:func:`~qassian.viz.layouts.layered` from the inputs by default), with its self-loops; inputs
-    boxed, outputs ringed; the node measured next ringed in the colour of measurements; and a caption
-    line (role ``setting``).
+    boxed, outputs ringed; the node measured next ringed in the colour of measurements. The captions of
+    the steps are not drawn: the canvas fits the graph, and :class:`qassian.viz.Steps` shows them once.
 
     Parameters
     ----------
@@ -174,8 +174,6 @@ def steps_scenes(pattern: Pattern, steps: Sequence[Step], positions: npt.ArrayLi
     if positions is None:
         positions = layouts.layered(g, [row[n] for n in pattern.inputs])
     xy = _positions(g, positions)
-    bottom = float(xy[:, 1].max()) + NODE_R + 0.9
-    left = float(xy[:, 0].min()) - NODE_R
     frames = []
     for k, step in enumerate(steps):
         nodes = step.nodes
@@ -188,15 +186,8 @@ def steps_scenes(pattern: Pattern, steps: Sequence[Step], positions: npt.ArrayLi
         if nxt is not None:  # drawn first, so that the node and its label stay on top
             x, y = xy[row[nxt]]
             shapes.insert(0, Circle(float(x), float(y), NODE_R + 0.12, "measure", owner=nxt))
-        shapes.append(Text(left, bottom, _caption(k, step, nxt), "setting", anchor="start"))
         frames.append(shapes)
     return _fitted_together(frames)
-
-
-def _caption(k: int, step: Step, nxt: int | None) -> str:
-    done = "start" if step.measured is None else f"step {k}: measured {step.measured}"
-    after = f"; next: M{nxt}" if nxt is not None else "; outputs left"
-    return done + after
 
 
 def _ends(xy: np.ndarray, row: dict[int, int], inputs: tuple[int, ...], outputs: tuple[int, ...]) -> list[Shape]:

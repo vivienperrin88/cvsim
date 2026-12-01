@@ -1,7 +1,8 @@
 """The step-by-step view of a pattern: one frame per measurement, in one self-contained HTML page (roadmap S18).
 
 Each frame is the graph view of the Gaussian graph of the nodes not yet measured
-(:func:`qassian.mbqc.stepping.measurement_steps`), drawn as SVG on a common canvas. The page holds
+(:func:`qassian.mbqc.stepping.measurement_steps`), drawn as SVG on a common canvas that fits the
+graph; the caption of the frame shown is written once, next to the controls. The page holds
 every frame and a few lines of plain JavaScript (previous, next, a slider); it needs nothing from the
 network, works in a notebook (``_repr_html_``) and in a browser, and is the same text for the same
 pattern (the identifier of the page is a hash of its frames).
@@ -16,9 +17,9 @@ import numpy.typing as npt
 
 from ..gaussian import GaussianState
 from ..mbqc import Pattern
-from ..mbqc.stepping import measurement_steps
+from ..mbqc.stepping import Step, measurement_steps
 from .graph import steps_scenes
-from .scene import Scene, Text
+from .scene import Scene
 from .svg import to_svg
 
 __all__ = ["Steps", "steps"]
@@ -130,6 +131,13 @@ def steps(pattern: Pattern, inputs: GaussianState | None = None, positions: npt.
     """
     std = pattern.standardize()
     stepped = measurement_steps(std, inputs)
-    scenes = steps_scenes(std, stepped, positions)
-    captions = [next(t.text for t in s.shapes if isinstance(t, Text) and t.role == "setting") for s in scenes]
-    return Steps(scenes, captions)
+    following = [s.measured for s in stepped[1:]] + [None]
+    captions = [_caption(k, step, nxt) for k, (step, nxt) in enumerate(zip(stepped, following, strict=True))]
+    return Steps(steps_scenes(std, stepped, positions), captions)
+
+
+def _caption(k: int, step: Step, nxt: int | None) -> str:
+    """``start`` or ``step k: measured j``, then the node measured next or ``outputs left``."""
+    done = "start" if step.measured is None else f"step {k}: measured {step.measured}"
+    after = f"; next: M{nxt}" if nxt is not None else "; outputs left"
+    return done + after

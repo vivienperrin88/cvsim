@@ -59,7 +59,8 @@ rendering lists the corrections as `j → k: c`.
 state of the nodes not yet measured stays pure, so each step is the graph view of its Gaussian graph
 $Z$ (complex weights, self-loops), obtained by the graph rules of [graphs](graphs.md): the shear of
 the measurement's $\beta$, then the homodyne of $p$. The node measured next has a ring in the colour of
-measurements; nodes keep their places from frame to frame. The frames come in one self-contained HTML
+measurements; nodes keep their places from frame to frame. A frame holds only the graph, so its
+canvas fits it; the caption of each step (`Steps.captions`) is written once, next to the controls. The frames come in one self-contained HTML
 page with *previous* and *next* buttons and a slider, shown inline in a notebook and saved with
 `save("steps.html")`. The outcomes and the corrections only move the mean, so the graphs do not depend
 on them. [A first CV-MBQC program](../tutorials/notebooks/12_a_first_cv_mbqc_program.ipynb) steps

@@ -274,9 +274,10 @@ circuit column or one layout unit), `y` pointing down; renderers map each shape'
   homodyne of `p`); parts below `1e-12` of the largest entry of `Z` are set to zero. Needs numeric
   `β` and `γ = 0`; the input, vacuum by default, must be pure. `viz.steps`: one scene per step on
   a common canvas, nodes at their places in the pattern drawing, the next node ringed (role
-  `measure`, drawn under its label), captions `start` or `step k: measured j`, then `; next: M<j>`
-  or `; outputs left`; the HTML page is self-contained XHTML
-  with *previous*, *next* and a slider, and no external script.
+  `measure`, drawn under its label); the canvas fits the graph, with no caption in the frames.
+  `Steps.captions`: `start` or `step k: measured j`, then `; next: M<j>` or `; outputs left`, written
+  once in the HTML page, next to the controls. The page is self-contained XHTML with *previous*,
+  *next* and a slider, and no external script.
 * **Colours** (all renderers): blue operations and nodes, orange classical lines, self-loops and
   correction arrows, aqua measurements, grey channels and wires.
 * **Output.** SVG at 48 px per unit, TikZ at 0.8 cm per unit, two decimals; an unchanged scene gives
