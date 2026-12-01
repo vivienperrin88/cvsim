@@ -185,21 +185,23 @@ out by hand to $\valStepSchur$.
 \paragraph{The view.} \code{viz.steps(pattern)} draws each step as a graph view (\cref{sec:pattern-view}):
 the nodes keep their places in the pattern drawing from frame to frame, the frames share one canvas, the
 node measured next has a ring in the colour of measurements, and complex weights and self-loops are
-written as in \cref{ch:graphs}. In a notebook the frames come as one self-contained page (XHTML, inline
-SVG, no external script) with \emph{previous} and \emph{next} buttons and a slider; \code{save(path)}
-writes it to a file. \Cref{fig:steps} shows the $\valStepFrames$ frames of the CZ gadget of
+written as in \cref{ch:graphs}. The frames hold only the graph, so the canvas fits it; the caption of each
+step (\code{Steps.captions}) is written once, next to the controls. In a notebook the frames come as one
+self-contained page (XHTML, inline SVG, no external script) with \emph{previous} and \emph{next}
+buttons and a slider; \code{save(path)} writes it to a file. \Cref{fig:steps} shows the $\valStepFrames$ frames of the CZ gadget of
 \cref{sec:gadgets} at $r = 1$, its inputs measured with $\beta = 0.15$ and $-0.1$: each measurement of an
 input moves its loop and its link onto an output, and at the end the outputs hold the CZ of weight 0.7
 with self-loops of order $\ee^{-2r}$.
 
 \begin{figure}[ht]
 \centering
-\begin{tabular}{@{}c@{\hspace{2mm}}c@{}}
-\input{generated/tikz_steps_0.tex} & \input{generated/tikz_steps_1.tex} \\
-\multicolumn{2}{c}{\input{generated/tikz_steps_2.tex}}
+\begin{tabular}{@{}c@{\hspace{4mm}}c@{\hspace{4mm}}c@{}}
+\input{generated/tikz_steps_0.tex} & \input{generated/tikz_steps_1.tex} & \input{generated/tikz_steps_2.tex} \\
+\footnotesize start; next: $M_0$ & \footnotesize after $M_0$; next: $M_1$ & \footnotesize after $M_1$: the outputs
 \end{tabular}
 \caption{The CZ gadget step by step, drawn by \code{viz.steps}: the start (all four nodes, before any
-measurement), after $M_0$, and after $M_1$ (the outputs). The ring marks the node measured next.}
+measurement), after $M_0$, and after $M_1$ (the outputs). The ring marks the node measured next; the
+frames carry no caption, so the lines under them are set in \LaTeX.}
 \label{fig:steps}
 \end{figure}
 
@@ -224,7 +226,7 @@ resource and the first $k$ measurements are lowered to a program and run on the 
 fixed outcomes, and the Gaussian graph of the state left must be step $k$, for a chain, the CZ gadget
 and a flow pattern with squeezed inputs, and for two sets of outcomes ($10^{-11}$ relative). The start
 of a wire against its closed form. The view (\code{tests/test_viz.py}): frames, rings and captions
-against the steps, the page parsed as XML. No reference library follows a pattern measurement by
+against the steps, a canvas as wide as the graph, the page parsed as XML. No reference library follows a pattern measurement by
 measurement, and qlustrix's sweeps use their own streams, so nothing here is compared number for number
 with another library.
 
