@@ -20,8 +20,8 @@ decision D17).
 | B | S15 | patterns: commands, open graphs, standard form, ideal lowering, gadgets, qlustrix baseline, pattern view | **done** |
 | B | S16 | CV flow: search, L2 and L1 corrections, causal flow, flow to pattern, signal shifting, space, flow view, qlustrix and graphix baselines | **done** |
 | B | S17 | circuits: logical circuits, transpilation, exact map of a pattern with its ledger, pre-contraction, circuit view | **done** |
-| B | S18 | interactive pattern view, samplers and sweeps | **in review** |
-| Q | Q1–Q7 | qubit engine: simulators, patterns, flows, Pauli preprocessing, circuits, noise, GKP bridge | |
+| B | S18 | interactive pattern view, samplers and sweeps | **done** |
+| Q | Q1–Q7 | qubit engine: simulators, patterns, flows, Pauli preprocessing, circuits, noise, GKP bridge | Q1 next |
 | C | S19–S25, V2 | mode bases and shaper, phase matching, detectors, targets, compilation to the platform, platform view (V2, after S23), reproductions, time multiplexing | |
 | D | S26 | routing in complex networks | |
 | E | S27–S32, TN0 | Fock layer, LCG, Gaussian × polynomial, subtraction hardware, tensor-network assessment, non-Gaussian MBQC | |
