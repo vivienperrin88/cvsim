@@ -39,7 +39,8 @@ with probability $\gamma$).
 - `qassian.qubit.StateVector` and `DensityMatrix`: `apply(gate, qubits)`, `apply_kraus` (density
   matrix), `project(qubit, state)` (probability and the other qubits), `insert`, `expectation`.
 - **Programs**: the IR operations named `q…` (`qZero`, `qPlus`, `qPlanar`, `qX` … `qSWAP`,
-  `qClifford`, `qRX`/`qRY`/`qRZ`, `qKraus`, `qDepolarizing`, `qDephasing`, `qAmplitudeDamping`,
+  `qClifford`, `qRX`/`qRY`/`qRZ`, the Paulis `qX`/`qY`/`qZ` with a `power` (the corrections $X^s$, $Z^t$:
+  the Pauli when the power is odd), `qKraus`, `qDepolarizing`, `qDephasing`, `qAmplitudeDamping`,
   `qMeasure(plane, angle)`). A program holds qubit operations or mode operations, never both. Every
   qubit starts in $|0\rangle$; a measurement consumes its qubit.
 - **Backends**: `"statevector"` (up to 20 qubits, no channels) and `"density_matrix"` (up to 10 qubits,
@@ -52,11 +53,10 @@ Qubit 0 is the most significant bit of a state vector.
 ## Examples
 
 One-bit teleportation: a state $\psi$ on qubit 0, $|+\rangle$ on qubit 1, a CZ, then an $X$ measurement of
-qubit 0. Qubit 1 holds $X^m H\psi$, and the correction $RX(\pi m) = -iX^m$ removes the $X^m$.
+qubit 0. Qubit 1 holds $X^m H\psi$, and the conditional Pauli $X^m$ (`qX(power=m)`) removes the $X^m$: the
+output is $H\psi$ exactly, phase included.
 
 ```python
-import math
-
 import numpy as np
 
 from qassian import backends, ir
@@ -71,13 +71,13 @@ program = ir.Program(
         op("qPlus", 1),
         op("qCZ", (0, 1)),
         op("qMeasure", 0, plane="XY", angle=0.0, label="m"),
-        op("qRX", 1, theta=math.pi * ref("m")),
+        op("qX", 1, power=ref("m")),
     ],
 )
 for m in (0, 1):
     result = backends.run(program, outcomes={"m": m})
     assert result.backend == "statevector" and abs(result.outcome("m").density - 0.5) < 1e-12
-    assert result.state.isclose(psi.apply(gates.H, [0]))  # H ψ, up to a global phase
+    assert np.allclose(result.state.vector, psi.apply(gates.H, [0]).vector, rtol=0, atol=1e-12)  # H ψ
 ```
 
 A noisy measurement: $|+\rangle$ dephased with $p = 0.1$ and measured along $X$ gives 0 with probability

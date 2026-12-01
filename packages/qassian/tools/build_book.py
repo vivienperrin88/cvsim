@@ -336,7 +336,7 @@ def steps_example() -> Pattern:
 
 def qubit_chain(thetas: tuple[float, float, float], outcomes: dict[str, int] | None = None) -> ir.Program:
     """Tutorial 14's chain: ``RY(0.9)|0⟩`` on qubit 0, ``|+⟩`` on 1-3, CZs, three adapted XY measurements, the
-    corrections ``RX(π(s1 + s3))`` and ``RZ(π s2)``; the output is ``H RZ(−θ3) H RZ(−θ2) H RZ(−θ1)`` of the input."""
+    corrections ``X^(s1 + s3)`` and ``Z^s2``; the output is ``H RZ(−θ3) H RZ(−θ2) H RZ(−θ1)`` of the input."""
     t1, t2, t3 = thetas
     s1, s2, s3 = ir.ref("s1"), ir.ref("s2"), ir.ref("s3")
     ops = [ir.op("qRY", 0, theta=0.9), *(ir.op("qPlus", q) for q in (1, 2, 3))]
@@ -345,8 +345,8 @@ def qubit_chain(thetas: tuple[float, float, float], outcomes: dict[str, int] | N
         ir.op("qMeasure", 0, plane="XY", angle=t1, label="s1"),
         ir.op("qMeasure", 1, plane="XY", angle=t2 * (1 - 2 * s1), label="s2"),
         ir.op("qMeasure", 2, plane="XY", angle=t3 * (1 - 2 * s2), label="s3"),
-        ir.op("qRX", 3, theta=math.pi * (s1 + s3)),
-        ir.op("qRZ", 3, theta=math.pi * s2),
+        ir.op("qX", 3, power=s1 + s3),
+        ir.op("qZ", 3, power=s2),
     ]
     program = ir.Program(4, ops)
     return program if outcomes is None else backends.with_outcomes(program, outcomes)

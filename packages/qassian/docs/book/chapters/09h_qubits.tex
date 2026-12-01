@@ -92,8 +92,8 @@ Three steps give $J(\theta_3)J(\theta_2)J(\theta_1) = H R_Z(-\theta_3) R_X(-\the
 using $H R_Z H = R_X$: Euler angles, so any single-qubit gate up to the last $H$. The byproducts move
 through with $R_Z(-\theta)X = X R_Z(\theta)$, $HX = ZH$ and $HZ = XH$: measuring step $k$ at
 $(-1)^{a}\theta_k$, where $X^a$ is the byproduct so far, turns $X^a Z^b$ into $X^{s \oplus b} Z^{a}$. From
-no byproduct, three steps leave $X^{s_1\oplus s_3}Z^{s_2}$, removed by $R_X(\pi(s_1 + s_3))$ and
-$R_Z(\pi s_2)$ ($R_X(2\pi) = -I$, so the sum needs no parity). The adapted angles $(1 - 2s)\theta$ are
+no byproduct, three steps leave $X^{s_1\oplus s_3}Z^{s_2}$, removed by the conditional Paulis
+$X^{s_1 + s_3}$ and $Z^{s_2}$ (a Pauli to an even power is the identity, so the sum needs no parity). The adapted angles $(1 - 2s)\theta$ are
 polynomials of the outcomes, which the IR carries (\cref{sec:feedforward}). \Cref{fig:qubit-chain}
 shows the program; on its eight branches the output differs from $U\psi$ by at most
 $1 - |\langle U\psi|\mathrm{out}\rangle| = \valQubitChainWorst$, each branch with probability $\frac18$.
@@ -173,8 +173,9 @@ four qubits.}
 
 The IR gains operations whose names start with \code{q} (owner's decision: the CV gates already use
 $X$, $Z$, $S$, $CZ$ and $CX$): preparations \code{qZero}, \code{qPlus}, \code{qPlanar(plane, angle)};
-gates \code{qX} to \code{qSWAP}, \code{qClifford(index)}, \code{qRX}, \code{qRY}, \code{qRZ} (their
-angles may depend on outcomes); channels \code{qKraus} (its number of qubits from the size of its
+gates \code{qH} to \code{qSWAP}, \code{qClifford(index)}, \code{qRX}, \code{qRY}, \code{qRZ} (their
+angles may depend on outcomes), and the Paulis \code{qX}, \code{qY}, \code{qZ} with a \code{power} that may
+depend on outcomes, the corrections $X^s$ and $Z^t$ (the Pauli when the power is odd, $I$ when even); channels \code{qKraus} (its number of qubits from the size of its
 operators), \code{qDepolarizing}, \code{qDephasing}, \code{qAmplitudeDamping}; and
 \code{qMeasure(plane, angle)}, whose angle may depend on outcomes. Each registry entry records the
 register it acts on, and a program holds qubit operations or mode operations, never both.

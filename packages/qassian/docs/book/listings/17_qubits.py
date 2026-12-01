@@ -20,7 +20,7 @@ k = clifford.MULTIPLY[6][clifford.MULTIPLY[4][6]]
 assert clifford.NAMES[6] == "H" and k == clifford.index_of(gates.H @ gates.S @ gates.H)
 assert clifford.PAULI_IMAGE[k]["Z"] == (-1, "Y")
 
-# one-bit teleportation: qubit 1 ends in H psi on both branches, each of probability 1/2
+# one-bit teleportation corrected by the conditional Pauli X^m: qubit 1 ends in H psi exactly on both branches
 psi = StateVector.zero(1).apply(gates.ry(0.7), [0])
 program = ir.Program(
     2,
@@ -29,13 +29,13 @@ program = ir.Program(
         op("qPlus", 1),
         op("qCZ", (0, 1)),
         op("qMeasure", 0, plane="XY", angle=0.0, label="m"),
-        op("qRX", 1, theta=math.pi * ref("m")),
+        op("qX", 1, power=ref("m")),
     ],
 )
 for m in (0, 1):
     result = backends.run(program, outcomes={"m": m})
     assert result.backend == "statevector" and abs(result.outcome("m").density - 0.5) < 1e-12
-    assert result.state.isclose(psi.apply(gates.H, [0]))
+    assert np.allclose(result.state.vector, psi.apply(gates.H, [0]).vector, rtol=0, atol=1e-12)
 
 # |+> dephased with p = 0.1 and measured along X: outcome 0 with probability 1 - p
 noisy = ir.Program(1, [op("qPlus", 0), op("qDephasing", 0, p=0.1), op("qMeasure", 0, label="x")])

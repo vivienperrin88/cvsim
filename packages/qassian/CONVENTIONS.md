@@ -247,7 +247,11 @@ decision D20:
   traces it out (density matrix) or requires it to be in a product state (state vector). A
   post-selected outcome of probability below `1e-14` raises `InputError`. Backends `statevector` (≤ 20
   qubits, no channels, priority 40) and `density_matrix` (≤ 10 qubits, priority 50).
-* **Drawings.** A qubit operation is labelled without its `q` (`qRX` is `RX(θ)`), a measurement with its
+* **Conditional Paulis.** `qX`, `qY`, `qZ` take an integer `power` (default 1) that may depend on outcomes:
+  the Pauli when it is odd, the identity when even, exactly (no global phase); the correction `X^s` is
+  `qX(power=s)`, and a sum of bits needs no parity.
+* **Drawings.** A qubit operation is labelled without its `q` (`qRX` is `RX(θ)`), a Pauli with its power
+  (`X^s`, `X^(s1 + s3)`), a measurement with its
   plane and angle.
 
 ## Experiments: samplers and sweeps **[tested]**
