@@ -55,6 +55,15 @@ with their weights two thirds along, and one orange arrow from each measured nod
 of its correction, labelled with $c_k$ near its tail: the correction is $X_k(-c_k m_j)$. The text
 rendering lists the corrections as `j → k: c`.
 
+**Step by step.** `viz.steps(pattern)` follows a Gaussian pattern through its measurements. The
+state of the nodes not yet measured stays pure, so each step is the graph view of its Gaussian graph
+$Z$ (complex weights, self-loops), obtained by the graph rules of [graphs](graphs.md): the shear of
+the measurement's $\beta$, then the homodyne of $p$. The node measured next has a ring in the colour of
+measurements; nodes keep their places from frame to frame. The frames come in one self-contained HTML
+page with *previous* and *next* buttons and a slider, shown inline in a notebook and saved with
+`save("steps.html")`. The outcomes and the corrections only move the mean, so the graphs do not depend
+on them.
+
 ## In qassian
 
 - `viz.draw(program, style="gates")`, `viz.draw(graph, positions=None)`,
@@ -62,6 +71,9 @@ rendering lists the corrections as `j → k: c`.
   logical `mbqc.Circuit` is drawn as the program it lowers to.
   Nothing is drawn unless you call `draw`: programs, graphs, patterns and flows do not depend on
   `viz`.
+- `viz.steps(pattern, inputs=None, positions=None)` returns `Steps`: `scenes`, `captions`, `html()`,
+  `fragment()`, `save(path)`; the graphs come from `mbqc.stepping.measurement_steps`, which needs
+  numeric $\beta$ and $\gamma = 0$ (signal-shift a pattern first) and a pure input state.
 - `Drawing.svg()`, `.tikz()`, `.text()`, `.matplotlib(ax=None)` (needs the extra `qassian[plot]`),
   `.save(path)` with the suffix `.svg`, `.tex`, `.txt`, `.pdf` or `.png`. In Jupyter a `Drawing`
   displays itself as SVG.
@@ -145,6 +157,16 @@ assert flow.text().splitlines()[-1] == "corrections: 0 → 2: 0.769, 1 → 3: 0.
 ```
 
 ![The flow of the CZ-gadget graph](images/cz_flow.svg)
+
+A chain of two steps, measured one node at a time: three frames, in a page that parses as XML.
+
+```python
+import xml.etree.ElementTree as ET
+
+view = viz.steps(gadgets.chain(1.0, [(0.1, 0.2), (0.0, 0.3)]))
+assert len(view) == 3 and view.captions[1] == "step 1: measured 0; next: M1"
+assert ET.fromstring(view.html()).tag == "{http://www.w3.org/1999/xhtml}html"
+```
 
 ## Pitfalls and comparison with other libraries
 

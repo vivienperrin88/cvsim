@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **724 test functions** in 41 modules,
-**1455 cases** with their parametrisations (Hypothesis tests count
+The suite has **731 test functions** in 42 modules,
+**1464 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -37,7 +37,7 @@ Columns of the tables:
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
-| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz) | 31 (59) | 0 (0) |
+| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz), [`test_stepping.py`](#test-stepping) | 38 (68) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
 | `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 27 (67) | 2 (16) |
@@ -1082,6 +1082,20 @@ SPOPO, single-pass waveguide and excess antisqueezing (S11).
 | `TestValidation.test_numpy_integers_are_integers` | Review of the fix: 0-d NumPy arrays and NumPy floats of integral value are accepted sizes. | — | — | 1 |
 | `test_opo_oracle_refuses_parameters_outside_its_model` | The oracle is valid below threshold only (`0 <= σ < 1`, `0 < η <= 1`). | oracle | — | 1 |
 
+(test-stepping)=
+## `test_stepping.py`
+
+qassian.mbqc.stepping (S18): the Gaussian graph of the unmeasured nodes after each measurement.
+
+4 test functions, 6 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_steps_are_the_backends_conditional_graphs` | Every step's graph equals the Gaussian graph of the backend's state after that many measurements, for an input of squeezed modes and for two different sets of outcomes. | — | `TOL`, `atol=TOL * max(1.0, np.abs(Zb).max())`, `rtol=0` | 3 |
+| `test_the_start_is_the_canonical_graph_of_a_vacuum_input` | With a vacuum input, the first graph of a wire is the graph of the vacuum and of a node squeezed by `r` in `p`, joined by `w`: `[[i, w], [w, i e^{−2r}]]`. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_measuring_every_node_leaves_no_graph` | A pattern that measures its only node ends with no graph. | — | — | 1 |
+| `test_invalid_patterns_and_inputs` | An outcome-dependent `β` (from a cubic correction), a mixed input and an input of the wrong size raise InputError naming the problem. | — | — | 1 |
+
 (test-symplectic)=
 ## `test_symplectic.py`
 
@@ -1145,7 +1159,7 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 
 qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 
-31 test functions, 59 cases.
+34 test functions, 62 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -1167,6 +1181,9 @@ qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 | `TestPattern.test_layered_layout_reads_from_inputs_to_outputs` | A chain lies on one row; the CZ gadget is a square, inputs in column 0 and outputs in column 1. | — | `atol=1e-15`, `rtol=0` | 1 |
 | `TestPattern.test_pattern_drawings_keep_the_other_drawings_unchanged` | The pattern rules enter the SVG style only for patterns; positions are given in node order. | — | — | 1 |
 | `TestLogicalCircuit.test_a_circuit_is_drawn_as_its_lowered_program` | A logical circuit gives the same drawing as its gate-by-gate program, on modes `c0, c1`, in both styles; positions are refused. | — | — | 1 |
+| `TestSteps.test_one_frame_per_step_on_one_canvas` | A three-step chain: four frames of the same size; frame `k` shows the nodes left after `k` measurements, a ring on the node measured next (none on the last frame), and its caption. | — | — | 1 |
+| `TestSteps.test_a_node_keeps_its_place` | The output node is drawn at the same point in every frame. | — | — | 1 |
+| `TestSteps.test_html_page` | The page parses as XML (XHTML), holds one frame div per step with an SVG in it, the first shown and the others hidden; the same pattern gives the same text; the notebook fragment is the body of the page; it saves. | — | — | 1 |
 | `TestFlow.test_one_arrow_per_correction_from_its_node_to_its_target` | Each correction `c_k` of node `j` is one line, one arrowhead and one label, owned by `j`; the line starts at the rim of `j`, the arrowhead's tip ends before the ring of `k`, and the label is `c_k`. | — | — | 1 |
 | `TestFlow.test_layers_are_columns_and_edges_are_dashed` | The first measured layer is the leftmost column and the outputs the rightmost; every graph edge is dashed; inputs and outputs are marked as in a pattern. | — | — | 1 |
 | `TestFlow.test_positions_can_be_given` | Positions given in the order of the open graph's nodes replace the columns of the layers. | — | — | 1 |
