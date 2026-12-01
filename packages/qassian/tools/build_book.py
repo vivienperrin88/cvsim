@@ -30,6 +30,7 @@ import subprocess
 import sys
 import warnings
 from collections.abc import Callable
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +39,7 @@ from qassian import backends, ir, viz
 from qassian.core import conventions as cv
 from qassian.core import linalg as la
 from qassian.core import units as u
+from qassian.experiments import Sweep, random_circuit, sweep
 from qassian.gaussian import GaussianChannel, GaussianState, NoiseLedger, photon
 from qassian.gaussian import symplectic as sy
 from qassian.hardware import excess, jsa, sources
@@ -62,6 +64,7 @@ from qassian.mbqc import (
     transpile,
     witnesses,
 )
+from qassian.mbqc.stepping import measurement_steps
 
 BOOK = Path(__file__).resolve().parents[1] / "docs" / "book"
 MAIN = "qassian-guide"
@@ -282,6 +285,49 @@ def gate_infidelity(rs: np.ndarray, unit_weights: bool = False) -> np.ndarray:
         assert np.abs(X - S).max() < 1e-11 and np.abs(dd - d).max() < 1e-11  # exact at every r
         out.append(1 - GaussianState(X @ coherent.mean + dd, X @ coherent.cov @ X.T + Y).fidelity(ideal))
     return np.array(out)
+
+
+STUDY_DB = [8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0]
+
+
+@cache
+def random_gates_study() -> Sweep:
+    """The sweep of the book: 12 random two-mode circuits of four gates, with weighted and unit-weight steps.
+
+    Each trial transpiles its circuit at ``r = 2`` and ``r = 3``, checks that ``X`` and ``d`` are the circuit's and
+    that ``Y(3) = e^{-2} Y(2)`` (the exact law of a deterministic pattern, column ``law``), and uses that law for the
+    infidelity at each level of ``STUDY_DB``, for a squeezed input drawn from the trial's generator.
+    """
+    draw = np.random.default_rng(1806)
+    circuits = [random_circuit(draw, 2, 4) for _ in range(12)]
+
+    def trial(rng: np.random.Generator, circuit: int, weights: str) -> dict[str, float]:
+        c, unit = circuits[circuit], weights == "unit"
+        S, d = c.gaussian_map()
+        X2, d2, Y2 = ordered_map(c, 2.0, unit)
+        X3, d3, Y3 = ordered_map(c, 3.0, unit)
+        assert max(np.abs(X - S).max() for X in (X2, X3)) < 1e-9 and max(np.abs(x - d).max() for x in (d2, d3)) < 1e-9
+        law = float(np.abs(Y3 - math.exp(-2) * Y2).max() / max(float(np.abs(Y3).max()), 1e-300))
+        Y0 = math.exp(4) * Y2
+        state = GaussianState.squeezed(rng.uniform(0.0, 0.5, size=2), rng.uniform(-math.pi, math.pi, size=2))
+        ideal = GaussianState(S @ state.mean + d, S @ state.cov @ S.T)
+        row = {"ancillas": len(transpile(c, 1.0, unit).pattern.nodes) - 2, "noise0": float(np.trace(Y0)), "law": law}
+        for db in STUDY_DB:
+            Y = math.exp(-2 * float(cv.r_from_db(db))) * Y0
+            out = GaussianState(S @ state.mean + d, S @ state.cov @ S.T + Y)
+            row[f"inf{int(db)}"] = 1 - out.fidelity(ideal)
+        return row
+
+    return sweep(trial, {"circuit": list(range(12)), "weights": ["weighted", "unit"]}, seed=1807)
+
+
+def steps_example() -> Pattern:
+    """The pattern of the step figure: the CZ gadget of weight 0.7 at ``r = 1``, its inputs measured with
+    ``β = 0.15`` and ``−0.1`` (the measurements of ``gadgets.cz_gadget`` with a shear added)."""
+    gadget = gadgets.cz_gadget(1.0, 0.7)
+    betas = {0: 0.15, 1: -0.1}
+    commands = [M(c.node, 0.0, betas[c.node]) if isinstance(c, M) else c for c in gadget.commands]
+    return Pattern(commands, gadget.inputs)
 
 
 def compute_values() -> dict[str, str]:
@@ -569,6 +615,36 @@ def compute_values() -> dict[str, str]:
     rest = {k: v for k, v in outcomes.items() if int(k[1:]) not in pc.removed}
     b = backends.run(pc.to_program(inputs, outcomes), outcomes=rest).state
     assert max(float(np.abs(a.mean - b.mean).max()), float(np.abs(a.cov - b.cov).max())) < 1e-10
+    # experiments (S18): the study of random gates
+    study = random_gates_study()
+    assert len(study) == 24 and float(study.column("law").max()) < 1e-9
+    out["valExpTrials"], out["valExpCircuits"] = str(len(study)), "12"
+    out["valExpLaw"] = sci(float(study.column("law").max()))
+    weighted, unit = study.where(weights="weighted"), study.where(weights="unit")
+    assert np.all(weighted.column("ancillas") <= unit.column("ancillas"))  # same circuit order in both
+    assert np.all(weighted.column("noise0") <= unit.column("noise0"))
+    coefficients = weighted.column("noise0")[weighted.column("noise0") > 0]
+    out["valExpCoefRatio"] = f"{float(coefficients.max() / coefficients.min()):.0f}"
+    medians = {w: float(np.median(study.where(weights=w).column("inf20"))) for w in ("weighted", "unit")}
+    assert medians["weighted"] < medians["unit"]
+    out["valExpMedianW"], out["valExpMedianU"] = f"{medians['weighted']:.3f}", f"{medians['unit']:.3f}"
+    again = study.rows[5]
+    assert Sweep.from_json(study.to_json()) == study and study.generator(5).uniform(0.0, 0.5) == np.random.default_rng(
+        np.random.SeedSequence(1807).spawn(24)[5]
+    ).uniform(0.0, 0.5)
+    assert again["trial"] == 5
+    # the pattern step by step: every step against the Schur complement written by hand
+    steps = measurement_steps(steps_example())
+    err = 0.0
+    for before, after in zip(steps[:-1], steps[1:], strict=True):
+        Zb = before.graph.adjacency.astype(complex)
+        k = before.nodes.index(after.measured)
+        keep = [j for j in range(len(before.nodes)) if j != k]
+        z = Zb[k, k] + 2 * after.setting.beta
+        expected = Zb[np.ix_(keep, keep)] - np.outer(Zb[keep, k], Zb[k, keep]) / z
+        err = max(err, float(np.abs(after.graph.adjacency - expected).max()))
+    assert err < 1e-12
+    out["valStepFrames"], out["valStepSchur"] = str(len(steps)), sci(err) if err > 0 else "0"
     return out
 
 
@@ -622,6 +698,12 @@ def drawings() -> dict[str, str]:
     settings = [s.text for s in d.scene.shapes if s.role == "setting"]
     assert len(settings) == 2 and settings[0].startswith("M0:")  # two weighted steps
     out["tikz_single_mode.tex"] = d.tikz()
+    view = viz.steps(steps_example())
+    assert len(view) == 3
+    for k, scene in enumerate(view.scenes):
+        roles = [s.role for s in scene.shapes]
+        assert roles.count("node") == 4 - k and roles.count("measure") == (1 if k < 2 else 0)
+        out[f"tikz_steps_{k}.tex"] = viz.Drawing(scene).tikz()
     return out
 
 
@@ -1018,6 +1100,39 @@ def fig_circuits() -> None:
     plt.close(fig)
 
 
+def fig_experiments() -> None:
+    """Left: infidelity against squeezing for each random circuit (weighted steps) and the medians of both kinds of
+    step. Right: the noise coefficient ``tr Y₀`` of each circuit, unit-weight against weighted steps."""
+    import matplotlib.pyplot as plt
+
+    study = random_gates_study()
+    columns = [f"inf{int(db)}" for db in STUDY_DB]
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.2, 2.6))
+    for weights, colour, style in (("weighted", BLUE, "-"), ("unit", ORANGE, "--")):
+        rows = study.where(weights=weights)
+        curves = np.array([rows.column(c) for c in columns])
+        if weights == "weighted":
+            ax1.semilogy(STUDY_DB, curves, color=MUTED, lw=0.5)
+        median = np.median(curves, axis=1)
+        ax1.semilogy(STUDY_DB, median, color=colour, ls=style)
+        ax1.text(STUDY_DB[-1] + 0.6, median[-1], f"{weights}\n(median)", color=colour, va="center")
+    ax1.set_xlim(STUDY_DB[0] - 0.5, STUDY_DB[-1] + 6.5)
+    ax1.set_xticks([10, 15, 20, 25])
+    ax1.set_xlabel("ancilla squeezing (dB)")
+    ax1.set_ylabel("$1 - F$, averaged output")
+    w, un = study.where(weights="weighted").column("noise0"), study.where(weights="unit").column("noise0")
+    keep = (w > 0) & (un > 0)
+    ax2.loglog(w[keep], un[keep], "o", color=BLUE, ms=3.5)
+    line = np.array([w[keep].min(), w[keep].max()])
+    ax2.loglog(line, line, color=MUTED, lw=0.8)
+    ax2.text(line[1] * 0.6, line[1] * 0.25, "equal", color=MUTED, ha="right")
+    ax2.set_xlabel(r"tr $Y_0$, weighted steps")
+    ax2.set_ylabel(r"tr $Y_0$, unit-weight steps")
+    fig.tight_layout()
+    _save(fig, "experiments")
+    plt.close(fig)
+
+
 def make_figures() -> None:
     _style()
     (BOOK / "figures").mkdir(exist_ok=True)
@@ -1034,6 +1149,7 @@ def make_figures() -> None:
     fig_patterns()
     fig_flows()
     fig_circuits()
+    fig_experiments()
 
 
 # ------------------------------------------------------------------------------- listings and LaTeX
