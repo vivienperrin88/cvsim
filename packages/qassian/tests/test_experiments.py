@@ -94,13 +94,16 @@ def test_sweep_rows_and_grid_order():
 
 
 def test_sweep_generators_are_numpys_spawned_streams():
-    """Trial ``k`` received ``default_rng(SeedSequence(5).spawn(12)[k])``: rebuilt by hand, by ``generator(k)``, and the
-    same seed gives the same rows while another seed gives others."""
+    """Trial ``k`` received ``default_rng(SeedSequence(5).spawn(12)[k])``: rebuilt by hand, by ``generator(k)``; the
+    same seed gives the same rows, a longer grid the same first rows, and another seed other rows."""
     s = sweep(trial, {"r": [1.0, 2.0], "n": [1, 2, 3]}, seed=5, repeats=2)
     children = np.random.SeedSequence(5).spawn(12)
     for k in range(12):
         assert s.rows[k]["x"] == np.random.default_rng(children[k]).normal() == s.generator(k).normal()
     assert sweep(trial, {"r": [1.0, 2.0], "n": [1, 2, 3]}, seed=5, repeats=2) == s
+    # child k has spawn key (k,): its stream depends on the seed and k, not on the number of trials
+    longer = sweep(trial, {"r": [1.0, 2.0, 3.0], "n": [1, 2, 3]}, seed=5, repeats=2)
+    assert longer.column("x")[:12].tolist() == s.column("x").tolist()
     other = sweep(trial, {"r": [1.0, 2.0], "n": [1, 2, 3]}, seed=6, repeats=2)
     assert other.column("x").tolist() != s.column("x").tolist()
 
