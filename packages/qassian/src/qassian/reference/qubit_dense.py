@@ -182,10 +182,7 @@ def measure(psi: np.ndarray, qubit: int, plane: str, angle: float, bit: int) -> 
         for index in range(2**n):
             bits = _bits(index, n)
             b = bits.pop(qubit)
-            if n > 1:
-                rest[_index(bits)] += np.conj(v[b]) * psi[index]
-            else:
-                rest[0] += np.conj(v[b]) * psi[index]
+            rest[_index(bits)] += np.conj(v[b]) * psi[index]  # _index([]) is 0 when no qubit is left
         p = float(np.vdot(rest, rest).real)
         return p, (rest / math.sqrt(p) if n > 1 and p > 0 else None)
     rest_m = np.zeros((2 ** (n - 1), 2 ** (n - 1)), dtype=complex)
@@ -195,7 +192,7 @@ def measure(psi: np.ndarray, qubit: int, plane: str, angle: float, bit: int) -> 
         for j in range(2**n):
             bj = _bits(j, n)
             c = bj.pop(qubit)
-            rest_m[_index(bi) if n > 1 else 0, _index(bj) if n > 1 else 0] += np.conj(v[a]) * psi[i, j] * v[c]
+            rest_m[_index(bi), _index(bj)] += np.conj(v[a]) * psi[i, j] * v[c]
     p = float(np.trace(rest_m).real)
     return p, (rest_m / p if n > 1 and p > 0 else None)
 
