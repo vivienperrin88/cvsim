@@ -233,7 +233,7 @@ decision D20:
   gains standard normal, `Re α`, `Im α` normal of deviation 0.5.
 * **Sweep**: trials numbered over the grid in the order of its keys, the last key varying fastest and
   the repeats innermost; trial `k` receives `default_rng(SeedSequence(seed).spawn(N)[k])`, `N` the
-  number of trials. Columns: the parameters, `trial`, `repeat`, then the results in the order the
+  number of trials; that child has spawn key `(k,)`, so its stream depends on `seed` and `k` only. Columns: the parameters, `trial`, `repeat`, then the results in the order the
   trial returns them (`trial` and `repeat` are reserved). Values are plain (bool, int, finite float,
   str); NumPy scalars are converted. JSON schema `qassian.sweep/1`; floats are written by `repr` and
   read back bit for bit.

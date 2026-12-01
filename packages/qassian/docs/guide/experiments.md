@@ -69,8 +69,9 @@ sweeps random circuits over squeezing levels and wire steps, saves the sweep and
 
 - **Pass the generator down.** A trial that calls `np.random` directly, or creates its own generator
   from the clock, is not reproduced by the seed; use only the `rng` it receives.
-- **Seeds are per sweep, not per row.** Changing the grid or `repeats` changes `N`, and so every row's
-  stream; to rerun one row, use `Sweep.generator(trial)` of the sweep that produced it.
+- **Streams follow the trial index, not the point.** Child `k` of a `SeedSequence` depends only on the
+  seed and `k`, so changing the grid or `repeats` renumbers the runs and gives most points other
+  streams; to rerun one row, use `Sweep.generator(trial)` of the sweep that produced it.
 - **Rows hold plain values.** A trial returns numbers, strings or booleans; arrays and states are
   summarised into numbers first, so that the JSON file is exact and small.
 - **Other libraries.** qlustrix has samplers and a `Sweep` around its backend; their results are not

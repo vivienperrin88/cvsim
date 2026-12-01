@@ -31,10 +31,11 @@ $N$ receives
 \begin{equation}
 \code{rng}_k = \code{default_rng}\bigl(\code{SeedSequence(seed).spawn(N)}[k]\bigr).
 \end{equation}
-Run $k$ therefore depends only on \code{seed}, $N$ and $k$: the rows come out identical in any order of
-evaluation (running them in parallel would not change them), and one row can be rerun alone with
-\code{Sweep.generator(k)}. Changing the grid or the number of repeats changes $N$, and with it every
-stream.
+NumPy gives child $k$ the spawn key $(k)$, so its stream depends only on \code{seed} and $k$, not on
+$N$ (checked in the tests). The rows therefore come out identical in any order of evaluation (running
+them in parallel would not change them), and one row can be rerun alone with \code{Sweep.generator(k)}.
+Changing the grid or the number of repeats renumbers the runs: a point that gets another index gets
+another stream, so two sweeps over different grids are not paired point by point.
 
 \section{Samplers}
 \label{sec:samplers}
@@ -234,8 +235,8 @@ with another library.
 \begin{itemize}
 \item A trial must draw only from the generator it receives; anything else is not reproduced by the
 seed.
-\item Seeds are per sweep: changing the grid or the repeats changes every row's stream. Rerun a row
-with \code{generator(k)} of the sweep that produced it.
+\item Streams follow the trial index: changing the grid or the repeats renumbers the runs and gives
+most points other streams. Rerun a row with \code{generator(k)} of the sweep that produced it.
 \item Rows hold plain values: summarise arrays and states into numbers in the trial.
 \item The steps show $Z$, which does not depend on the outcomes; the means, which do, are not drawn.
 \item Settings $\beta$ that depend on outcomes are refused: shift the signals first.
