@@ -48,6 +48,7 @@ KNOWN_FEATURES: frozenset[str] = frozenset(
         "patterns",  # S15 (commands, open graphs, standard form, ideal lowering, gadgets)
         "cv_flow",  # S16
         "circuits",  # S17 (circuits, transpilation, Gaussian map of a pattern)
+        "experiments",  # S18 (seeded samplers and parameter sweeps)
         "qubit",  # Q1
         "qubit_mbqc",  # Q2-Q4, Q6 (patterns, flows, Pauli preprocessing, noise)
         "qubit_circuits",  # Q5
@@ -91,6 +92,7 @@ _implemented: set[str] = {
     "patterns",
     "cv_flow",
     "circuits",
+    "experiments",
 }
 
 FEATURES: frozenset[str] = frozenset(_implemented)

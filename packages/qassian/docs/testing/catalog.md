@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **715 test functions** in 40 modules,
-**1446 cases** with their parametrisations (Hypothesis tests count
+The suite has **724 test functions** in 41 modules,
+**1455 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -41,6 +41,7 @@ Columns of the tables:
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
 | `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 27 (67) | 2 (16) |
+| `experiments` | [experiments.md](../guide/experiments.md) | [`test_experiments.py`](#test-experiments) | 9 (9) | 0 (0) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (119) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -522,6 +523,25 @@ Execution model (S13, decision D12): the backend registry, declared capabilities
 | `TestHomodyneLO.test_a_basis_vector_is_a_plain_homodyne` | With lo = (0, e^{iθ}) the measured mode is b = e^{−iθ} a₁, whose quadrature x_{b,φ} is x_{φ+θ} of mode 1: the measurement is a homodyne of mode 1 at angle φ + θ, and mode 0 is discarded. | — | `rel=1e-12`, `tol=1e-12` | 1 |
 | `TestHomodyneLO.test_sampled_statistics` | 2000 sampled outcomes have the exact mean L d and variance L V Lᵀ of the measured quadrature within 5σ. | — | — | 1 |
 | `TestHomodyneLO.test_angle_from_feed_forward_and_json` | The angle may depend on an earlier outcome (it is evaluated before the measurement), and the program with its complex mode function survives JSON. | — | `rel=1e-14` | 1 |
+
+(test-experiments)=
+## `test_experiments.py`
+
+qassian.experiments (S18): seeded samplers and parameter sweeps.
+
+9 test functions, 9 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_measurement_settings_are_uniform_in_their_intervals` | α in (−0.3, 0.7) and β in (−0.5, 0.5): every draw inside, means and variances of 10 000 nodes at 5σ. | — | — | 1 |
+| `test_squeezings_are_uniform_in_decibels` | Squeezings uniform in (5, 15) dB: converted back to dB they lie in the interval with mean 10 dB at 5σ. | — | — | 1 |
+| `test_random_circuit` | 1000 gates on three modes with probability 0.3 of a two-mode gate: a valid circuit of the gate set, the fraction of two-mode gates at 5σ of 0.3; one mode gives only single-mode gates; the same seed gives the same circuit. | — | — | 1 |
+| `test_sampler_errors` | Reversed or non-finite intervals, negative decibels and bad counts raise InputError naming the problem. | — | — | 1 |
+| `test_sweep_rows_and_grid_order` | Two values of `r` and three of `n`, two repeats: 12 rows, `n` varying fastest after the repeats, trial indices in order, deterministic results computed from the parameters. | — | — | 1 |
+| `test_sweep_generators_are_numpys_spawned_streams` | Trial `k` received `default_rng(SeedSequence(5).spawn(12)[k])`: rebuilt by hand, by `generator(k)`, and the same seed gives the same rows while another seed gives others. | — | — | 1 |
+| `test_sweep_draws_are_independent_standard_normals` | 2000 trials of one standard normal each: mean and variance at 5σ, and the correlation of consecutive trials at 5σ of zero (standard error `1/√N`). | — | — | 1 |
+| `test_sweep_json_and_pandas` | JSON gives back the same sweep, floats bit for bit; `where` selects rows; the data frame has the same columns and values. | — | — | 1 |
+| `test_sweep_errors` | Bad seeds and repeats, an empty grid entry, a reserved name, a result named like a parameter, a non-finite or non-plain result, a missing column, a trial out of range and a foreign JSON document raise InputError. | — | — | 1 |
 
 (test-feedforward)=
 ## `test_feedforward.py`
