@@ -23,6 +23,7 @@ compiles; it does not rewrite the committed figures or PDF.
 from __future__ import annotations
 
 import argparse
+import itertools
 import math
 import runpy
 import shutil
@@ -65,6 +66,9 @@ from qassian.mbqc import (
     witnesses,
 )
 from qassian.mbqc.stepping import measurement_steps
+from qassian.qubit import DensityMatrix, StateVector, clifford, gates
+from qassian.qubit import channels as qchannels
+from qassian.reference import qubit_dense
 
 BOOK = Path(__file__).resolve().parents[1] / "docs" / "book"
 MAIN = "qassian-guide"
@@ -328,6 +332,49 @@ def steps_example() -> Pattern:
     betas = {0: 0.15, 1: -0.1}
     commands = [M(c.node, 0.0, betas[c.node]) if isinstance(c, M) else c for c in gadget.commands]
     return Pattern(commands, gadget.inputs)
+
+
+def qubit_chain(thetas: tuple[float, float, float], outcomes: dict[str, int] | None = None) -> ir.Program:
+    """Tutorial 14's chain: ``RY(0.9)|0⟩`` on qubit 0, ``|+⟩`` on 1-3, CZs, three adapted XY measurements, the
+    corrections ``X^(s1 + s3)`` and ``Z^s2``; the output is ``H RZ(−θ3) H RZ(−θ2) H RZ(−θ1)`` of the input."""
+    t1, t2, t3 = thetas
+    s1, s2, s3 = ir.ref("s1"), ir.ref("s2"), ir.ref("s3")
+    ops = [ir.op("qRY", 0, theta=0.9), *(ir.op("qPlus", q) for q in (1, 2, 3))]
+    ops += [ir.op("qCZ", (q, q + 1)) for q in range(3)]
+    ops += [
+        ir.op("qMeasure", 0, plane="XY", angle=t1, label="s1"),
+        ir.op("qMeasure", 1, plane="XY", angle=t2 * (1 - 2 * s1), label="s2"),
+        ir.op("qMeasure", 2, plane="XY", angle=t3 * (1 - 2 * s2), label="s3"),
+        ir.op("qX", 3, power=s1 + s3),
+        ir.op("qZ", 3, power=s2),
+    ]
+    program = ir.Program(4, ops)
+    return program if outcomes is None else backends.with_outcomes(program, outcomes)
+
+
+def chain_target(thetas: tuple[float, float, float]) -> np.ndarray:
+    """``H RZ(−θ3) H RZ(−θ2) H RZ(−θ1) RY(0.9)|0⟩``, the output the chain should give."""
+    psi = StateVector.zero(1).apply(gates.ry(0.9), [0])
+    for t in thetas:
+        psi = psi.apply(gates.H @ gates.rz(-t), [0])
+    return psi.vector
+
+
+QUBIT_THETAS = (1.848, -1.815, 1.926)
+
+
+def qubit_chain_noise(ps: np.ndarray, qubits: tuple[int, ...]) -> np.ndarray:
+    """Fidelity of the chain's output (zero branch) with the target when every qubit of ``qubits`` is depolarised
+    with probability ``p`` after the CZs."""
+    target = chain_target(QUBIT_THETAS)
+    out = []
+    for p in ps:
+        ops = list(qubit_chain(QUBIT_THETAS, {"s1": 0, "s2": 0, "s3": 0}).ops)
+        ops[7:7] = [ir.op("qDepolarizing", q, p=float(p)) for q in qubits]  # after the three CZs
+        rho = backends.run(ir.Program(4, ops)).state
+        assert isinstance(rho, DensityMatrix)
+        out.append(float(np.real(np.vdot(target, rho.matrix @ target))))
+    return np.array(out)
 
 
 def compute_values() -> dict[str, str]:
@@ -645,6 +692,44 @@ def compute_values() -> dict[str, str]:
         err = max(err, float(np.abs(after.graph.adjacency - expected).max()))
     assert err < 1e-12
     out["valStepFrames"], out["valStepSchur"] = str(len(steps)), sci(err) if err > 0 else "0"
+    # qubits (Q1): the Clifford group, the oracle, the chain on every branch, noise on the output
+    table = clifford.MULTIPLY
+    triples = sum(
+        table[table[i][j]][k] == table[i][table[j][k]] for i in range(24) for j in range(24) for k in range(24)
+    )
+    assert triples == 24**3 and len(set(clifford.INVERSE)) == 24
+    out["valQubitTriples"] = str(triples)
+    psi = StateVector.plus(3).apply(gates.CZ, [0, 2]).apply(gates.ry(0.4), [1]).apply(gates.CX, [2, 1])
+    ref = qubit_dense.apply(
+        qubit_dense.apply(
+            qubit_dense.apply(np.full(8, 8**-0.5, dtype=complex), qubit_dense.gate("CZ"), [0, 2]),
+            qubit_dense.gate("RY", theta=0.4),
+            [1],
+        ),
+        qubit_dense.gate("CX"),
+        [2, 1],
+    )
+    deviation = float(np.abs(psi.vector - ref).max())
+    assert deviation < 1e-12
+    out["valQubitOracle"] = sci(deviation) if deviation > 0 else "0"
+    target = chain_target(QUBIT_THETAS)
+    worst = 0.0
+    for bits in itertools.product((0, 1), repeat=3):
+        result = backends.run(qubit_chain(QUBIT_THETAS, dict(zip(("s1", "s2", "s3"), bits, strict=True))))
+        assert isinstance(result.state, StateVector) and result.backend == "statevector"
+        assert abs(math.prod(o.density for o in result.outcomes) - 1 / 8) < 1e-12
+        worst = max(worst, 1 - abs(np.vdot(target, result.state.vector)))
+    assert worst < 1e-12
+    out["valQubitChainWorst"] = sci(max(worst, 1e-16))
+    k = clifford.index_of(gates.H @ gates.rz(0.0) @ gates.H @ gates.rz(-math.pi / 2) @ gates.H @ gates.rz(0.0))
+    assert k == 21  # angles (0, π/2, 0); tutorial 14 checks the chain against qClifford(21)
+    out["valQubitCliffordIndex"], out["valQubitCliffordName"] = str(k), clifford.NAMES[k].replace("SDG", "S^\\dagger")
+    ps = np.array([0.3])
+    f_output, f_all = qubit_chain_noise(ps, (3,))[0], qubit_chain_noise(ps, (0, 1, 2, 3))[0]
+    assert abs(f_output - (1 - 2 * 0.3 / 3)) < 1e-12 and f_all < f_output
+    out["valQubitNoiseOutput"], out["valQubitNoiseAll"] = f"{f_output:.3f}", f"{f_all:.3f}"
+    rho = DensityMatrix.plus(1).apply_kraus(qchannels.depolarizing(0.3), [0])
+    assert abs(rho.expectation(gates.X, [0]) - (1 - 4 * 0.3 / 3)) < 1e-12
     return out
 
 
@@ -704,6 +789,9 @@ def drawings() -> dict[str, str]:
         roles = [s.role for s in scene.shapes]
         assert roles.count("node") == 4 - k and roles.count("measure") == (1 if k < 2 else 0)
         out[f"tikz_steps_{k}.tex"] = viz.Drawing(scene).tikz()
+    d = viz.draw(qubit_chain(QUBIT_THETAS))
+    assert {s.owner for s in d.scene.shapes if s.owner is not None} == set(range(len(qubit_chain(QUBIT_THETAS).ops)))
+    out["tikz_qubit_chain.tex"] = d.tikz()
     return out
 
 
@@ -1133,6 +1221,27 @@ def fig_experiments() -> None:
     plt.close(fig)
 
 
+def fig_qubits() -> None:
+    """Fidelity of the cluster chain's output with the target against the depolarising probability, with noise on the
+    output qubit only (and its closed form 1 − 2p/3) and on all four qubits."""
+    import matplotlib.pyplot as plt
+
+    ps = np.linspace(0.0, 0.3, 7)
+    output, every = qubit_chain_noise(ps, (3,)), qubit_chain_noise(ps, (0, 1, 2, 3))
+    fig, ax = plt.subplots(figsize=(4.2, 2.6))
+    ax.plot(ps, 1 - 2 * ps / 3, color=MUTED, lw=0.8)
+    ax.plot(ps, output, "o", color=BLUE, ms=3.5)
+    ax.plot(ps, every, "s--", color=ORANGE, ms=3.5)
+    ax.text(0.16, 0.92, "output qubit only", color=BLUE)
+    ax.text(0.02, 0.66, "all four qubits", color=ORANGE)
+    ax.text(0.235, 0.875, "$1 - 2p/3$", color=MUTED)
+    ax.set_xlabel("depolarising probability $p$")
+    ax.set_ylabel("fidelity with $U\\psi$")
+    fig.tight_layout()
+    _save(fig, "qubits")
+    plt.close(fig)
+
+
 def make_figures() -> None:
     _style()
     (BOOK / "figures").mkdir(exist_ok=True)
@@ -1150,6 +1259,7 @@ def make_figures() -> None:
     fig_flows()
     fig_circuits()
     fig_experiments()
+    fig_qubits()
 
 
 # ------------------------------------------------------------------------------- listings and LaTeX

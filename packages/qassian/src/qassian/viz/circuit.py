@@ -61,12 +61,14 @@ def value_text(v: Any) -> str:
     Parameters
     ----------
     v
-        A number, an ``ir.Poly`` or an ``ir.Parameter``.
+        A number, an ``ir.Poly``, an ``ir.Parameter`` or a string (a measurement plane).
     """
     if isinstance(v, Poly):  # coefficients with three significant digits, like every other number
         return str(Poly({mono: float(f"{c:.3g}") for mono, c in v.terms}))
     if isinstance(v, Parameter):
         return v.name
+    if isinstance(v, str):  # a qubit measurement's plane
+        return v
     if isinstance(v, (complex, np.complexfloating)) and v.imag != 0:
         return f"{v.real:.3g}{v.imag:+.3g}i"
     return f"{float(np.real(v)):.3g}"
@@ -75,7 +77,9 @@ def value_text(v: Any) -> str:
 def label(o: Op) -> str:
     """The text of an operation: its short name and the parameters that differ from their defaults.
 
-    Matrices and mode functions are not printed; ``Fock`` shows its photon number, a homodyne its
+    A qubit operation is named without its ``q`` (``qRX`` is ``RX``), a Pauli with its power (``X^(s1 + s3)``).
+    Matrices and mode functions are not
+    printed; ``Fock`` shows its photon number, a homodyne its
     quadrature (``x``, ``p`` or ``x(φ)``).
 
     Parameters
@@ -95,6 +99,12 @@ def label(o: Op) -> str:
         if not isinstance(phi, (Poly, Parameter)) and math.isclose(float(phi), math.pi / 2, abs_tol=1e-12):
             return "p"
         return f"x({value_text(phi)})"
+    if o.name in ("qX", "qY", "qZ"):  # a Pauli to a power, the correction X^s or Z^t
+        power = o.params["power"]
+        if isinstance(power, (Poly, Parameter)) or power != 1:
+            text = value_text(power)
+            return f"{o.name[1]}^{text}" if text.isdigit() or text.isidentifier() else f"{o.name[1]}^({text})"
+        return o.name[1]
     shown = []
     for name, v in o.params.items():
         if isinstance(v, np.ndarray) or v is None or name in ("outcome", "efficiency", "electronic"):
@@ -102,7 +112,7 @@ def label(o: Op) -> str:
         if name in spec.defaults and not isinstance(v, (Poly, Parameter)) and v == spec.defaults[name]:
             continue
         shown.append(value_text(v))
-    short = _SHORT.get(o.name, o.name)
+    short = _SHORT.get(o.name, o.name[1:] if spec.register == "qubit" else o.name)  # qubit names lose their "q"
     return f"{short}({', '.join(shown)})" if shown else short
 
 
@@ -223,9 +233,9 @@ def _operation(k: int, o: Op, x: float, w: float, ys: list[float], text: str, st
     top, bottom = ys[0] - BOX_H / 2, ys[-1] + BOX_H / 2
     role = "gate" if o.kind == "gate" else o.kind
     label_above = Text(x, top - 0.12, text, "label", owner=k)
-    if o.name in ("CZ", "CX") and style == "gates":
+    if o.name in ("CZ", "CX", "qCZ", "qCX") and style == "gates":
         dots = [Circle(x, y, 0.08, "gate", owner=k, filled=True) for y in ys]
-        if o.name == "CX":
+        if o.name in ("CX", "qCX"):
             dots[1] = Circle(x, ys[1], 0.16, "gate", owner=k)
         return [Line(x, ys[0], x, ys[-1], "gate", owner=k), *dots, label_above]
     if style == "optics":

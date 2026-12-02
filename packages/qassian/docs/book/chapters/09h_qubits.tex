@@ -1,0 +1,254 @@
+\chapter{Qubits}
+\label{ch:qubits}
+
+Session Q1 opens the qubit engine of decision D16: measurement-based computing on qubits in the same
+package as the CV layer, with graphix as the reference. This chapter covers what it added: the
+subpackage \code{qassian.qubit} (layer 2) with pure and mixed states of qubits, the gates, the bases of
+measurements in the three planes of the Bloch sphere, the 24 single-qubit Cliffords and three
+channels; the qubit operations of the IR; and two backends that run them. Qubit patterns, flows and
+circuits come in Q2 to Q5 and use these pieces. Nothing here is new physics; everything is derived in
+\qa's conventions, which follow graphix 0.4.1 where a choice was free (owner's decisions for Q1).
+
+\section{States and gates}
+\label{sec:qubit-states}
+
+A pure state of $n$ qubits is a vector $\psi$ of $2^n$ amplitudes. Qubit $0$ is the most significant
+bit: the amplitude of $|b_0 b_1 \dots b_{n-1}\rangle$ is entry $\sum_k b_k 2^{n-1-k}$. This is NumPy's
+C order when $\psi$ is reshaped into a tensor with one axis of size 2 per qubit, axis $k$ for qubit $k$,
+and graphix's order too. A mixed state is a density matrix $\rho$, a tensor with $2n$ axes, the first
+$n$ for the ket and the last $n$ for the bra.
+
+The gates are $X$, $Y$, $Z$, $H = (X + Z)/\sqrt2$, $S = \diag(1, \ii)$, $S^\dagger$, the rotations
+\begin{equation}
+R_P(\theta) = \ee^{-\ii\theta P/2} = \cos\tfrac\theta2\, I - \ii \sin\tfrac\theta2\, P \qquad (P = X, Y, Z,\ P^2 = I),
+\end{equation}
+angles in radians, and on two qubits $(a, b)$, $a$ the more significant, $CZ = \diag(1, 1, 1, -1)$,
+$CX$ (control $a$) and $SWAP$. A gate $U$ on qubits $(q_1, \dots, q_k)$ is a $2^k \times 2^k$ matrix whose
+first qubit $q_1$ is the most significant; reshaped into a tensor with $2k$ axes, it is contracted with
+the axes $q_1, \dots, q_k$ of the state (\cref{alg:qubit-apply}). On a density matrix the same
+contraction is done with $U$ on the ket axes and with $U^*$ on the bra axes, giving $U\rho U^\dagger$.
+
+\begin{algorithm}[ht]
+\caption{\code{StateVector.apply(U, qubits)} and \code{DensityMatrix.apply}}
+\label{alg:qubit-apply}
+\begin{algorithmic}[1]
+\Require state tensor $T$ with $n$ axes of size 2 (or $2n$ for $\rho$); $U$ of size $2^k$; distinct qubits $q_1, \dots, q_k$
+\State $G \gets U$ reshaped to $2k$ axes of size 2 (output axes first)
+\State $T \gets \sum$ over the input axes of $G$ and the axes $q_j$ of $T$ \Comment{\code{numpy.tensordot}}
+\State move the $k$ new axes back to the positions $q_1, \dots, q_k$
+\If{density matrix} repeat with $G^*$ on the bra axes $n + q_j$ \EndIf
+\Ensure the new state \Comment{$O(2^{n+k})$ for a vector, $O(2^{2n+k})$ for $\rho$}
+\end{algorithmic}
+\end{algorithm}
+
+\begin{incode}
+\code{qassian.qubit.StateVector} (\code{zero}, \code{plus}, \code{apply}, \code{project}, \code{insert},
+\code{expectation}, \code{density_matrix}, \code{isclose} up to a global phase) and \code{DensityMatrix}
+(the same with \code{apply_kraus}, \code{purity}, \code{eigenvalues}); \code{qassian.qubit.gates}.
+\end{incode}
+
+\section{Measurements in a plane}
+\label{sec:qubit-planes}
+
+Measurement-based computing on qubits measures each qubit in a plane of the Bloch sphere. In plane
+$XY$, $YZ$ or $XZ$ at angle $\alpha$ the measured observable is
+\begin{equation}
+O = \cos\alpha\, A + \sin\alpha\, B, \qquad (A, B) = (X, Y),\ (Z, Y),\ (Z, X),
+\label{eq:plane-observable}
+\end{equation}
+and outcome 0 is its eigenvalue $+1$. The orientation of $YZ$ and $XZ$ is graphix 0.4.1's; older texts
+(Danos, Kashefi and Panangaden; earlier graphix) put $\cos\alpha$ on $Y$ in $YZ$ and on $X$ in $XZ$.
+
+\paragraph{The states of the outcomes.} The state of Bloch vector $\bm r$ is
+$\frac12(I + \bm r\cdot\bm\sigma)$; it is an eigenvector of $\bm n\cdot\bm\sigma$ for $+1$ when
+$\bm r = \bm n$. In the three planes, $\bm n = (\cos\alpha, \sin\alpha, 0)$, $(0, \sin\alpha,
+\cos\alpha)$ and $(\sin\alpha, 0, \cos\alpha)$, and the normalised eigenvectors are, with graphix's
+phases,
+\begin{equation}
+\frac{|0\rangle + \ee^{\ii\alpha}|1\rangle}{\sqrt2}, \qquad
+\cos\tfrac\alpha2 |0\rangle + \ii\sin\tfrac\alpha2 |1\rangle, \qquad
+\cos\tfrac\alpha2 |0\rangle + \sin\tfrac\alpha2 |1\rangle .
+\end{equation}
+For the second, $\langle Y\rangle = 2\cos\frac\alpha2\sin\frac\alpha2 = \sin\alpha$ and $\langle Z\rangle
+= \cos^2\frac\alpha2 - \sin^2\frac\alpha2 = \cos\alpha$; the others are checked the same way. Outcome 1
+is the state at $\alpha + \pi$, whose Bloch vector is $-\bm n$.
+
+\paragraph{Probabilities.} For a qubit of Bloch vector $\bm r$, outcome 0 has probability
+$\langle v_0|\rho|v_0\rangle = \operatorname{tr}\bigl[\frac12(I + \bm r\cdot\bm\sigma)\,\frac12(I + \bm n\cdot\bm\sigma)\bigr]
+= \frac12(1 + \bm r\cdot\bm n)$, using $\operatorname{tr}(\sigma_i\sigma_j) = 2\delta_{ij}$. In a register, the
+projection $\langle v|_q$ is a contraction of axis $q$ with $v^*$; the measured qubit is removed, and the
+norm of what is left is the probability.
+
+\paragraph{One step of a chain.} Let qubit $a$ hold $\psi$ and $b$ hold $|+\rangle$, joined by a CZ. The
+state is $\sum_x \psi_x |x\rangle \otimes H|x\rangle$, since $CZ\,|x\rangle|+\rangle = |x\rangle Z^x|+\rangle$
+and $Z^x|+\rangle = H|x\rangle$. Projecting $a$ on $(|0\rangle + \ee^{\ii\theta}|1\rangle)/\sqrt2$ leaves
+$b$ in $\frac1{\sqrt2}\sum_x \ee^{-\ii\theta x}\psi_x H|x\rangle \propto H R_Z(-\theta)\psi$, with
+probability $\frac12$; outcome 1 multiplies by $Z$ before $H$, that is by $X$ after it:
+\begin{equation}
+\psi \;\to\; X^{s} H R_Z(-\theta)\,\psi \equiv X^s J(\theta)\,\psi .
+\label{eq:qubit-step}
+\end{equation}
+Three steps give $J(\theta_3)J(\theta_2)J(\theta_1) = H R_Z(-\theta_3) R_X(-\theta_2) R_Z(-\theta_1)$,
+using $H R_Z H = R_X$: Euler angles, so any single-qubit gate up to the last $H$. The byproducts move
+through with $R_Z(-\theta)X = X R_Z(\theta)$, $HX = ZH$ and $HZ = XH$: measuring step $k$ at
+$(-1)^{a}\theta_k$, where $X^a$ is the byproduct so far, turns $X^a Z^b$ into $X^{s \oplus b} Z^{a}$. From
+no byproduct, three steps leave $X^{s_1\oplus s_3}Z^{s_2}$, removed by the conditional Paulis
+$X^{s_1 + s_3}$ and $Z^{s_2}$ (a Pauli to an even power is the identity, so the sum needs no parity). The adapted angles $(1 - 2s)\theta$ are
+polynomials of the outcomes, which the IR carries (\cref{sec:feedforward}). \Cref{fig:qubit-chain}
+shows the program; on its eight branches the output differs from $U\psi$ by at most
+$1 - |\langle U\psi|\mathrm{out}\rangle| = \valQubitChainWorst$, each branch with probability $\frac18$.
+
+\begin{figure}[ht]
+\centering
+\scalebox{0.78}{\input{generated/tikz_qubit_chain.tex}}
+\caption{The four-qubit chain of tutorial 14, drawn by \code{viz.draw}: the input $R_Y(0.9)|0\rangle$,
+three $|+\rangle$, the CZs, three measurements in the $XY$ plane whose angles depend on earlier
+outcomes, and the two corrections. A measurement in the $XY$ plane is labelled with its angle only.}
+\label{fig:qubit-chain}
+\end{figure}
+
+\begin{incode}
+\code{gates.observable(plane, angle)}, \code{plane_state(plane, angle)},
+\code{measurement_basis(plane, angle)}; \code{StateVector.project(qubit, state)} returns the
+probability and the state of the other qubits.
+\end{incode}
+
+\section{The Clifford group of one qubit}
+\label{sec:qubit-clifford}
+
+A Clifford gate $C$ maps each Pauli to a signed Pauli under conjugation, $C P C^\dagger = \pm Q$. It is
+fixed, up to a global phase, by the images of $X$ and $Z$ (those of $Y = \ii XZ$ follow): $X$ can go to
+any of the 6 signed Paulis, and $Z$ to any of the 4 that anticommute with the image of $X$, so there
+are $6 \times 4 = 24$ single-qubit Cliffords up to phase.
+
+\qa{} numbers them in graphix's order (owner's decision, so that patterns compare index for index):
+Clifford $k$ is the product of graphix's word for it, \code{WORDS[k]}, with \qa's matrices ($S\,H\,S$
+means $S H S$), equal to graphix's matrix up to a global phase. The tables are computed from the
+matrices: \code{MULTIPLY[i][j]} is the index of $C_iC_j$, found by comparing with every $C_k$ through
+$|\operatorname{tr}(C_k^\dagger C_iC_j)| = 2$, \code{INVERSE}, and \code{PAULI_IMAGE}, which is $C P C^\dagger$
+(graphix's \code{Clifford.measure} gives $C^\dagger P C$, the image under the inverse). The table is a
+group: the tests check the identity, the inverses and associativity on all $\valQubitTriples$ triples,
+and that every Clifford keeps $XY = \ii Z$. In tutorial 14 the chain at angles $(0, \pi/2, 0)$ is
+Clifford $\valQubitCliffordIndex$, $\valQubitCliffordName$.
+
+\begin{incode}
+\code{qassian.qubit.clifford}: \code{CLIFFORDS}, \code{WORDS}, \code{NAMES}, \code{MULTIPLY},
+\code{INVERSE}, \code{PAULI_IMAGE}, \code{clifford(k)}, \code{index_of(matrix)}.
+\end{incode}
+
+\section{Channels}
+\label{sec:qubit-channels}
+
+A channel is $\rho \to \sum_k K_k\rho K_k^\dagger$ with $\sum_k K_k^\dagger K_k = I$ (checked to
+$10^{-10}$). With $\rho = \frac12(I + \bm r\cdot\bm\sigma)$ and $\sigma_j\sigma_i\sigma_j = -\sigma_i$ for
+$i \ne j$, $+\sigma_i$ for $i = j$:
+\begin{itemize}
+\item \textbf{depolarising}, error probability $p$ (each Pauli with $p/3$): each component of $\bm r$ is
+kept by one Pauli and flipped by two, so $\bm r \to (1 - p + \frac p3 - \frac{2p}3)\bm r = (1 - \frac{4p}3)\bm r$;
+the form $(1 - \lambda)\rho + \lambda I/2$ has $\lambda = 4p/3$;
+\item \textbf{dephasing} ($Z$ with probability $p$): $x$ and $y$ are flipped by $Z$, so they shrink by
+$1 - 2p$, and $z$ is kept;
+\item \textbf{amplitude damping} ($K_0 = \diag(1, \sqrt{1-\gamma})$, $K_1 = \sqrt\gamma\,|0\rangle\langle1|$):
+the population of $|1\rangle$ becomes $(1 - \gamma)\rho_{11}$, the coherence $\sqrt{1-\gamma}\rho_{01}$,
+so $z \to \gamma + (1 - \gamma) z$ and $x, y \to \sqrt{1 - \gamma}\,(x, y)$.
+\end{itemize}
+These are textbook channels (Nielsen and Chuang, Sec.~8.3, cited from memory), with graphix's
+parameters. For a pure target $\phi$ and a state of Bloch vector $\bm r$, the fidelity
+$\langle\phi|\rho|\phi\rangle = \frac12(1 + \bm r\cdot\bm n_\phi)$; depolarising the output of a perfect
+chain therefore gives $1 - \frac{2p}3$, which is $\valQubitNoiseOutput$ at $p = 0.3$. With noise on all
+four qubits of the chain the errors of the measured qubits are teleported too, and the fidelity falls
+to $\valQubitNoiseAll$ (\cref{fig:qubits}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics{figures/qubits.pdf}
+\caption{Fidelity of the chain's output with $U\psi$ (zero branch) against the depolarising probability
+applied after the CZs: on the output qubit only, with the closed form $1 - 2p/3$ (grey line), and on all
+four qubits.}
+\label{fig:qubits}
+\end{figure}
+
+\section{Qubit programs and their backends}
+\label{sec:qubit-backends}
+
+The IR gains operations whose names start with \code{q} (owner's decision: the CV gates already use
+$X$, $Z$, $S$, $CZ$ and $CX$): preparations \code{qZero}, \code{qPlus}, \code{qPlanar(plane, angle)};
+gates \code{qH} to \code{qSWAP}, \code{qClifford(index)}, \code{qRX}, \code{qRY}, \code{qRZ} (their
+angles may depend on outcomes), and the Paulis \code{qX}, \code{qY}, \code{qZ} with a \code{power} that may
+depend on outcomes, the corrections $X^s$ and $Z^t$ (the Pauli when the power is odd, $I$ when even); channels \code{qKraus} (its number of qubits from the size of its
+operators), \code{qDepolarizing}, \code{qDephasing}, \code{qAmplitudeDamping}; and
+\code{qMeasure(plane, angle)}, whose angle may depend on outcomes. Each registry entry records the
+register it acts on, and a program holds qubit operations or mode operations, never both.
+
+Two backends run them, registered after the CV ones: \code{"statevector"} (at most 20 qubits, $2^{20}$
+amplitudes, 16~MB; no channels) and \code{"density_matrix"} (at most 10 qubits, $2^{20}$ entries; with
+channels). \code{run} picks the state vector when it can. Every qubit starts in $|0\rangle$. A
+measurement reports 0 or 1 with its probability as the density and consumes its qubit; its label gives
+the bit to later expressions. Preparing a live qubit again first removes it: the density matrix traces it
+out, $\sum_b \langle b|\rho|b\rangle$; the state vector projects on $|0\rangle$ and $|1\rangle$ and accepts
+only if the two rests are equal up to phase, so that the result stays pure. A post-selected outcome less
+likely than $10^{-14}$ (round-off of an exact zero is $10^{-32}$ to $10^{-17}$) raises \code{InputError}.
+
+\begin{algorithm}[ht]
+\caption{The run loop of the qubit backends}
+\label{alg:qubit-run}
+\begin{algorithmic}[1]
+\Require bound qubit program; outcomes policy; generator if an outcome is sampled
+\State state $\gets |0\dots0\rangle$; live $\gets$ all qubits (sorted)
+\For{each operation, its expressions evaluated with the bits so far}
+  \If{preparation}
+    \State remove the qubit if live (trace out, or product check); insert the new state at its sorted place
+  \ElsIf{gate} apply \Comment{\cref{alg:qubit-apply}}
+  \ElsIf{channel} $\sum_k K_k\rho K_k^\dagger$
+  \Else \Comment{measurement}
+    \State $p_0, \text{rest}_0 \gets$ projection on the state of outcome 0
+    \State bit $\gets$ given, or 0 with probability $p_0$; project on its state; record bit and probability
+  \EndIf
+\EndFor
+\Ensure \code{Result}: state of the live qubits, outcomes
+\end{algorithmic}
+\end{algorithm}
+
+\section{Verification}
+\label{sec:qubit-verification}
+
+\paragraph{The dense oracle} (\code{qassian.reference.qubit_dense}, which imports NumPy and SciPy only)
+writes every gate from its definition (\code{expm} of Paulis, controlled gates from projectors), embeds it
+in the full $2^n$ space by looping over basis states, takes the states of an outcome from \code{eigh} of
+the observable \cref{eq:plane-observable}, and removes a measured qubit by summing amplitudes; three
+gates on three qubits agree with \qa's tensor contractions to $\valQubitOracle$. The tests
+(\code{tests/test_qubit.py}, \code{test_qubit_backends.py}) compare gates, projections, insertions,
+Kraus maps and twelve random four-qubit programs (gates, Cliffords, measurements in the three planes
+with feed-forward, channels, re-preparations) with the oracle ($10^{-11}$); check the closed forms of the
+plane states, the Bloch action of the channels and one-bit teleportation; the group axioms of the
+Clifford table; and Born's rule over 4000 shots at $5\sigma$.
+
+\paragraph{Against graphix 0.4.1} (\code{tests/contract/test_contract_qubit.py}): the 24 Clifford
+matrices up to phase and the multiplication, inverse and Pauli tables; the plane states, phase included,
+at thirteen angles in each plane; the state vector after 30 random gates on four qubits; the three
+channels on a random two-qubit state. No disagreement was found.
+
+\section{Pitfalls}
+\label{sec:qubit-pitfalls}
+
+\begin{pitfall}[Qubits]
+\begin{itemize}
+\item Angles are radians here and units of $\pi$ in graphix.
+\item The $YZ$ and $XZ$ planes follow graphix 0.4.1: $\cos\alpha$ on $Z$, not on $Y$ or $X$.
+\item Clifford matrices can differ from graphix's by a global phase; compare states up to phase.
+\item graphix's \code{Clifford.measure(P)} is $C^\dagger P C$; \code{PAULI_IMAGE} is $C P C^\dagger$.
+\item The depolarising probability $p$ is the probability of an error; $(1-\lambda)\rho + \lambda I/2$ has
+$\lambda = 4p/3$.
+\item A program cannot mix qubit and mode operations; qubit names start with \code{q}.
+\item The state vector refuses to prepare again a qubit entangled with others.
+\end{itemize}
+\end{pitfall}
+
+\begin{planned}
+Qubit patterns with their commands, standard form and signal shifting (Q2); flows over GF(2) shared with
+the CV code (Q3); the stabiliser simulator and the removal of Pauli measurements (Q4); qubit circuits
+(Q5); noise models of patterns (Q6); the GKP encoding (Q7).
+\end{planned}
+
+\booklisting{17_qubits.py}{Plane bases, the Clifford table, a measurement with feed-forward, and a channel on
+the density-matrix backend.}{ex:qubits}

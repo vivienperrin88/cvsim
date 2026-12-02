@@ -42,6 +42,7 @@ FEATURE_TESTS: dict[str, tuple[str, ...]] = {
     "cv_flow": ("test_flows.py", "contract/test_contract_flows.py"),
     "circuits": ("test_circuits.py", "test_maps.py", "test_precontraction.py", "contract/test_contract_circuits.py"),
     "experiments": ("test_experiments.py",),
+    "qubit": ("test_qubit.py", "test_qubit_backends.py", "contract/test_contract_qubit.py"),
 }
 
 #: Test modules about the package itself, not about a feature.
@@ -66,4 +67,5 @@ FEATURE_GUIDE: dict[str, str] = {
     "cv_flow": "flows.md",
     "circuits": "circuits.md",
     "experiments": "experiments.md",
+    "qubit": "qubits.md",
 }

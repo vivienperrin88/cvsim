@@ -278,11 +278,12 @@ def test_invalid_construction_and_options():
 
 
 def test_declared_capabilities():
-    """The Fock backend declares every operation of the IR and samples every measurement but heterodyne; the
+    """The Fock backend declares every mode operation of the IR and samples every measurement but heterodyne; the
     Gaussian backend declares exactly the operations the registry marks Gaussian and samples every measurement it
     runs; qttlind's engine declares the same without PhaseNoise."""
     fock = FockBackend(5).capabilities
-    assert fock.operations == set(SPECS) and fock.sampled == {"Homodyne", "HomodyneLO", "PNR", "Threshold"}
+    modes = {n for n, spec in SPECS.items() if spec.register == "mode"}
+    assert fock.operations == modes and fock.sampled == {"Homodyne", "HomodyneLO", "PNR", "Threshold"}
     gauss = GaussianBackend().capabilities
     assert gauss.operations == {n for n, spec in SPECS.items() if spec.gaussian}
     assert gauss.sampled == {n for n in gauss.operations if SPECS[n].kind == "measure"}

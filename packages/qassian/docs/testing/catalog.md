@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **731 test functions** in 42 modules,
-**1464 cases** with their parametrisations (Hypothesis tests count
+The suite has **760 test functions** in 45 modules,
+**1513 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -37,12 +37,13 @@ Columns of the tables:
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
-| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz), [`test_stepping.py`](#test-stepping) | 38 (68) | 0 (0) |
+| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz), [`test_stepping.py`](#test-stepping) | 40 (75) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
 | `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 27 (67) | 2 (16) |
 | `experiments` | [experiments.md](../guide/experiments.md) | [`test_experiments.py`](#test-experiments) | 9 (9) | 0 (0) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (119) | 0 (0) |
+| `qubit` | [qubits.md](../guide/qubits.md) | [`test_qubit.py`](#test-qubit), [`test_qubit_backends.py`](#test-qubit-backends), [`contract/test_contract_qubit.py`](#contract-test-contract-qubit) | 23 (34) | 4 (9) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (118) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -272,6 +273,20 @@ Contract and reference baselines for photon counting (S10).
 | `test_mrmustard_threshold_dark_counts` | Upstream error pinned: MrMustard's ThresholdDetector subtracts the dark probability instead of multiplying by (1 − p_dark). | MrMustard, xfail | `tol=1e-06` | 1 |
 | `test_dark_click_model_is_independent_noise` | qassian's model: a dark click is an independent Bernoulli(p) event OR-ed with the photon click. | — | `tol=1e-10` | 1 |
 
+(contract-test-contract-qubit)=
+## `contract/test_contract_qubit.py`
+
+Contract: Q1 qubits against graphix 0.4.1 (Apache-2.0, extra `compare`).
+
+4 test functions, 9 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_cliffords_and_their_tables_match_graphix` | The 24 matrices equal graphix's up to a global phase; the multiplication and inverse tables are graphix's; the Pauli images are graphix's `measure` of the inverse. | — | `TOL` | 1 |
+| `test_plane_states_match_graphix` | `PlanarState(plane, α/π)` is `plane_state(plane, α)` with the same phase, in the three planes. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_state_vectors_match_graphix` | 30 random gates (Cliffords, rotations, CZ, CX, SWAP) on 4 qubits from `\|+⟩` states: qassian's state-vector backend and graphix's `Statevector.evolve` give the same state up to a global phase. | — | `atol=1e-11` | 6 |
+| `test_channels_match_graphix` | Depolarising, dephasing and amplitude damping on a random 2-qubit mixed state: qassian's density matrix and graphix's `DensityMatrix.apply_channel` agree entry by entry. | — | `atol=TOL`, `rtol=0` | 1 |
+
 (contract-test-contract-sources)=
 ## `contract/test_contract_sources.py`
 
@@ -361,7 +376,7 @@ qassian.backends: the same programs on three engines, Fock-only physics, results
 | `test_measuring_everything_and_preparing_again` | After every mode is measured the result holds no state and two outcomes, flagged as post-selected, on all backends; a later preparation brings the mode back. | — | `atol=1e-12`, `rtol=0` | 1 |
 | `test_refusals` | Each backend refuses what it cannot run (non-Gaussian operations, unsupported sampling, a Fock number at the cutoff, free parameters, sampling without rng) with a message naming the operation. | — | — | 7 |
 | `test_invalid_construction_and_options` | An unknown engine, a cutoff of one, an unknown backend name, an unknown option and a non-Program raise InputError; check() does not need a generator. | — | — | 1 |
-| `test_declared_capabilities` | The Fock backend declares every operation of the IR and samples every measurement but heterodyne; the Gaussian backend declares exactly the operations the registry marks Gaussian and samples every measurement it runs; qttlind's engine declares the same without PhaseNoise. | — | — | 1 |
+| `test_declared_capabilities` | The Fock backend declares every mode operation of the IR and samples every measurement but heterodyne; the Gaussian backend declares exactly the operations the registry marks Gaussian and samples every measurement it runs; qttlind's engine declares the same without PhaseNoise. | — | — | 1 |
 | `test_amplifier_of_unit_gain_is_the_identity_on_the_fock_backend` | `G = 1` adds no photon: the coherent state keeps `⟨n⟩ = \|α\|²` and its purity. | — | — | 1 |
 
 (test-channels)=
@@ -500,8 +515,8 @@ Execution model (S13, decision D12): the backend registry, declared capabilities
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
-| `TestRegistry.test_built_in_backends_in_order_of_priority` | gaussian, then qttlind when installed, then fock; available() gives each one's capabilities. | — | — | 1 |
-| `TestRegistry.test_without_qttlind_it_is_not_registered` | In an interpreter where qttlind cannot be imported (a bare installation), the registry holds gaussian and fock only, and a Gaussian program still runs. | — | — | 1 |
+| `TestRegistry.test_built_in_backends_in_order_of_priority` | gaussian, then qttlind when installed, then fock, then the qubit backends; available() gives each one's capabilities. | — | — | 1 |
+| `TestRegistry.test_without_qttlind_it_is_not_registered` | In an interpreter where qttlind cannot be imported (a bare installation), the registry holds gaussian, fock and the qubit backends, and a Gaussian program still runs. | — | — | 1 |
 | `TestRegistry.test_choice_follows_priority_and_capabilities` | A Gaussian program goes to the Gaussian backend, one with a Kerr gate to the Fock backend (with its options), and one no backend can run is refused with each backend's reason. | — | — | 1 |
 | `TestRegistry.test_a_registered_backend_is_chosen_when_it_is_first_able` | A backend registered with a higher priority than the built-in ones takes the programs it can run and leaves the others to them; it satisfies the Backend protocol and disappears when unregistered. | — | — | 1 |
 | `TestRegistry.test_options` | create() passes an option to a backend that accepts it and refuses it otherwise; an option no backend accepts is refused when choosing; options cannot accompany a backend instance. | — | — | 1 |
@@ -929,7 +944,7 @@ qassian.gaussian.measure.
 
 Package surface: metadata, feature flags, errors and warnings, doctests.
 
-16 test functions, 47 cases.
+16 test functions, 46 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -940,7 +955,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestFeatures.test_require_implemented_features` | require() accepts every implemented feature. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_an_input_error` | A misspelt feature name raises InputError that quotes it. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_still_a_value_error` | The same error can be caught as ValueError. | — | — | 1 |
-| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 22 |
+| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 21 |
 | `TestErrors.test_hierarchy` | Each error class derives from QassianError and from the matching built-in exception. | — | — | 5 |
 | `TestErrors.test_one_except_catches_all` | Every qassian error can be caught as QassianError. | — | — | 1 |
 | `TestErrors.test_builtin_errors_are_not_qassian_errors` | A plain ValueError raised by NumPy must not be mistaken for a deliberate qassian error. | — | — | 1 |
@@ -1032,6 +1047,49 @@ qassian.mbqc.precontraction (S17): non-adaptive homodyne nodes measured on the r
 | `test_which_nodes_are_removable` | Inputs, neighbours of inputs, adaptive and cubic measurements stay; a standard-form chain before signal shifting has none removable (its settings depend on outcomes), after it every node from the second on. | — | — | 1 |
 | `test_precontract_a_chosen_node_and_errors` | Removing only some removable nodes is allowed; a pattern not in standard form, a node that cannot be removed and missing outcomes raise InputError naming the problem. | — | — | 1 |
 | `test_everything_removable_leaves_no_resource` | A pattern whose prepared nodes are all removed keeps only its inputs; the resource operations are empty. | — | — | 1 |
+
+(test-qubit)=
+## `test_qubit.py`
+
+qassian.qubit (Q1): gates, measurement planes, Cliffords, channels and states.
+
+13 test functions, 13 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `TestGates.test_gates_equal_their_definitions` | Every fixed gate and the rotations at several angles equal the oracle's matrices built from definitions. | oracle | `atol=TOL`, `rtol=0` | 1 |
+| `TestGates.test_measurement_bases` | In each plane, outcome 0 is the eigenvector for +1 of `cos α A + sin α B` and outcome 1 for −1, the two orthonormal; the observable is the oracle's; the Bloch vector of the plane state is `cos α a + sin α b`. | oracle | `atol=TOL`, `rtol=0` | 1 |
+| `TestGates.test_plane_states_have_the_documented_phase` | The closed forms of the docstring: `(\|0⟩ + e^{iα}\|1⟩)/√2`, `cos(α/2)\|0⟩ + i sin(α/2)\|1⟩`, `cos(α/2)\|0⟩ + sin(α/2)\|1⟩`. | — | `atol=TOL`, `rtol=0` | 1 |
+| `TestGates.test_invalid_planes_and_angles` | An unknown plane or a non-finite angle raises InputError (and the oracle knows no gate `T`). | oracle | — | 1 |
+| `TestClifford.test_the_24_are_distinct_cliffords` | The 24 matrices are unitary, distinct up to phase, map each Pauli to a signed Pauli and keep `XY = iZ`; the first seven are I, X, Y, Z, S, S†, H. | — | `atol=TOL`, `rtol=0` | 1 |
+| `TestClifford.test_tables_form_the_group` | Identity row and column, inverses, and associativity over all 24³ triples; the products agree with the matrices up to phase; known images: H swaps X and Z and negates Y, S sends X to Y and Y to −X. | — | — | 1 |
+| `TestClifford.test_errors` | A non-Clifford matrix, a matrix of the wrong size and an index out of range raise InputError. | — | — | 1 |
+| `TestChannels.test_action_on_the_bloch_vector` | On random states: depolarising shrinks the Bloch vector by `1 − 4p/3`; dephasing shrinks `x` and `y` by `1 − 2p`; amplitude damping maps `z → γ + (1 − γ) z` and shrinks `x`, `y` by `√(1 − γ)`. | — | `atol=TOL`, `rtol=0` | 1 |
+| `TestChannels.test_check_kraus` | A trace-preserving set passes (one matrix is promoted to a set); a set that is not, a wrong shape and non-finite entries raise. | — | — | 1 |
+| `TestStates.test_state_vector_against_the_oracle` | Random 4-qubit states: a one-qubit gate, a two-qubit gate on qubits in reverse order, a projection with the qubit removed, an insertion, and an expectation value agree with the oracle. | oracle | `atol=TOL`, `rtol=0` | 1 |
+| `TestStates.test_density_matrix_against_the_oracle` | Random 3-qubit mixed states: a gate, a two-qubit Kraus channel, a projection, an insertion and an expectation agree with the oracle; a pure state's density matrix has purity 1. | oracle | `atol=TOL`, `rtol=0` | 1 |
+| `TestStates.test_last_qubit_and_zero_probability` | Projecting the last qubit leaves no state; an outcome of probability zero leaves none either. | — | — | 1 |
+| `TestStates.test_invalid_states` | Wrong sizes, non-normalised or non-finite vectors, non-Hermitian, non-unit-trace or negative matrices, bad qubit lists, gate shapes and positions raise. | — | — | 1 |
+
+(test-qubit-backends)=
+## `test_qubit_backends.py`
+
+Qubit operations of the IR and the qubit backends (Q1): `statevector` and `density_matrix`.
+
+10 test functions, 21 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `TestOperations.test_validation` | Planes, bits, Clifford indices, Pauli powers and Kraus shapes are checked; `qKraus` takes its number of qubits from its operators; only angles and Pauli powers may depend on outcomes; a program cannot mix qubit and mode operations. | — | — | 1 |
+| `TestOperations.test_json_and_repr` | A program with a Kraus array, planes and an outcome-dependent angle reads back equal from JSON; the representation shows the array's shape. | — | — | 1 |
+| `test_random_programs_match_the_oracle` | Random 4-qubit programs, pure and mixed: the final state (up to phase for vectors), the qubits left and the probability of every post-selected outcome agree with the oracle. | oracle | `atol=TOL`, `rtol=0` | 12 |
+| `test_the_two_backends_agree_on_pure_programs` | A pure program run on both backends: the density matrix is `\|ψ⟩⟨ψ\|` of the state vector. | — | `atol=TOL` | 1 |
+| `test_one_bit_teleportation_with_feed_forward` | `ψ ⊗ \|+⟩`, `CZ`, `X` measurement of qubit 0 with outcome `m`: qubit 1 holds `X^m H ψ`; the correction `RX(π m)` gives `Hψ` up to phase, for both outcomes, each of probability 1/2. | — | `atol=TOL` | 1 |
+| `test_conditional_paulis_correct_exactly` | One-bit teleportation corrected by `qX(power=m)`: `X^m X^m H ψ = Hψ` exactly, global phase included; a power of 2 is the identity, of −1 the Pauli; a power that is not an integer is refused, also from feed-forward. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_sampled_outcomes_follow_born_rule` | `RY(θ)\|0⟩` (Bloch vector `(sin θ, 0, cos θ)`) measured along `n` of the XZ plane at angle `α` (`n = (sin α, 0, cos α)`): the frequency of 0 over 4000 shots is `(1 + cos(θ − α))/2` within 5σ. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_preparing_a_qubit_again` | The density matrix traces a qubit of a Bell pair out (the other is left in `I/2`) before preparing it again; the state vector refuses an entangled qubit and accepts one in a product state. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_preparing_a_qubit_in_a_basis_state_and_measuring_the_last_one` | A qubit in `\|1⟩` (or `\|0⟩`) next to others is removed exactly when prepared again, on both backends (one of its projections has probability 0); the density matrix measures its last qubit like the state vector. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_selection_and_errors` | The registry picks the state vector without channels and the density matrix with them; CV backends refuse qubit operations; size limits, an impossible post-selection, a sampled outcome without a generator and a Kraus set that is not trace preserving raise InputError; measuring every qubit leaves no state. | — | `TOL` | 1 |
 
 (test-sources)=
 ## `test_sources.py`
@@ -1159,15 +1217,17 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 
 qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 
-34 test functions, 62 cases.
+36 test functions, 69 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
-| `TestCircuit.test_every_operation_is_drawn_once_with_its_label` | Each operation owns shapes and exactly one main label equal to label(op), in both styles. | — | — | 4 |
-| `TestCircuit.test_order_rows_and_no_overlap` | On every mode the operations appear left to right in program order; each covers the wires of its modes; two operations in the same column do not overlap. | — | `TOL` | 2 |
+| `TestCircuit.test_pauli_powers_are_written_as_exponents` | A Pauli of power 1 is its letter; another power, an outcome or an expression is its exponent. | — | — | 1 |
+| `TestCircuit.test_qubit_cz_and_cx_have_control_dots` | In the gates style a qubit CZ is two filled dots joined by a line and a qubit CX a dot and a ring, as for modes. | — | — | 1 |
+| `TestCircuit.test_every_operation_is_drawn_once_with_its_label` | Each operation owns shapes and exactly one main label equal to label(op), in both styles. | — | — | 6 |
+| `TestCircuit.test_order_rows_and_no_overlap` | On every mode the operations appear left to right in program order; each covers the wires of its modes; two operations in the same column do not overlap. | — | `TOL` | 3 |
 | `TestCircuit.test_feed_forward_lines_run_from_measurement_to_target` | Each operation with an expression owns double lines that start just right of its source measurement, on that measurement's wire, and end on its own box; the outcome label sits on that line. | — | `TOL` | 1 |
 | `TestCircuit.test_a_measurement_ends_its_wire_until_a_new_preparation` | No wire continues to the right of a measurement, except from a later preparation of the same mode. | — | `TOL` | 1 |
-| `TestCircuit.test_everything_is_inside_the_picture` | Every shape, and every label with its estimated width, lies inside the canvas. | — | `TOL` | 4 |
+| `TestCircuit.test_everything_is_inside_the_picture` | Every shape, and every label with its estimated width, lies inside the canvas. | — | `TOL` | 6 |
 | `TestCircuit.test_text_shows_every_operation_on_its_modes` | The text rendering writes each operation's label on the line of each of its modes. | — | — | 2 |
 | `TestCircuit.test_optical_table_shapes` | In the optics style a beam splitter is two crossing paths, a phase shift a circle, a loss a mirror and its leak, every detector a D shape; in the gates style CZ and CX are dots joined by a line. | — | — | 1 |
 | `TestCircuit.test_labels` | Labels show the short name and the parameters that differ from their defaults, expressions and free parameters as written, a homodyne its quadrature. | — | — | 1 |

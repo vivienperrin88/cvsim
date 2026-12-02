@@ -35,6 +35,17 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Q1 — qubits** (`qassian.qubit`, qubit operations of the IR, decision D16). `StateVector` and
+  `DensityMatrix` (gates on any qubits, Kraus channels, projections, insertion, expectations); gates
+  (Paulis, `H`, `S`, `S†`, rotations, `CZ`, `CX`, `SWAP`) and the bases of measurements in the `XY`, `YZ`
+  and `XZ` planes; the 24 single-qubit Cliffords in graphix's order with their multiplication, inverse
+  and Pauli-image tables; depolarising, dephasing and amplitude-damping channels. IR operations `qZero`,
+  `qPlus`, `qPlanar`, `qH` … `qSWAP`, `qClifford`, `qRX`/`qRY`/`qRZ` (angles may depend on outcomes), the
+  conditional Paulis `qX`/`qY`/`qZ` (a `power` that may depend on outcomes, owner's decision),
+  `qKraus`, the three named channels and `qMeasure(plane, angle)`; a program holds qubit or mode
+  operations, not both. Backends `"statevector"` and `"density_matrix"`, chosen by the registry. The
+  dense oracle `reference.qubit_dense`. Contract tests against graphix 0.4.1; guide page "qubits",
+  tutorial 14, guide-book chapter "Qubits" (edition 1.14).
 - **S18 — samplers, sweeps and the pattern step by step** (`qassian.experiments`,
   `qassian.mbqc.stepping`, `qassian.viz.steps`). Seeded samplers `measurement_settings`,
   `squeezings` (uniform in dB) and `random_circuit`; `sweep(trial, grid, seed, repeats)` gives
