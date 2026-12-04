@@ -3,11 +3,12 @@
 
 One line per session that changed the book.
 
-\begin{center}\small
-\begin{tabularx}{\textwidth}{@{}llX@{}}
+{\small
+\begin{longtable}{@{}llp{0.62\textwidth}@{}}
 \toprule
 Edition & Sessions covered & Changes \\
 \midrule
+\endhead
 1 & S00--S11 & First edition, written after the audit of S00--S11 and the rename to \qa:
   conception, conventions, Gaussian states, decompositions, channels and ledger, measurements,
   photon counting, IR, backends, verification, sources, the experimental platform, the plan. \\
@@ -55,6 +56,11 @@ Edition & Sessions covered & Changes \\
   graphix's order and their tables, three channels on the Bloch vector, qubit operations of the IR and
   the two backends (algorithm), the dense oracle, graphix in the verification chapter; the layer figure
   gains \code{qubit}. \\
+1.15 & S00--S18, V1, Q1, Q2 & Qubit patterns: commands and domains, the wire and the CNOT derived, the
+  rules of the standard form derived (Pauli and Clifford past an edge, Pauli past a Clifford, a
+  Clifford absorbed by a measurement without trigonometry) with its algorithm, signal shifting derived
+  plane by plane with its algorithm, the lowering to qubit programs and its cost, the pattern oracle
+  and graphix in the verification chapter. \\
 \bottomrule
-\end{tabularx}
-\end{center}
+\end{longtable}
+}

@@ -1,0 +1,265 @@
+\chapter{Qubit patterns}
+\label{ch:qubit-patterns}
+
+Session Q2 writes measurement-based computations on qubits as \emph{patterns}, the language of the
+measurement calculus (Danos, Kashefi and Panangaden, J.~ACM 54, 8, 2007, cited from memory), with
+graphix 0.4.1's commands. A pattern is data: it can be checked, rewritten into standard form, have its
+signals shifted, saved as JSON, and lowered to a qubit program that the backends of \cref{ch:qubits}
+run. Every rewriting rule of this chapter is derived here in \qa's conventions; none is taken on trust
+from the paper or from graphix. The module is \code{qassian.mbqc.qubit_patterns} (layer 2), next to the
+CV patterns of \cref{ch:patterns}, with which it shares the graph and JSON code.
+
+\section{Commands and domains}
+\label{sec:qpat-commands}
+
+A pattern is a list of commands in time order on numbered nodes; some nodes are inputs, which hold
+the state to process. The nodes still unmeasured at the end are the outputs, listed in increasing
+order.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+command & operation \\
+\midrule
+\code{N(j, plane, a)} & prepare node $j$ in the $+1$ eigenstate of $\cos\alpha\,A + \sin\alpha\,B$
+  (\cref{eq:plane-observable}); the default \code{XY}, $0$ is $|+\rangle$ \\
+\code{E(i, j)} & $CZ_{ij}$ \\
+\code{M(j, plane, a, s, t)} & apply $X^{s}Z^{t}$ to node $j$, then measure $\cos\alpha\,A + \sin\alpha\,B$;
+  outcome $m_j = 0$ for $+1$ \\
+\code{X(j, D)}, \code{Z(j, D)} & $X^{s}$ or $Z^{s}$ on node $j$ \\
+\code{C(j, k)} & the Clifford $C_k$ of \cref{sec:qubit-clifford} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+A \emph{domain} $D$ is a set of nodes measured earlier, and its value is the parity of their outcomes,
+$s = \bigoplus_{k \in D} m_k$. A Pauli to the power $s$ is the correction of a byproduct; an empty domain
+gives the identity. A measurement with domains $s$ and $t$ measures as if $X^sZ^t$ had been applied
+just before; this is how a pattern adapts to its outcomes. \code{QubitPattern} refuses, when it is
+built, a node prepared twice or used before its preparation, a command on a measured node, and a
+domain that names a node not measured earlier.
+
+\paragraph{The wire.} By \cref{eq:qubit-step}, $N_1\,E_{01}\,M_0^{XY,\theta}$ leaves node 1 in
+$X^{m_0}J(\theta)\psi$ with $J(\theta) = H R_Z(-\theta)$; the correction \code{X(1, {0})} makes it
+$J(\theta)\psi$ on both branches. Three wires, each corrected at once, give
+$J(\theta_3)J(\theta_2)J(\theta_1)$, the chain of \cref{fig:qubit-chain}.
+
+\paragraph{The CNOT.} Take the control on node 0, the target on node 1, two ancillas 2 and 3, edges
+$0\text{--}2$, $1\text{--}2$, $2\text{--}3$, and $X$ measurements (plane $XY$, angle 0) of nodes 1 and 2.
+The path $1 \to 2 \to 3$ is two wires at angle 0, and $J(0)J(0) = H H = I$: the target arrives on node 3.
+The edge $0\text{--}2$ acts while node 2 holds $H\psi_t$, so the target receives $H\,CZ\,H$ with the
+control, which is $CX$. The byproducts follow the rules of the next section: $X_3^{m_2}Z_3^{m_1}$ from the
+two wires, and $Z_0^{m_1}$, because the byproduct $X^{m_1}$ that node 2 carries, moved past $E_{02}$,
+leaves a $Z$ on the control. The pattern
+\[
+N_2\,N_3\,E_{02}\,E_{12}\,E_{23}\,M_1\,M_2\,X_3^{\{2\}}\,Z_3^{\{1\}}\,Z_0^{\{1\}}
+\]
+(in time order) gives $CX$ on all four branches, to $1 - |\langle CX\phi|\mathrm{out}\rangle| \le
+\valQPatCnotWorst$, each branch with probability $\frac14$. This is the CNOT of Danos, Kashefi and
+Panangaden, re-derived here.
+
+\section{Standard form}
+\label{sec:qpat-standard}
+
+A pattern is in standard form when it has all \code{N}, then all \code{E}, then all \code{M}, then the
+corrections left on the outputs. In this form the resource (the graph state) is made first, and every
+adaptation is visible in the domains. Any pattern that has a standard form reaches it by moving each
+correction later, past the commands that follow it. Operators are written right to left (the
+rightmost acts first) and all rules hold up to a global phase, which no measurement sees.
+
+\paragraph{Pauli past an edge.} With $CZ = \frac12(I + Z_i + Z_j - Z_iZ_j)$ and $X_iZ_iX_i = -Z_i$,
+\[
+X_i\,CZ\,X_i = \tfrac12(I - Z_i + Z_j + Z_iZ_j) = Z_j\,CZ ,
+\]
+the last step checked on the four basis states ($Z_j CZ = \diag(1, -1, 1, 1)$). Multiplying by $X_i$
+on the left gives $E_{ij}X_i^s = X_i^sZ_j^sE_{ij}$, and $Z_i$ commutes with $CZ$:
+$E_{ij}Z_i^t = Z_i^tE_{ij}$.
+
+\paragraph{Clifford past an edge.} If $C Z C^\dagger = (-1)^c Z$ then $C^\dagger Z C = (-1)^c Z$ too, and
+$C_i^\dagger\,CZ\,C_i = \frac12(I + (-1)^cZ_i + Z_j - (-1)^cZ_iZ_j) = Z_j^c\,CZ$ by the computation
+above, so $E_{ij}C_i = C_iZ_j^cE_{ij}$. Exactly $\valQPatKeepZ$ of the 24 Cliffords keep $Z$ up to its
+sign ($I$, $X$, $Y$, $Z$, $S$, $S^\dagger$ and graphix's 9 and 10; those with $c = 1$ are $X$, $Y$, 9 and
+10). Any other Clifford turns the $CZ$ into a two-qubit Clifford that no single-qubit correction
+describes: the pattern has no standard form, and \code{standardize} raises \code{InputError} (graphix
+raises \code{NotImplementedError}).
+
+\paragraph{Pauli past a Clifford.} $X^sZ^tC = C\,(C^\dagger XC)^s(C^\dagger ZC)^t$, and each
+$C^\dagger PC$ is a signed Pauli read from \code{PAULI_IMAGE} of $C^{-1}$. An image $X$ adds to the
+$X$ domain, $Z$ to the $Z$ domain, and $Y \propto XZ$ to both:
+\[
+s' = [C^\dagger XC \ni X]\,s \oplus [C^\dagger ZC \ni X]\,t, \qquad
+t' = [C^\dagger XC \ni Z]\,s \oplus [C^\dagger ZC \ni Z]\,t ,
+\]
+where $[\cdot]$ is 1 when the image has that part.
+
+\paragraph{Clifford absorbed by a measurement.} Measuring $O$ after $C$ projects with
+$\Pi^O_m C = C\,\Pi^{C^\dagger OC}_m$; the unitary $C$ on the measured qubit, which is then discarded,
+changes neither the probability nor the state of the others. So $M_O C = M_{C^\dagger OC}$, with the
+same outcome. For $O = \cos\alpha\,A + \sin\alpha\,B$, write $C^\dagger AC = aA'$ and $C^\dagger BC = bB'$
+with signs $a, b$; $A'$ and $B'$ anticommute, so $\{A', B'\}$ is a plane, in its own order or reversed.
+In order, $C^\dagger OC = \cos\alpha'\,A' + \sin\alpha'\,B'$ with $\cos\alpha' = a\cos\alpha$ and
+$\sin\alpha' = b\sin\alpha$; reversed, $\cos\alpha' = b\sin\alpha$ and $\sin\alpha' = a\cos\alpha$, the same
+with $\alpha$ replaced by $\pi/2 - \alpha$ and the signs swapped. The four sign cases give
+$\alpha' = \alpha$, $-\alpha$, $\pi - \alpha$, $\alpha + \pi$, so the new angle is found without
+trigonometry and stays exact. The measurement's own domains pass the Clifford by the previous rule. All
+$\valQPatAbsorbCases$ cases (24 Cliffords, three planes, four angles) give $C^\dagger OC$ to $10^{-14}$.
+
+\begin{algorithm}[ht]
+\caption{\code{QubitPattern.standardize}}
+\label{alg:qpat-standardize}
+\begin{algorithmic}[1]
+\Require a runnable pattern
+\State lists $\mathcal N$, $\mathcal E$, $\mathcal M$; for each node pending corrections $C\,X^{x}Z^{z}$ (Paulis act first)
+\For{each command in time order}
+  \If{\code{N}} append to $\mathcal N$
+  \ElsIf{\code{E(i, j)}}
+    \For{$(a, b) \in \{(i, j), (j, i)\}$}
+      \State $C_a$ must keep $Z$, else \code{InputError}; if $C_aZC_a^\dagger = -Z$: $C_b \gets Z\,C_b$
+      \State $z_b \gets z_b \oplus x_a$ \Comment{$E\,X_a^s = X_a^sZ_b^sE$}
+    \EndFor
+    \State toggle $\{i, j\}$ in $\mathcal E$ \Comment{$CZ^2 = I$}
+  \ElsIf{\code{M}} append $M$ with $C$ absorbed and domains $s' \oplus x$, $t' \oplus z$; clear the node's pending
+  \ElsIf{\code{C}} $C_j \gets C\,C_j$
+  \Else\ pass the Pauli before $C_j$ (rule above) and add its domain to $x_j$ or $z_j$
+  \EndIf
+\EndFor
+\Ensure $\mathcal N$, $\mathcal E$, $\mathcal M$, then $Z$, $X$, $C$ on the outputs (empty domains and $C = I$ left out)
+\end{algorithmic}
+\end{algorithm}
+
+One pass over the commands; each step costs at most a symmetric difference of domains, so the time is
+$O(L\,n)$ for $L$ commands on $n$ nodes. The result has the same branches as the original: the same
+probability and the same output state up to a global phase, for every assignment of outcomes.
+
+\section{Signal shifting}
+\label{sec:qpat-signals}
+
+A Pauli that anticommutes with both axes of a plane flips the observable, $POP = -O$, so before the
+measurement it only flips the outcome. In plane $XY$ that Pauli is $Z$: the $t$ domain can be removed
+from the measurement and added to the outcome instead. In plane $YZ$ it is $X$, so the $s$ domain is
+removed. In plane $XZ$, $X$ flips $Z$ and keeps $X$, while $Z$ does the opposite, so
+\[
+(X^sZ^t)\,O\,(X^sZ^t)^\dagger = (-1)^s\cos\alpha\,Z + (-1)^t\sin\alpha\,X
+= (-1)^s\,Z^{s\oplus t}\,O\,Z^{s\oplus t} .
+\]
+The $s$ domain flips the outcome, and the $Z$ domain becomes $s \oplus t$. In each case the removed
+domain $D_j$ becomes the \emph{signal} of node $j$: the new outcome is $m'_j = m_j \oplus
+\bigoplus_{k\in D_j} m'_k$. Every later domain that holds $j$ must still see the old $m_j$, so it takes the
+symmetric difference with $D_j$. Signals are written in the new outcomes, since each domain is expanded
+before it is stored.
+
+\begin{algorithm}[ht]
+\caption{\code{QubitPattern.shift_signals}}
+\label{alg:qpat-signals}
+\begin{algorithmic}[1]
+\State signals $\gets \{\}$
+\For{each command in time order}
+  \State replace every domain $D$ by $D \oplus \bigoplus_{j \in D \cap \text{signals}} \text{signals}_j$
+  \If{\code{M} in $XY$ with $t \ne \emptyset$} signals$_j \gets t$; $t \gets \emptyset$
+  \ElsIf{\code{M} in $XZ$ with $s \ne \emptyset$} signals$_j \gets s$; $t \gets t \oplus s$; $s \gets \emptyset$
+  \ElsIf{\code{M} in $YZ$ with $s \ne \emptyset$} signals$_j \gets s$; $s \gets \emptyset$
+  \EndIf
+\EndFor
+\Ensure the new pattern and the signals
+\end{algorithmic}
+\end{algorithm}
+
+\Cref{tab:qubit-patterns} shows the chain of \cref{ch:qubits} written as three corrected wires, its
+standard form and its shifted signals. In the standard form the $t$ domain of $M_2$ comes from $E_{12}$,
+which moved the correction $X_1^{\{0\}}$ to $Z_2^{\{0\}}$. Signal shifting removes it, and the output
+corrections become $X_3^{m_0\oplus m_2}Z_3^{m_1}$, which is the byproduct rule $X^{s_1\oplus s_3}Z^{s_2}$
+derived by hand in \cref{sec:qubit-planes}. All three forms give $J(\theta_3)J(\theta_2)J(\theta_1)\psi$ on
+their eight branches, to $\valQPatChainWorst$.
+
+\begin{table}[ht]
+\centering
+\small
+\input{generated/tab_qubit_patterns.tex}
+\caption{The chain of \cref{fig:qubit-chain} as a pattern: three wires corrected at once, its standard
+form, and the same after signal shifting (\code{[s={0}]} is an $s$ domain; \code{X3{0,2}} is $X_3$
+to the parity of $m_0$ and $m_2$). Generated by \code{tools/build_book.py}.}
+\label{tab:qubit-patterns}
+\end{table}
+
+\section{Lowering and execution}
+\label{sec:qpat-lowering}
+
+\code{to_program(pattern, inputs)} writes a qubit program with one qubit \code{n<j>} per node, in
+increasing node order, so the output state lists the outputs in increasing order. The input
+operations (preparations and gates on input nodes) come first. An input that none of them prepares
+starts in $|+\rangle$, as in graphix (owner's decision for Q2). Then, one for one, \code{N} becomes
+\code{qPlus} or \code{qPlanar}, \code{E} becomes \code{qCZ}, and \code{C} becomes \code{qClifford}.
+\code{M} becomes \code{qX} and \code{qZ} with the sums of the outcomes of its domains as powers (when
+not empty), then \code{qMeasure} labelled \code{m<j>}. \code{X} and \code{Z} become \code{qX} and
+\code{qZ} with that power. A Pauli to an integer power is applied when the power is odd
+(\cref{sec:qubit-backends}), so the sum needs no parity. The domains are applied as Paulis before
+the measurement rather than folded into its angle (owner's decision), which is exact in every plane.
+The program runs on both qubit backends with every outcome policy: sampled, post-selected, or the zero
+branch. \Cref{fig:qubit-pattern} shows the lowered standard chain.
+
+\begin{figure}[ht]
+\centering
+\scalebox{0.85}{\input{generated/tikz_qubit_pattern.tex}}
+\caption{The standard form of \cref{tab:qubit-patterns} lowered to a qubit program, drawn by
+\code{viz.draw}: all preparations and CZs first, then the measurements, each preceded by the Paulis of
+its domains ($X^{m_0}$ before $M_1$; $X^{m_1}$ and $Z^{m_0}$ before $M_2$), then the output corrections.}
+\label{fig:qubit-pattern}
+\end{figure}
+
+\paragraph{Cost.} The state vector holds $2^w$ amplitudes, $w$ the number of live qubits. A standard
+pattern prepares every node before measuring any, so $w$ is the number of nodes. The same
+computation written wire by wire keeps only two qubits alive, so standardising can cost memory. Space
+minimisation, which reorders measurements to keep $w$ small, comes with Q4. Checking determinism
+runs one program per branch, $2^k$ runs for $k$ measurements.
+
+\begin{incode}
+\code{qassian.mbqc.qubit_patterns}: \code{N}, \code{E}, \code{M}, \code{X}, \code{Z}, \code{C},
+\code{QubitPattern} (\code{measured}, \code{outputs}, \code{nodes}, \code{graph}, \code{open_graph},
+\code{is_standard}, \code{standardize}, \code{shift_signals}, \code{to_json}, \code{from_json}),
+\code{to_program}.
+\end{incode}
+
+\section{Verification}
+\label{sec:qpat-verification}
+
+\paragraph{A pattern oracle} (\code{tests/qubit_pattern_cases.py}) runs a pattern from the definitions
+of its commands with \code{reference.qubit_dense} alone, one branch at a time; it builds the Cliffords
+from graphix's words with the oracle's own gates and never uses the lowering or the backends. The tests
+(\code{tests/test_qubit_patterns.py}) compare the lowered programs of random patterns (all three
+planes, domains, Cliffords) with the oracle on every branch. They check that the standard form and
+signal shifting keep every branch (the latter with relabelled outcomes), and test the Clifford rules
+on matrices. They check the wire and chains of up to four wires against $J(\theta_n)\cdots J(\theta_1)$ on
+both backends with every outcome policy, and Born's rule over 400 shots at $5\sigma$.
+
+\paragraph{Against graphix 0.4.1} (\code{tests/contract/test_contract_qubit_patterns.py}): the standard
+forms of random patterns (preparations, edges, planes, domains, observables and output corrections),
+signal shifting (signals and every command), the refusal of a Hadamard before an edge, and the output
+states of random patterns on fixed branches against graphix's simulator. No disagreement was found.
+graphix keeps no-op commands (empty domains, the identity Clifford) that \qa{} leaves out, and reduces
+angles to $[0, 2)$ in units of $\pi$, so the comparison uses observables.
+
+\section{Pitfalls}
+\label{sec:qpat-pitfalls}
+
+\begin{pitfall}[Qubit patterns]
+\begin{itemize}
+\item Inputs start in $|+\rangle$: gates passed as inputs without a preparation act on $|+\rangle$.
+\item \code{X(j)} with an empty domain is the identity; an unconditional $X$ is \code{C(j, 1)}.
+\item Outputs are in increasing node order; graphix lists them in the order the nodes were created.
+\item Standard form and signal shifting hold up to a global phase; after signal shifting the outcomes
+are renamed, $m_j = m'_j \oplus \text{parity of the signal}$.
+\item A Clifford that does not keep $Z$ before an \code{E} on its node has no standard form.
+\item Two \code{E} on one pair cancel ($CZ^2 = I$); CV edge weights add instead.
+\item A standard pattern keeps every node alive at once: $2^{\text{nodes}}$ amplitudes.
+\end{itemize}
+\end{pitfall}
+
+\begin{planned}
+Flows over GF(2) shared with the CV code: causal flow, generalised flow and Pauli flow, and patterns
+from them (Q3); the stabiliser simulator, the removal of Pauli measurements and space minimisation
+(Q4); qubit circuits and their transpilation (Q5); noise models of patterns and qubit patterns in the
+graph view (Q6); the GKP encoding (Q7).
+\end{planned}
+
+\booklisting{18_qubit_patterns.py}{The wire on both branches, a chain in standard form with its signals
+shifted, the CNOT on every branch, and a pattern with no standard form.}{ex:qubit-patterns}

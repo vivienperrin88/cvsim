@@ -27,8 +27,8 @@ step-by-step view of a pattern. The
 semantics follow the existing
 libraries \textsf{qlustrix} (CV) and \textsf{graphix} (qubits), which become reference
 implementations for comparison tests. A qubit engine with the same pattern language is under way:
-since Q1 (\cref{ch:qubits}) qubit states, gates, measurement planes, Cliffords, channels and two
-backends; patterns, flows and circuits follow, sharing the graph and flow code.
+since Q1 and Q2 (\cref{ch:qubits,ch:qubit-patterns}) qubit states, gates, Cliffords, channels, two
+backends and qubit patterns; flows and circuits follow, sharing the graph and flow code.
 
 \paragraph{Compilation.} A pipeline of passes from a pattern to an \code{ir.Program} for a
 \emph{target}: the ideal canonical device, or a description of the laboratory set-up. For the
@@ -104,7 +104,7 @@ Level & What it holds & Home (layer) & Sessions \\
 logical circuit & Gaussian gates on modes (done); qubit gates & \code{mbqc} (2) & S17 (done), Q5 \\
 encoding & GKP qubits in modes: qubit pattern to CV pattern & \code{mbqc}, \code{lcg} (2) & Q7, S28, S32 \\
 graph and flow & graph states, open graphs and CV flow (done); qubit flows & \code{mbqc} (2) & S14--S16 (done), Q3 \\
-pattern & commands $N, E, M, X, Z$; standard form; ideal lowering; signal shifting; space & \code{mbqc} (2) & S15, S16 (done), Q2 \\
+pattern & commands $N, E, M, X, Z$; standard form; ideal lowering; signal shifting; space & \code{mbqc} (2) & S15, S16, Q2 (done) \\
 compilation & passes for a target; corrections in post-processing & \code{compiler} (4) & S23, S25 \\
 device & targets, component models & \code{hardware} (3) & S11, S19--S22 \\
 physical program & \code{ir.Program} with feed-forward & \code{ir} (1) & S08, S12 (done) \\
@@ -132,7 +132,7 @@ A, consolidate & A0--A3 & audit and rename; user guide and tutorials; test strat
 B, a thin end-to-end slice & S12--S18, V1 & IR with feed-forward (done); execution model (done); graph states (done);
   visualisation of circuits and graphs (V1, done); patterns (done); CV flow (done); circuits to patterns (done); samplers, sweeps
   and the step-by-step view (done) \\
-Qubit engine & Q1--Q7 & state-vector and density-matrix simulators (done), patterns, flows,
+Qubit engine & Q1--Q7 & state-vector and density-matrix simulators (done), patterns (done), flows,
   Pauli-measurement preprocessing, circuits, noise, GKP encoding \\
 C, digital twin & S19--S25, V2 & mode bases and pulse shaper; phase matching from material data;
   detectors; targets; compilation to the platform; drawings of compiled jobs (V2); reproductions;

@@ -65,6 +65,7 @@ from qassian.mbqc import (
     transpile,
     witnesses,
 )
+from qassian.mbqc import qubit_patterns as qp
 from qassian.mbqc.stepping import measurement_steps
 from qassian.qubit import DensityMatrix, StateVector, clifford, gates
 from qassian.qubit import channels as qchannels
@@ -375,6 +376,42 @@ def qubit_chain_noise(ps: np.ndarray, qubits: tuple[int, ...]) -> np.ndarray:
         assert isinstance(rho, DensityMatrix)
         out.append(float(np.real(np.vdot(target, rho.matrix @ target))))
     return np.array(out)
+
+
+def qubit_wires(thetas: tuple[float, ...]) -> qp.QubitPattern:
+    """Tutorial 15's pattern: one wire per angle, each corrected at once (``X`` on its output); input node 0."""
+    commands: list = []
+    for k, t in enumerate(thetas):
+        commands += [qp.N(k + 1), qp.E(k, k + 1), qp.M(k, "XY", t), qp.X(k + 1, {k})]
+    return qp.QubitPattern(commands, [0])
+
+
+QUBIT_INPUT = (ir.op("qZero", 0), ir.op("qRY", 0, theta=0.9))  # the input of tutorial 14's chain
+
+
+def qubit_cnot() -> qp.QubitPattern:
+    """The CNOT of the measurement calculus: control 0, target 1 to 3, X measurements of 1 and 2."""
+    E, M, N, X, Z = qp.E, qp.M, qp.N, qp.X, qp.Z
+    return qp.QubitPattern([N(2), N(3), E(0, 2), E(1, 2), E(2, 3), M(1), M(2), X(3, {2}), Z(3, {1}), Z(0, {1})], [0, 1])
+
+
+def worst_branch(pattern: qp.QubitPattern, inputs: tuple, target: np.ndarray) -> float:
+    """``max 1 − |⟨target|out⟩|`` over every branch of ``pattern``, each branch post-selected; every branch must have
+    probability ``2^-k``."""
+    program = qp.to_program(pattern, inputs)
+    k = len(pattern.measured)
+    worst = 0.0
+    for bits in itertools.product((0, 1), repeat=k):
+        result = backends.run(program, outcomes={f"m{j}": b for j, b in zip(pattern.measured, bits, strict=True)})
+        assert isinstance(result.state, StateVector)
+        assert abs(math.exp(result.log_density) - 2.0**-k) < 1e-12
+        worst = max(worst, 1 - abs(np.vdot(target, result.state.vector)))
+    return worst
+
+
+def pattern_cells(pattern: qp.QubitPattern) -> str:
+    """The commands of ``pattern`` as one ``\\code`` box each, so that a table cell can break between them."""
+    return " ".join(f"\\mbox{{\\code{{{qp._text(c)}}}}}" for c in pattern.commands)
 
 
 def compute_values() -> dict[str, str]:
@@ -730,6 +767,41 @@ def compute_values() -> dict[str, str]:
     out["valQubitNoiseOutput"], out["valQubitNoiseAll"] = f"{f_output:.3f}", f"{f_all:.3f}"
     rho = DensityMatrix.plus(1).apply_kraus(qchannels.depolarizing(0.3), [0])
     assert abs(rho.expectation(gates.X, [0]) - (1 - 4 * 0.3 / 3)) < 1e-12
+    # qubit patterns (Q2): the chain as wires, standardised and shifted, on every branch; the CNOT; the Clifford rules
+    wires = qubit_wires(QUBIT_THETAS)
+    standard = wires.standardize()
+    shifted, signals = standard.shift_signals()
+    assert standard.is_standard and signals == {2: frozenset({0})}
+    corrections = {type(c).__name__: c.domain for c in shifted.commands if isinstance(c, (qp.X, qp.Z))}
+    assert corrections == {"X": frozenset({0, 2}), "Z": frozenset({1})}  # tutorial 14's X^(s1+s3) Z^s2
+    target = chain_target(QUBIT_THETAS)
+    worst = max(worst_branch(p, QUBIT_INPUT, target) for p in (wires, standard, shifted))
+    assert worst < 1e-12
+    out["valQPatChainWorst"] = sci(max(worst, 1e-16))
+    cnot_input = (ir.op("qZero", 0), ir.op("qZero", 1), ir.op("qRY", 0, theta=0.9), ir.op("qRY", 1, theta=-0.4))
+    cnot_input += (ir.op("qCX", (0, 1)), ir.op("qRX", 0, theta=0.5))
+    phi = qubit_dense.zero(2)
+    for gate, qubits in (("RY", [0]), ("RY", [1]), ("CX", [0, 1]), ("RX", [0])):
+        theta = {"RY": 0.9 if qubits == [0] else -0.4, "RX": 0.5}.get(gate, 0.0)
+        phi = qubit_dense.apply(phi, qubit_dense.gate(gate, theta=theta), qubits)
+    cnot_worst = worst_branch(qubit_cnot(), cnot_input, qubit_dense.apply(phi, qubit_dense.gate("CX"), [0, 1]))
+    assert cnot_worst < 1e-12
+    out["valQPatCnotWorst"] = sci(max(cnot_worst, 1e-16))
+    cases = 0
+    for k in range(24):
+        C = np.eye(2, dtype=complex)
+        for letter in clifford.WORDS[k]:
+            C = C @ qubit_dense.gate(letter)
+        for plane in ("XY", "YZ", "XZ"):
+            for angle in (0.0, 0.3, -2.1, math.pi / 2):
+                new_plane, new_angle = qp._plane_angle(plane, angle, k)
+                expected = C.conj().T @ qubit_dense.plane_observable(plane, angle) @ C
+                assert np.allclose(qubit_dense.plane_observable(new_plane, new_angle), expected, rtol=0, atol=1e-14)
+                cases += 1
+    out["valQPatAbsorbCases"] = str(cases)
+    keep_z = [k for k in range(24) if clifford.PAULI_IMAGE[k]["Z"][1] == "Z"]
+    assert keep_z == [0, 1, 2, 3, 4, 5, 9, 10]
+    out["valQPatKeepZ"] = str(len(keep_z))
     return out
 
 
@@ -792,6 +864,19 @@ def drawings() -> dict[str, str]:
     d = viz.draw(qubit_chain(QUBIT_THETAS))
     assert {s.owner for s in d.scene.shapes if s.owner is not None} == set(range(len(qubit_chain(QUBIT_THETAS).ops)))
     out["tikz_qubit_chain.tex"] = d.tikz()
+    standard = qubit_wires(QUBIT_THETAS).standardize()
+    program = qp.to_program(standard, QUBIT_INPUT)
+    d = viz.draw(program)
+    assert {s.owner for s in d.scene.shapes if s.owner is not None} == set(range(len(program.ops)))
+    out["tikz_qubit_pattern.tex"] = d.tikz()
+    shifted, _ = standard.shift_signals()
+    rows = [("written", qubit_wires(QUBIT_THETAS)), ("standard form", standard), ("signals shifted", shifted)]
+    body = "\n".join(f"{name} & {pattern_cells(p)} \\\\" for name, p in rows)
+    out["tab_qubit_patterns.tex"] = (
+        "\\begin{tabularx}{\\linewidth}{@{}lX@{}}\n\\toprule\nform & commands (time order) \\\\\n\\midrule\n"
+        + body
+        + "\n\\bottomrule\n\\end{tabularx}\n"
+    )
     return out
 
 
