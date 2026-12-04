@@ -146,8 +146,10 @@ for bits in itertools.product((0, 1), repeat=3):
     assert result.state.isclose(expected.density_matrix())
 ```
 
-[Any single-qubit gate on a cluster chain](../tutorials/notebooks/14_any_single_qubit_gate_on_a_cluster_chain.ipynb)
-writes the same chain as a pattern.
+[The measurement calculus: a chain and a CNOT](../tutorials/notebooks/15_the_measurement_calculus_a_chain_and_a_cnot.ipynb)
+writes the chain of [tutorial 14](../tutorials/notebooks/14_any_single_qubit_gate_on_a_cluster_chain.ipynb)
+as a pattern, recovers its byproduct rule by standardisation and signal shifting, and checks the
+CNOT pattern on every branch.
 
 ## Pitfalls
 
