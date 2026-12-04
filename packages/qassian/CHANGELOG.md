@@ -35,6 +35,15 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Q2 — qubit patterns** (`qassian.mbqc.qubit_patterns`, decision D16). The commands `N`, `E`, `M`
+  (plane, angle, `s` and `t` domains), `X`, `Z` and `C` with graphix 0.4.1's parameters in radians, and
+  `QubitPattern` with validation, `measured`, `outputs` (increasing order), `graph`, `open_graph`,
+  `standardize()` (a Clifford before an `E` must keep `Z`), `shift_signals()` and JSON (schema
+  `qassian.qubit-pattern/1`). `to_program(pattern, inputs)` lowers a pattern to a qubit program
+  (inputs start in `|+⟩`, owner's decision; domains become conditional Paulis before the measurement,
+  owner's decision), run by both qubit backends with every outcome policy. Feature `qubit_patterns`;
+  `qubit_mbqc` now names Q3, Q4 and Q6. Contract tests against graphix 0.4.1; guide page "qubit
+  patterns", tutorial 15, guide-book chapter "Qubit patterns" (edition 1.15).
 - **Q1 — qubits** (`qassian.qubit`, qubit operations of the IR, decision D16). `StateVector` and
   `DensityMatrix` (gates on any qubits, Kraus channels, projections, insertion, expectations); gates
   (Paulis, `H`, `S`, `S†`, rotations, `CZ`, `CX`, `SWAP`) and the bases of measurements in the `XY`, `YZ`

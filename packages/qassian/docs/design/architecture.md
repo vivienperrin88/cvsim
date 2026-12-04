@@ -58,7 +58,7 @@ aside    reference    dense oracles: import NumPy/SciPy only, never qassian
 ```
 
 Implemented today: `core`, `ir` (v2, with feed-forward and qubit operations), `gaussian`, `qubit`
-(state vector, density matrix, Cliffords, channels, Q1), `mbqc` (graphs, patterns, CV flow, circuits),
+(state vector, density matrix, Cliffords, channels, Q1), `mbqc` (graphs, CV and qubit patterns, CV flow, circuits),
 `hardware` (sources only), `backends` (Gaussian, dense Fock, state vector and density matrix, with a
 registry), `experiments` (samplers and sweeps) and `viz` (drawings and the step view). Every other name is registered in `qassian/_layers.py`, so that the
 layer rule applies to it from its first module, and appears in `qassian.KNOWN_FEATURES` with the
@@ -78,7 +78,7 @@ has one home (D9, D11, D20):
 | logical circuit | gates on logical modes or qubits (`Circuit`) | `mbqc` (2) | S17, Q5 |
 | encoding | GKP qubits in modes: qubit pattern → CV pattern | `mbqc` (2), states from `lcg` (2) | Q7, S28, S32 |
 | graph and flow | open graphs, graph states, flows | `mbqc` (2) | S14, S16, Q3 |
-| pattern | commands N, E, M, X, Z; rewriting; ideal lowering to a program | `mbqc` (2) | S15, Q2 |
+| pattern | commands N, E, M, X, Z (and C for qubits); rewriting; lowering to a program | `mbqc` (2) | S15, Q2 |
 | compilation | passes for a target, corrections in post-processing | `compiler` (4) | S23, S25 |
 | device | `Target` (description and calibration), component models | `hardware` (3) | S11, S19–S22 |
 | physical program | `ir.Program`: preparations, gates, channels, measurements, feed-forward | `ir` (1) | S08, S12 |

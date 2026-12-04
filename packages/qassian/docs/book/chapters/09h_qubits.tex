@@ -5,8 +5,8 @@ Session Q1 opens the qubit engine of decision D16: measurement-based computing o
 package as the CV layer, with graphix as the reference. This chapter covers what it added: the
 subpackage \code{qassian.qubit} (layer 2) with pure and mixed states of qubits, the gates, the bases of
 measurements in the three planes of the Bloch sphere, the 24 single-qubit Cliffords and three
-channels; the qubit operations of the IR; and two backends that run them. Qubit patterns, flows and
-circuits come in Q2 to Q5 and use these pieces. Nothing here is new physics; everything is derived in
+channels; the qubit operations of the IR; and two backends that run them. Qubit patterns (Q2, \cref{ch:qubit-patterns}) use these pieces; flows and
+circuits come in Q3 to Q5. Nothing here is new physics; everything is derived in
 \qa's conventions, which follow graphix 0.4.1 where a choice was free (owner's decisions for Q1).
 
 \section{States and gates}
@@ -245,8 +245,7 @@ $\lambda = 4p/3$.
 \end{pitfall}
 
 \begin{planned}
-Qubit patterns with their commands, standard form and signal shifting (Q2); flows over GF(2) shared with
-the CV code (Q3); the stabiliser simulator and the removal of Pauli measurements (Q4); qubit circuits
+Flows over GF(2) shared with the CV code (Q3); the stabiliser simulator and the removal of Pauli measurements (Q4); qubit circuits
 (Q5); noise models of patterns (Q6); the GKP encoding (Q7).
 \end{planned}
 
