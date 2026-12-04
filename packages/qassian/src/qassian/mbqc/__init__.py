@@ -37,8 +37,14 @@ Implemented (S18):
 * :mod:`~qassian.mbqc.stepping` -- the Gaussian graph of the unmeasured nodes after each measurement
   (drawn by :func:`qassian.viz.steps`); samplers and sweeps are in :mod:`qassian.experiments`.
 
-Planned: the qubit patterns and flows (Q2–Q4) and the GKP
-encoding (Q7).
+Implemented (Q2):
+
+* :mod:`~qassian.mbqc.qubit_patterns` -- qubit patterns: the commands N, E, M (plane, angle, s and t
+  domains), X, Z and C, validation, standard form, signal shifting, JSON and the lowering to a
+  qubit program run by the state-vector and density-matrix backends.
+
+Planned: qubit flows and Pauli preprocessing (Q3–Q4), qubit noise models (Q6) and the GKP encoding
+(Q7).
 """
 
 from __future__ import annotations
@@ -54,6 +60,7 @@ from . import (
     open_graphs,
     patterns,
     precontraction,
+    qubit_patterns,
     transpilation,
     witnesses,
 )
@@ -64,6 +71,7 @@ from .lowering import pattern_map, to_program
 from .open_graphs import OpenGraph
 from .patterns import E, M, N, Pattern, X, Z, outcome
 from .precontraction import Precontracted, precontract, removable
+from .qubit_patterns import QubitPattern
 from .transpilation import Transpiled, transpile
 
 __all__ = [
@@ -76,6 +84,7 @@ __all__ = [
     "OpenGraph",
     "Pattern",
     "Precontracted",
+    "QubitPattern",
     "Transpiled",
     "X",
     "Z",
@@ -95,6 +104,7 @@ __all__ = [
     "patterns",
     "precontract",
     "precontraction",
+    "qubit_patterns",
     "removable",
     "to_program",
     "transpilation",

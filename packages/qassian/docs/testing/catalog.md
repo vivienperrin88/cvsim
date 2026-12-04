@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **760 test functions** in 45 modules,
-**1513 cases** with their parametrisations (Hypothesis tests count
+The suite has **791 test functions** in 47 modules,
+**1698 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -43,6 +43,7 @@ Columns of the tables:
 | `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 27 (67) | 2 (16) |
 | `experiments` | [experiments.md](../guide/experiments.md) | [`test_experiments.py`](#test-experiments) | 9 (9) | 0 (0) |
 | `qubit` | [qubits.md](../guide/qubits.md) | [`test_qubit.py`](#test-qubit), [`test_qubit_backends.py`](#test-qubit-backends), [`contract/test_contract_qubit.py`](#contract-test-contract-qubit) | 23 (34) | 4 (9) |
+| `qubit_patterns` | [qubit_patterns.md](../guide/qubit_patterns.md) | [`test_qubit_patterns.py`](#test-qubit-patterns), [`contract/test_contract_qubit_patterns.py`](#contract-test-contract-qubit-patterns) | 27 (152) | 4 (33) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (118) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -286,6 +287,20 @@ Contract: Q1 qubits against graphix 0.4.1 (Apache-2.0, extra `compare`).
 | `test_plane_states_match_graphix` | `PlanarState(plane, α/π)` is `plane_state(plane, α)` with the same phase, in the three planes. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_state_vectors_match_graphix` | 30 random gates (Cliffords, rotations, CZ, CX, SWAP) on 4 qubits from `\|+⟩` states: qassian's state-vector backend and graphix's `Statevector.evolve` give the same state up to a global phase. | — | `atol=1e-11` | 6 |
 | `test_channels_match_graphix` | Depolarising, dephasing and amplitude damping on a random 2-qubit mixed state: qassian's density matrix and graphix's `DensityMatrix.apply_channel` agree entry by entry. | — | `atol=TOL`, `rtol=0` | 1 |
+
+(contract-test-contract-qubit-patterns)=
+## `contract/test_contract_qubit_patterns.py`
+
+Contract: Q2 qubit patterns against graphix 0.4.1 (Apache-2.0, extra `compare`).
+
+4 test functions, 33 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_standard_form_matches_graphix` | Random patterns (Cliffords that keep Z before edges): qassian's standard form has graphix's preparations, edges, measurement planes and domains, observables and output corrections. | oracle | — | 12 |
+| `test_signal_shifting_matches_graphix` | graphix's `shift_signals` gives the same signals, and the same commands with the same domains. | — | — | 12 |
+| `test_a_clifford_that_does_not_keep_z_before_an_entangler_is_refused_by_both` | H before an E: graphix raises NotImplementedError, qassian InputError. | — | — | 1 |
+| `test_output_states_match_graphix_on_fixed_branches` | For four branches of random patterns, qassian's state-vector backend and graphix's simulator (no optimisation, fixed branch) give the same output state up to a global phase. | — | `atol=1e-10` | 8 |
 
 (contract-test-contract-sources)=
 ## `contract/test_contract_sources.py`
@@ -1090,6 +1105,43 @@ Qubit operations of the IR and the qubit backends (Q1): `statevector` and `densi
 | `test_preparing_a_qubit_again` | The density matrix traces a qubit of a Bell pair out (the other is left in `I/2`) before preparing it again; the state vector refuses an entangled qubit and accepts one in a product state. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_preparing_a_qubit_in_a_basis_state_and_measuring_the_last_one` | A qubit in `\|1⟩` (or `\|0⟩`) next to others is removed exactly when prepared again, on both backends (one of its projections has probability 0); the density matrix measures its last qubit like the state vector. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_selection_and_errors` | The registry picks the state vector without channels and the density matrix with them; CV backends refuse qubit operations; size limits, an impossible post-selection, a sampled outcome without a generator and a Kraus set that is not trace preserving raise InputError; measuring every qubit leaves no state. | — | `TOL` | 1 |
+
+(test-qubit-patterns)=
+## `test_qubit_patterns.py`
+
+Qubit patterns (roadmap Q2): commands, validation, standard form, signal shifting, lowering and execution.
+
+27 test functions, 152 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `TestCommands.test_defaults_and_conversions` | N defaults to \|+⟩ (plane XY, angle 0); domains become frozensets of nodes; C checks its index. | — | — | 1 |
+| `TestCommands.test_invalid_commands` | Each malformed command raises InputError saying what was expected. | — | — | 9 |
+| `TestValidation.test_inputs_outputs_and_measured` | Outputs are the live nodes, sorted; measured nodes are in time order. | — | — | 1 |
+| `TestValidation.test_patterns_that_cannot_run` | A pattern that cannot run raises InputError naming the command and the node. | — | — | 7 |
+| `TestValidation.test_repeated_inputs` | Inputs must be distinct. | — | — | 1 |
+| `TestViews.test_graph_and_open_graph` | The graph holds the E commands; an edge made twice is gone (CZ² = I). | — | — | 1 |
+| `TestViews.test_text` | Commands print in time order, with planes, angles, domains and Clifford names. | — | — | 1 |
+| `TestViews.test_json_round_trip` | A pattern survives to_json and from_json, domains included. | — | — | 1 |
+| `TestViews.test_bad_json` | Malformed data raises InputError. | — | — | 5 |
+| `TestViews.test_bad_json_text` | Text that is not JSON raises InputError. | — | — | 1 |
+| `test_measurement_after_a_clifford_is_a_plane_measurement` | `C† O C` for every Clifford and plane equals the observable of the absorbed plane and angle, exactly. | oracle | `atol=1e-14`, `rtol=0` | 24 |
+| `test_paulis_pass_a_clifford` | `X^s Z^t C = C X^{s'} Z^{t'}` up to a phase, for the four `(s, t)`. | oracle | — | 24 |
+| `test_cliffords_that_pass_an_entangler` | The eight Cliffords that keep Z are I, X, Y, Z, S, SDG and graphix's 9 and 10; X-like ones leave a Z. | oracle | — | 1 |
+| `test_a_measured_wire_applies_J` | Every branch of the wire gives `H RZ(−θ) ψ` with probability 1/2 (closed form), from the oracle. | oracle | `abs=1e-12` | 4 |
+| `test_teleportation_on_both_backends_with_every_outcome_policy` | The lowered wire, input prepared by an operation, on both backends: fixed branches give exactly `H RZ(−θ) ψ` (the conditional Pauli restores the phase); the zero branch and sampled runs too. | — | `abs=1e-12`, `atol=1e-12`, `rtol=0` | 2 |
+| `test_lowering_one_for_one` | N, E, M with domains, X, Z and C become qPlus/qPlanar, qCZ, qX/qZ powers, qMeasure, qClifford; an input without a preparing operation starts in \|+⟩; empty domains add nothing. | — | — | 1 |
+| `test_lowering_refuses_other_input_operations` | Input operations must be qubit preparations or gates on input nodes. | — | — | 3 |
+| `test_lowered_random_patterns_match_the_oracle` | Random patterns on the state-vector backend, one fixed branch per run: probabilities and states equal the pattern oracle's for every branch. | — | `abs=1e-12` | 6 |
+| `test_chains_are_deterministic_over_every_branch` | Every branch of a chain of J gadgets gives `J(θ_n) … J(θ_1) ψ` with probability `2^-n`, before and after standardisation and signal shifting. | oracle | `abs=1e-12` | 4 |
+| `test_a_pattern_without_corrections_is_not_deterministic` | Without its X correction the wire's two branches differ (by X): the check would catch it. | — | — | 1 |
+| `test_standardize_keeps_every_branch` | Random patterns (Cliffords that keep Z anywhere): the standard form is standard, and every branch has the same probability and output state as in the original pattern. | — | — | 20 |
+| `test_standardize_with_any_clifford_after_the_last_entangler` | Any Clifford, placed after the last E of its node, is absorbed into the measurement or left on the output. | — | — | 10 |
+| `test_standard_form_shape` | Corrections on a measured node join its domains; X before an E leaves a Z on the neighbour; C goes last. | — | — | 1 |
+| `test_entanglers_twice_cancel_in_the_standard_form` | Two E on the same pair leave no edge. | — | — | 1 |
+| `test_a_clifford_that_does_not_keep_z_cannot_pass_an_entangler` | H before an E has no standard form (graphix raises too). | — | — | 1 |
+| `test_signal_shifting_relabels_the_outcomes` | Branch `m'` of the shifted pattern is branch `m_j = m'_j ⊕ parity(signal_j)` of the original: same probability and output state; no measurement keeps the domain that only flips its outcome. | — | — | 20 |
+| `test_signal_shifting_by_plane` | XY gives up its t domain, YZ its s domain, XZ its s domain (which also joins t); later domains are expanded by the signals of the nodes they hold. | — | — | 1 |
 
 (test-sources)=
 ## `test_sources.py`

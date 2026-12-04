@@ -25,6 +25,7 @@ flows
 circuits
 experiments
 qubits
+qubit_patterns
 visualisation
 photon_counting
 sources
