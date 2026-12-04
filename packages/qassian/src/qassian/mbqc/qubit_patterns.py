@@ -45,7 +45,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -57,7 +57,7 @@ from ..qubit.gates import PLANES
 from .graphs import Graph
 from .lowering import mode_name
 from .open_graphs import OpenGraph
-from .patterns import outcome
+from .patterns import outcome, read_json, read_pattern, split_command
 
 __all__ = ["SCHEMA", "C", "E", "M", "N", "QubitPattern", "X", "Z", "to_program"]
 
@@ -298,7 +298,7 @@ class QubitPattern:
                 for a, b in ((c.i, c.j), (c.j, c.i)):
                     flips = _z_flip(cliffords.get(a, 0), k, a)
                     if flips:  # E C_a = C_a Z_b E: Z after C_b, which keeps Z up to a sign
-                        cliffords[b] = clifford.MULTIPLY[clifford.index_of(_Z)][cliffords.get(b, 0)]
+                        cliffords[b] = clifford.MULTIPLY[_Z_INDEX][cliffords.get(b, 0)]
                     z[b] = z.get(b, frozenset()) ^ x.get(a, frozenset())  # E X_a^s = X_a^s Z_b^s E
                 pair = (min(c.i, c.j), max(c.i, c.j))
                 if pair in edges:
@@ -379,24 +379,18 @@ class QubitPattern:
         InputError
             The schema is not ``qassian.qubit-pattern/1`` or a command is malformed.
         """
-        if not isinstance(data, dict) or data.get("schema") != SCHEMA:
-            raise InputError(f"not a {SCHEMA} pattern")
-        try:
-            return cls([_decode(c) for c in data["commands"]], data.get("inputs", []))
-        except (KeyError, TypeError, ValueError) as exc:
-            raise InputError(f"malformed {SCHEMA} pattern: {exc}") from exc
+        return read_pattern(data, SCHEMA, _decode, cls)
 
     @classmethod
     def from_json(cls, text: str) -> QubitPattern:
         """Read a pattern written by :meth:`to_json`."""
-        try:
-            return cls.from_dict(json.loads(text))
-        except json.JSONDecodeError as exc:
-            raise InputError(f"not JSON: {exc}") from exc
+        return read_json(text, cls.from_dict)
 
 
 # ----------------------------------------------------------------------------- Clifford rules
-_Z = clifford.clifford(3)  # Z is Clifford 3 in graphix's order
+_Z_INDEX = clifford.NAMES.index("Z")
+#: The Paulis ``(A, B)`` of each plane: the observable is ``cos α A + sin α B``.
+_AXES = {"XY": ("X", "Y"), "YZ": ("Z", "Y"), "XZ": ("Z", "X")}
 
 
 def _pauli_part(index: int, pauli: str) -> tuple[bool, bool]:
@@ -432,10 +426,10 @@ def _plane_angle(plane: str, angle: float, index: int) -> tuple[str, float]:
     ``C† A C = a A'`` and ``C† B C = b B'`` (signs ``a``, ``b``); ``(A', B')`` or ``(B', A')`` is a plane.
     The angle is found from the signs and the order without trigonometry, so it stays exact.
     """
-    a_name, b_name = {"XY": ("X", "Y"), "YZ": ("Z", "Y"), "XZ": ("Z", "X")}[plane]
+    a_name, b_name = _AXES[plane]
     inverse = clifford.PAULI_IMAGE[clifford.INVERSE[index]]
     (a, A), (b, B) = inverse[a_name], inverse[b_name]
-    for new, (first, second) in {"XY": ("X", "Y"), "YZ": ("Z", "Y"), "XZ": ("Z", "X")}.items():
+    for new, (first, second) in _AXES.items():
         if (first, second) == (A, B):  # cos α' = a cos α, sin α' = b sin α
             return new, _signed(angle, a, b)
         if (first, second) == (B, A):  # cos α' = b sin α = b cos(π/2 − α), sin α' = a cos α = a sin(π/2 − α)
@@ -550,11 +544,7 @@ def _encode(c: Command) -> dict[str, Any]:
     return {type(c).__name__: fields}
 
 
-def _decode(data: Mapping[str, Any]) -> Command:
-    if not isinstance(data, dict) or len(data) != 1:
-        raise InputError(f"a command is a one-key object, got {data!r}")
-    ((name, fields),) = data.items()
-    if name not in _COMMANDS:
-        raise InputError(f"unknown command {name!r}")
+def _decode(data: object) -> Command:
+    name, fields = split_command(data, _COMMANDS)
     command: Command = _COMMANDS[name](**fields)
     return command

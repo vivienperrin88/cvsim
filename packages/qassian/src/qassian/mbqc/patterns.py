@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -393,20 +393,12 @@ class Pattern:
         InputError
             The schema is not ``qassian.pattern/1`` or a command is malformed.
         """
-        if not isinstance(data, dict) or data.get("schema") != SCHEMA:
-            raise InputError(f"not a {SCHEMA} pattern")
-        try:
-            return cls([_decode(c) for c in data["commands"]], data.get("inputs", []))
-        except (KeyError, TypeError, ValueError) as exc:
-            raise InputError(f"malformed {SCHEMA} pattern: {exc}") from exc
+        return read_pattern(data, SCHEMA, _decode, cls)
 
     @classmethod
     def from_json(cls, text: str) -> Pattern:
         """Read a pattern written by :meth:`to_json`."""
-        try:
-            return cls.from_dict(json.loads(text))
-        except json.JSONDecodeError as exc:
-            raise InputError(f"not JSON: {exc}") from exc
+        return read_json(text, cls.from_dict)
 
 
 def _absorb(m: M, p: X | Z) -> M:
@@ -452,14 +444,45 @@ def _encode(c: Command) -> dict[str, Any]:
 
 
 def _decode(data: dict[str, Any]) -> Command:
-    if not isinstance(data, dict) or len(data) != 1:
-        raise InputError(f"a command is a one-key object, got {data!r}")
-    ((name, fields),) = data.items()
-    if name not in _COMMANDS:
-        raise InputError(f"unknown command {name!r}")
+    name, fields = split_command(data, _COMMANDS)
 
     def dec(v: object) -> object:
         return Poly.from_json(v["poly"]) if isinstance(v, dict) and "poly" in v else v
 
     command: Command = _COMMANDS[name](**{k: dec(v) for k, v in fields.items()})
     return command
+
+
+# ----------------------------------------------------------------------------- reading JSON (also for qubit patterns)
+def read_pattern[T](data: object, schema: str, decode: Callable[[Any], Any], make: Callable[..., T]) -> T:
+    """``make(commands, inputs)`` from pattern data of ``schema``, each command read by ``decode``.
+
+    Raises
+    ------
+    InputError
+        The schema is not ``schema`` or a command is malformed.
+    """
+    if not isinstance(data, dict) or data.get("schema") != schema:
+        raise InputError(f"not a {schema} pattern")
+    try:
+        return make([decode(c) for c in data["commands"]], data.get("inputs", []))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise InputError(f"malformed {schema} pattern: {exc}") from exc
+
+
+def read_json[T](text: str, read: Callable[[Any], T]) -> T:
+    """``read`` applied to the data of JSON ``text``; ``InputError`` if it is not JSON."""
+    try:
+        return read(json.loads(text))
+    except json.JSONDecodeError as exc:
+        raise InputError(f"not JSON: {exc}") from exc
+
+
+def split_command(data: object, known: Mapping[str, object]) -> tuple[str, dict[str, Any]]:
+    """The name and fields of a command written as ``{name: fields}``, with ``name`` one of ``known``."""
+    if not isinstance(data, dict) or len(data) != 1:
+        raise InputError(f"a command is a one-key object, got {data!r}")
+    ((name, fields),) = data.items()
+    if name not in known:
+        raise InputError(f"unknown command {name!r}")
+    return name, fields
