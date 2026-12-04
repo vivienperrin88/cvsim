@@ -362,6 +362,31 @@ What graphix is not compared on is checked otherwise (`tests/test_qubit.py`, `te
 | States | projections, insertions, Kraus maps and expectations against the oracle | 1e-12 |
 | Backends | 12 random 4-qubit programs (gates, measurements in the three planes with feed-forward, channels, re-preparations) against the oracle; one-bit teleportation; Born rule over 4000 shots | 1e-11; 5σ |
 
+## Q2: qubit patterns
+
+graphix 0.4.1 is the reference (marker `graphix`, `tests/contract/test_contract_qubit_patterns.py`); the
+map of the commands (angles in units of `π`, `PlanarState` for `N`, outputs given in increasing order,
+`{node: bit}` branch selectors) is in the module docstring and in CONVENTIONS.md, "Qubit patterns". The
+random patterns (`tests/qubit_pattern_cases.py`) have two inputs, up to six live nodes, all three
+planes, domains drawn from the earlier measurements and Cliffords.
+
+| Comparison | Test | Agreement |
+| --- | --- | --- |
+| Standard form of 12 random patterns (Cliffords that keep `Z`): preparations, edges, measurement planes, domains and observables, output corrections | `test_standard_form_matches_graphix` | exact (domains), 1e-12 (observables), after leaving out graphix's empty corrections and identity Cliffords |
+| Signal shifting of 12 random patterns (any Clifford): signals and every command | `test_signal_shifting_matches_graphix` | exact |
+| A Clifford that does not keep `Z` before an `E` | `test_a_clifford_that_does_not_keep_z_before_an_entangler_is_refused_by_both` | both refuse |
+| Output states of 8 random patterns on 4 fixed branches each: state-vector backend on the lowered program against graphix's simulator (no optimisation) | `test_output_states_match_graphix_on_fixed_branches` | 1e-10, up to a global phase |
+
+What graphix is not compared on is checked otherwise (`tests/test_qubit_patterns.py`):
+
+| Feature | Check | Agreement |
+| --- | --- | --- |
+| Lowering and execution | a dense pattern oracle written from the definitions of the commands (`reference.qubit_dense`, Cliffords from graphix's words with the oracle's gates), every branch of 6 random patterns; the wire against `H R_Z(−θ)` on both backends with every outcome policy; Born rule over 400 shots | 1e-12; 5σ |
+| Standard form | every branch of 30 random patterns (any Clifford after the last `E` of its node) has the probability and state of the original | 1e-12 |
+| Signal shifting | every branch of 20 random patterns equals the original's branch with relabelled outcomes | 1e-12 |
+| Clifford rules | `C†OC` for the 24 Cliffords, three planes and four angles; `X^s Z^t C = C X^{s'} Z^{t'}`; the 8 Cliffords that pass a `CZ` (matrices) | 1e-14, 1e-12 |
+| Determinism | chains of 1 to 4 wires (and their standard and shifted forms) on every branch against `J(θ_n) … J(θ_1)` | 1e-12 |
+
 ## Only in qassian, and how it is checked
 
 | Feature | Check |
@@ -381,6 +406,7 @@ What graphix is not compared on is checked otherwise (`tests/test_qubit.py`, `te
 | Transpilation, the exact map of a program with its ledger, pre-contraction (S17) | deferred measurement, Fock oracle, closed forms, see "S17: circuits and the map of a pattern" |
 | Seeded samplers and sweeps, the Gaussian graph after each measurement and its view (S18) | moments at 5σ, NumPy's seeding, the backend's conditional states, see "S18: samplers, sweeps and the pattern step by step" |
 | Signal shifting, space minimisation, flow drawings (S16) | same states for the same (shifted) outcomes, exhaustive search, structure, see "S16: CV flow" |
+| Qubit patterns run as qubit programs, determinism over every branch (Q2) | dense pattern oracle on every branch, closed forms, see "Q2: qubit patterns" |
 
 ## Only in the references (for now)
 

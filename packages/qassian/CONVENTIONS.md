@@ -254,6 +254,35 @@ decision D20:
   (`X^s`, `X^(s1 + s3)`), a measurement with its
   plane and angle.
 
+## Qubit patterns **[tested]**
+
+`qassian.mbqc.qubit_patterns`, roadmap Q2, decision D16; graphix 0.4.1's commands, in radians:
+
+* **Commands.** `N(j, plane, α)` prepares the `+1` eigenstate of the plane observable (default `XY`, `0`:
+  `|+⟩`); `E(i, j)` is `CZ`; `M(j, plane, α, s, t)` applies `X^s Z^t` (each the parity of the outcomes of
+  its domain) and then measures; `X(j, domain)`, `Z(j, domain)` apply the Pauli to the parity of the
+  domain, nothing for an empty domain; `C(j, k)` applies `CLIFFORDS[k]`. A domain is a `frozenset` of
+  nodes measured earlier. The outcome of node `j` is labelled `m<j>`.
+* **Inputs and outputs.** Inputs start in `|+⟩` (graphix's default; owner's decision for Q2) unless an
+  input operation prepares them. Outputs are the unmeasured nodes in **increasing order**, which is
+  the order of the output state.
+* **Standard form.** `N`, `E`, `M`, then `Z`, `X`, `C` on the outputs (graphix's order), each group
+  sorted by node; empty domains and identity Cliffords are left out (graphix keeps them). Two `E` on
+  one pair cancel. A Clifford before an `E` on its node must keep `Z` up to a sign (`I X Y Z S SDG` and
+  graphix's 9 and 10); otherwise `InputError` (graphix: `NotImplementedError`). Equal to the original
+  on every branch up to a global phase.
+* **Clifford absorbed by a measurement.** `M_O C = M_{C†OC}`: the new plane and angle come from the
+  signs and the order of `C†AC`, `C†BC`, without trigonometry (`α`, `−α`, `π − α`, `α + π`, or the same of
+  `π/2 − α`); angles are not reduced modulo `2π` (graphix reduces to `[0, 2)` in units of `π`).
+* **Signal shifting.** `XY` gives up its `t` domain, `YZ` its `s` domain, `XZ` its `s` domain, which is
+  also added to `t`; the result maps node `j` to that domain (graphix's `shift_signals`). The old
+  outcome of `j` is the new one plus the parity of the signal; later domains holding `j` take the
+  symmetric difference.
+* **Lowering.** Node `j` is the qubit `n<j>` (increasing node order); `M` with domains becomes
+  `qX(power=Σ m)`, `qZ(power=Σ m)` (over the domains), then `qMeasure`; `X`, `Z` with domains become
+  `qX`, `qZ` with that power; `C` becomes `qClifford`. Owner's decision for Q2: Paulis before the
+  measurement, not adapted angles. JSON schema `qassian.qubit-pattern/1`; domains as sorted lists.
+
 ## Experiments: samplers and sweeps **[tested]**
 
 `qassian.experiments`, roadmap S18:
