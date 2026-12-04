@@ -105,6 +105,8 @@ assert clifford.PAULI_IMAGE[k]["Z"] == (-1, "Y")
 
 [Any single-qubit gate on a cluster chain](../tutorials/notebooks/14_any_single_qubit_gate_on_a_cluster_chain.ipynb)
 builds a measurement-based gate on four qubits with feed-forward and noise.
+The same computation written as commands N, E, M, X, Z, with its standard form and signal shifting,
+is on the [qubit patterns](qubit_patterns.md) page.
 
 ## Pitfalls
 
