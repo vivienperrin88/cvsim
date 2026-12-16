@@ -27,12 +27,13 @@ equation has a solution for every node. Nodes measured together (a layer) need t
 with all of them in the past (eq. 40); qassian stores a flow by layers, as Mhalla and Perdrix (2008),
 qlustrix and graphix do: layer 0 holds the outputs and layer ``k + 1`` is measured before layer ``k``.
 
-**Search** (Appendix B, after Mhalla and Perdrix, "Finding optimal flows efficiently", ICALP 2008).
-Starting from the outputs, each round puts into the next layer every unresolved node whose equation
-can be solved with the resolved non-input nodes as corrections and all unresolved nodes as the past;
-the search fails when a round adds no node. Correcting is easier with a smaller past and more
-correction nodes, so a node that can be corrected stays correctable in later rounds: the search
-finds a flow whenever one exists (checked by brute force over all orders in the tests).
+**Search** (Appendix B, after Mhalla and Perdrix, "Finding optimal flows efficiently", ICALP 2008;
+:mod:`qassian.mbqc._layers`, shared with qubit flows). Starting from the outputs, each round puts into
+the next layer every unresolved node whose equation can be solved with the resolved non-input nodes as
+corrections and all unresolved nodes as the past; the search fails when a round adds no node.
+Correcting is easier with a smaller past and more correction nodes, so a node that can be corrected
+stays correctable in later rounds: the search finds a flow whenever one exists (checked by brute
+force over all orders in the tests).
 
 **Choice of correction.** When the correction matrix has more columns than rank, the equation has
 many solutions. ``method="l2"`` takes the minimum-norm one (unique, from the SVD); ``method="l1"`` the
@@ -58,6 +59,7 @@ import scipy.optimize
 from ..core import _checks
 from ..core import linalg as la
 from ..errors import ConvergenceError, InputError
+from ._layers import causal_corrections, search_by_layers
 from .open_graphs import OpenGraph
 from .patterns import E, M, N, Pattern, X, Z, outcome
 
@@ -165,6 +167,11 @@ def _correction(
         c = _least_l1(A, b)
     c[np.abs(c) <= ZERO_RTOL * float(np.abs(c).max())] = 0.0
     return c
+
+
+def _by_node(c: np.ndarray, cols: tuple[int, ...]) -> dict[int, float]:
+    """The non-zero entries of ``c`` by node label."""
+    return {cols[k]: float(c[k]) for k in np.flatnonzero(c)}
 
 
 def _method(method: str) -> str:
@@ -357,26 +364,17 @@ def find_cv_flow(og: OpenGraph, method: str = "l2") -> CVFlow | None:
     """
     _method(method)
     _adjacency(og)
-    resolved = list(og.outputs)
-    layers: list[tuple[int, ...]] = [tuple(sorted(og.outputs))]
-    corrections: dict[int, dict[int, float]] = {}
-    while len(resolved) < len(og.nodes):
-        past = [n for n in og.nodes if n not in resolved]
+
+    def correctable(past: list[int]) -> dict[int, dict[int, float]]:
         matrix, rows, cols = correction_matrix(og, past)
         if not cols:  # nothing left to correct onto
-            return None
+            return {}
         factors = _factors(matrix)
-        layer = []
-        for row, j in enumerate(rows):
-            c = _correction(matrix, factors, row, method)
-            if c is not None:
-                layer.append(j)
-                corrections[j] = {cols[k]: float(c[k]) for k in np.flatnonzero(c)}
-        if not layer:
-            return None
-        layers.append(tuple(layer))
-        resolved += layer
-    return CVFlow(og, layers, corrections)
+        solutions = {j: _correction(matrix, factors, row, method) for row, j in enumerate(rows)}
+        return {j: _by_node(c, cols) for j, c in solutions.items() if c is not None}
+
+    found = search_by_layers(og, correctable)
+    return None if found is None else CVFlow(og, *found)
 
 
 def check_order(og: OpenGraph, order: Sequence[int], method: str = "l2") -> CVFlow | None:
@@ -407,7 +405,7 @@ def check_order(og: OpenGraph, order: Sequence[int], method: str = "l2") -> CVFl
         c = _correction(matrix, _factors(matrix), i, method) if cols else None
         if c is None:
             return None
-        corrections[j] = {cols[k]: float(c[k]) for k in np.flatnonzero(c)}
+        corrections[j] = _by_node(c, cols)
     layers = [tuple(og.outputs)] + [(j,) for j in reversed(order_)]
     return CVFlow(og, layers, corrections)
 
@@ -431,19 +429,8 @@ def causal_flow(og: OpenGraph) -> CVFlow | None:
     """
     A = _adjacency(og)
     index = {n: k for k, n in enumerate(og.nodes)}
-    resolved = set(og.outputs)
-    layers: list[tuple[int, ...]] = [tuple(sorted(og.outputs))]
-    corrections: dict[int, dict[int, float]] = {}
-    while len(resolved) < len(og.nodes):
-        layer: dict[int, int] = {}
-        for v in sorted(resolved - set(og.inputs)):
-            open_neighbours = [u for u in og.nodes if u not in resolved and A[index[u], index[v]] != 0]
-            if len(open_neighbours) == 1 and open_neighbours[0] not in layer:
-                layer[open_neighbours[0]] = v
-        if not layer:
-            return None
-        for u, v in layer.items():
-            corrections[u] = {v: 1.0 / float(A[index[u], index[v]])}
-        layers.append(tuple(sorted(layer)))
-        resolved |= set(layer)
-    return CVFlow(og, layers, corrections)
+    found = search_by_layers(og, lambda past: causal_corrections(og, past))
+    if found is None:
+        return None
+    layers, f = found
+    return CVFlow(og, layers, {u: {v: 1.0 / float(A[index[u], index[v]])} for u, v in f.items()})
