@@ -4,7 +4,8 @@ Independent references:
 
 * **The paper's numbers** (Booth and Markham, Quantum 7, 1146, 2023): the corrections of Fig. 2,
   checked by hand against the flow equations before being written here; the graph of Prop. 25
-  (a g-flow but no CV flow) and the hexagon of Prop. 26 (a CV flow but no g-flow).
+  (no CV flow; the paper gives it a g-flow, which it does not have: CONVENTIONS.md, errata) and the
+  hexagon of Prop. 26 (a CV flow but no g-flow).
 * **Brute force**: an open graph has a CV flow if and only if some total order of its measured nodes
   can be corrected (a total order is a partial order whose only linear extension is itself). The
   test enumerates every order and solves each equation with ``numpy.linalg.lstsq``, independently

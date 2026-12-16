@@ -17,8 +17,9 @@ the line and the hexagon before the tests were written). Compared:
   Gaussian input has fidelity 1 with qassian's run for qlustrix's outcomes (TOL of
   ``test_contract_patterns.py``: 1e-10).
 
-Upstream issues (strict xfails, equivalence.md "Upstream issues found"), both found by running the
-patterns, whose output must stop depending on the outcomes as ``r`` grows:
+Upstream issues (strict xfails, equivalence.md "Upstream issues found"). The first two were found by
+running the patterns, whose output must stop depending on the outcomes as ``r`` grows, the third by
+qassian's check of the flow equations:
 
 * ``find_cvflow`` corrects onto nodes that are both inputs and outputs. An input has no stabiliser,
   so the correction does not complete one. The comparisons use open graphs whose inputs are all
