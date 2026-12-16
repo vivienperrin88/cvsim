@@ -61,6 +61,7 @@ from . import (
     patterns,
     precontraction,
     qubit_patterns,
+    stepping,
     transpilation,
     witnesses,
 )
@@ -106,6 +107,7 @@ __all__ = [
     "precontraction",
     "qubit_patterns",
     "removable",
+    "stepping",
     "to_program",
     "transpilation",
     "transpile",
