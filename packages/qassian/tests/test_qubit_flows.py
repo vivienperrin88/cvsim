@@ -313,8 +313,8 @@ def test_the_printed_condition_p3_of_browne_et_al_is_not_enough():
 
 
 def test_a_correction_leaves_out_the_corrected_node():
-    """Theorem 2 of Browne et al. writes ``Z`` on ``Odd(g(i))``, which holds ``i`` itself in ``XY``: taken literally, the
-    pattern acts on a measured node and is refused; the flow's ``Z`` corrections leave ``i`` out."""
+    """Theorem 2 of Browne et al. writes ``Z`` on ``Odd(g(i))``, which holds ``i`` itself in ``XY``: taken literally,
+    the pattern acts on a measured node and is refused; the flow's ``Z`` corrections leave ``i`` out."""
     flow = QubitFlow(OpenGraph(graphs.line(2), [0], [1]), {0: {1}})
     assert flow.odd(0) == {0} and flow.z_corrections(0) == set()
     pattern = flow.to_pattern()
