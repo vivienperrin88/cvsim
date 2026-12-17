@@ -169,5 +169,7 @@ CNOT pattern on every branch.
 - **Angles are radians.** graphix writes them in units of $\pi$ and reduces them to $[0, 2)$ when a
   Clifford is absorbed; compare the observables, not the numbers.
 
+Which corrections make a pattern deterministic is the subject of [qubit flows](qubit_flows.md).
+
 The comparisons with graphix (standard forms, signal shifting, output states on fixed branches)
 are listed in `docs/design/equivalence.md`, "Q2".

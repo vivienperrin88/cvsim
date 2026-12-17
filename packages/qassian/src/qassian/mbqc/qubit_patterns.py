@@ -245,6 +245,11 @@ class QubitPattern:
         """Every node, sorted."""
         return tuple(sorted(set(self.inputs) | {c.node for c in self.commands if isinstance(c, N)}))
 
+    @property
+    def measurements(self) -> dict[int, tuple[str, float]]:
+        """``{node: (plane, angle)}`` of the measured nodes, in time order (angles in radians)."""
+        return {c.node: (c.plane, c.angle) for c in self.commands if isinstance(c, M)}
+
     def graph(self) -> Graph:
         """The graph of the ``E`` commands on :attr:`nodes` (row ``k`` is node ``nodes[k]``).
 
@@ -390,7 +395,7 @@ class QubitPattern:
 # ----------------------------------------------------------------------------- Clifford rules
 _Z_INDEX = clifford.NAMES.index("Z")
 #: The Paulis ``(A, B)`` of each plane: the observable is ``cos α A + sin α B``.
-_AXES = {"XY": ("X", "Y"), "YZ": ("Z", "Y"), "XZ": ("Z", "X")}
+PLANE_AXES = {"XY": ("X", "Y"), "YZ": ("Z", "Y"), "XZ": ("Z", "X")}
 
 
 def _pauli_part(index: int, pauli: str) -> tuple[bool, bool]:
@@ -426,10 +431,10 @@ def _plane_angle(plane: str, angle: float, index: int) -> tuple[str, float]:
     ``C† A C = a A'`` and ``C† B C = b B'`` (signs ``a``, ``b``); ``(A', B')`` or ``(B', A')`` is a plane.
     The angle is found from the signs and the order without trigonometry, so it stays exact.
     """
-    a_name, b_name = _AXES[plane]
+    a_name, b_name = PLANE_AXES[plane]
     inverse = clifford.PAULI_IMAGE[clifford.INVERSE[index]]
     (a, A), (b, B) = inverse[a_name], inverse[b_name]
-    for new, (first, second) in _AXES.items():
+    for new, (first, second) in PLANE_AXES.items():
         if (first, second) == (A, B):  # cos α' = a cos α, sin α' = b sin α
             return new, _signed(angle, a, b)
         if (first, second) == (B, A):  # cos α' = b sin α = b cos(π/2 − α), sin α' = a cos α = a sin(π/2 − α)

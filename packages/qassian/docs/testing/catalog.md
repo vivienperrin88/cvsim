@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **791 test functions** in 47 modules,
-**1698 cases** with their parametrisations (Hypothesis tests count
+The suite has **825 test functions** in 50 modules,
+**2351 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -44,6 +44,7 @@ Columns of the tables:
 | `experiments` | [experiments.md](../guide/experiments.md) | [`test_experiments.py`](#test-experiments) | 9 (9) | 0 (0) |
 | `qubit` | [qubits.md](../guide/qubits.md) | [`test_qubit.py`](#test-qubit), [`test_qubit_backends.py`](#test-qubit-backends), [`contract/test_contract_qubit.py`](#contract-test-contract-qubit) | 23 (34) | 4 (9) |
 | `qubit_patterns` | [qubit_patterns.md](../guide/qubit_patterns.md) | [`test_qubit_patterns.py`](#test-qubit-patterns), [`contract/test_contract_qubit_patterns.py`](#contract-test-contract-qubit-patterns) | 27 (152) | 4 (33) |
+| `qubit_flows` | [qubit_flows.md](../guide/qubit_flows.md) | [`test_gf2.py`](#test-gf2), [`test_qubit_flows.py`](#test-qubit-flows), [`contract/test_contract_qubit_flows.py`](#contract-test-contract-qubit-flows) | 25 (280) | 9 (373) |
 | package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (118) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
@@ -287,6 +288,25 @@ Contract: Q1 qubits against graphix 0.4.1 (Apache-2.0, extra `compare`).
 | `test_plane_states_match_graphix` | `PlanarState(plane, α/π)` is `plane_state(plane, α)` with the same phase, in the three planes. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_state_vectors_match_graphix` | 30 random gates (Cliffords, rotations, CZ, CX, SWAP) on 4 qubits from `\|+⟩` states: qassian's state-vector backend and graphix's `Statevector.evolve` give the same state up to a global phase. | — | `atol=1e-11` | 6 |
 | `test_channels_match_graphix` | Depolarising, dephasing and amplitude damping on a random 2-qubit mixed state: qassian's density matrix and graphix's `DensityMatrix.apply_channel` agree entry by entry. | — | `atol=TOL`, `rtol=0` | 1 |
+
+(contract-test-contract-qubit-flows)=
+## `contract/test_contract_qubit_flows.py`
+
+Contract: Q3 qubit flows against graphix 0.4.1 (Apache-2.0, extra `compare`).
+
+9 test functions, 373 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_flows_match_graphix` | Random open graphs of 3 to 9 nodes: a flow exists in both libraries or in neither, with the same number of layers; each library accepts the other's correction sets; no node is in an earlier layer than graphix's. | — | — | 180 |
+| `test_causal_flows_match_graphix` | The same causal flows: same existence, same layers, same correction function up to a choice both accept. | — | — | 40 |
+| `test_corrections_of_a_flow_match_graphix` | The same flow given to both libraries yields the same `X` and `Z` corrections (graphix: `to_xzcorrections`). | — | — | 60 |
+| `test_g_flows_of_patterns_match_graphix` | Patterns of random g-flows: both libraries read back the same correction sets. | — | — | 40 |
+| `test_pauli_flows_of_patterns_match_graphix` | Patterns of random Pauli flows, intact and with one correction removed: both libraries read a flow or neither does, and qassian accepts the correction sets that graphix reads. | — | — | 40 |
+| `test_graphix_refuses_a_g_flow_when_z_corrections_are_missing` | The line 0-1-2 without the correction `Z_2` of node 0: not deterministic (`test_qubit_flows.py` runs it on the dense oracle), so no flow should be read from it. | xfail | — | 1 |
+| `test_patterns_of_graphix_flows_run_the_same_computation` | graphix's own pattern of its g-flow (same angles) and qassian's pattern give the same output state on the branch of outcomes 0, and on a random branch: both are deterministic, whatever the correction sets. | — | `atol=1e-10` | 10 |
+| `test_graphix_layers_are_maximally_delayed` | The line 3-0-1 and the pair 2-4, outputs 3 and 4: node 1 is measured before node 0, and node 2 is free, since its correction acts on output 4 only. Measured as late as possible it is in the last round, with node 0. | xfail | — | 1 |
+| `test_a_g_flow_without_cv_flow_in_graphix` | graphix finds the g-flow of the seven-node graph that has no CV flow (`test_qubit_flows.py`). | — | — | 1 |
 
 (contract-test-contract-qubit-patterns)=
 ## `contract/test_contract_qubit_patterns.py`
@@ -677,6 +697,21 @@ qassian.gaussian.states: GaussianState against the Fock-space oracle and its own
 | `TestConstructionErrors.test_product_needs_a_state` | An empty tensor product has no mode. | — | — | 1 |
 | `TestConstructionErrors.test_fidelity_of_far_apart_coherent_states_underflows_to_zero` | `F = exp(−\|α − β\|²)`: for \|α − β\| = 40 it is `e^{−1600}`, below the smallest double. | — | — | 1 |
 | `TestConstructionErrors.test_fidelity_is_zero_when_a_pure_mode_has_no_overlap` | Pure ⊗ mixed against displaced ⊗ mixed: the pure mode alone gives `e^{−1600}` → 0. | — | — | 1 |
+
+(test-gf2)=
+## `test_gf2.py`
+
+qassian.core.gf2 (Q3): rank, null space and linear systems over GF(2).
+
+5 test functions, 34 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_rank_null_space_and_solutions_agree_with_enumeration` | Random matrices up to 6 x 7 (half of them made rank deficient): sizes of the image and of the null space, every vector of the null space, and every solvable and unsolvable target. | — | — | 30 |
+| `test_gf2_differs_from_the_reals` | Three vectors with one 1 removed from (1, 1, 1): independent over the reals (determinant 2), of sum 0 over GF(2). | — | — | 1 |
+| `test_empty_systems` | No equation: every target (of length 0) is solvable by 0. No unknown: only the target 0 is. | — | — | 1 |
+| `test_inputs_are_not_modified` | The elimination works on a copy. | — | — | 1 |
+| `test_invalid_inputs` | A matrix that is not 2-D, entries other than 0 and 1, and sizes that do not match. | — | — | 1 |
 
 (test-graphs)=
 ## `test_graphs.py`
@@ -1105,6 +1140,36 @@ Qubit operations of the IR and the qubit backends (Q1): `statevector` and `densi
 | `test_preparing_a_qubit_again` | The density matrix traces a qubit of a Bell pair out (the other is left in `I/2`) before preparing it again; the state vector refuses an entangled qubit and accepts one in a product state. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_preparing_a_qubit_in_a_basis_state_and_measuring_the_last_one` | A qubit in `\|1⟩` (or `\|0⟩`) next to others is removed exactly when prepared again, on both backends (one of its projections has probability 0); the density matrix measures its last qubit like the state vector. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_selection_and_errors` | The registry picks the state vector without channels and the density matrix with them; CV backends refuse qubit operations; size limits, an impossible post-selection, a sampled outcome without a generator and a Kraus set that is not trace preserving raise InputError; measuring every qubit leaves no state. | — | `TOL` | 1 |
+
+(test-qubit-flows)=
+## `test_qubit_flows.py`
+
+qassian.mbqc.qubit_flows (Q3): causal flow, generalised flow and Pauli flow, to a pattern and back.
+
+20 test functions, 246 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_pauli_labels` | Multiples of π/2 lie on the axes of their plane; other angles keep the plane. | oracle | `atol=1e-15`, `rtol=0` | 1 |
+| `test_search_agrees_with_brute_force` | Random open graphs of 2 to 5 nodes, with planes only (even seeds) or any label (odd seeds): a flow is found exactly when some order and some correction sets satisfy the definition. | — | — | 60 |
+| `test_layers_are_the_fewest_possible` | A node of layer `k` cannot join layer `k − 1`: no correction set corrects it when only the layers below `k − 1` are still unmeasured (enumeration). | — | — | 30 |
+| `test_flow_of_the_line_is_causal` | The line 0-1-2-3 from input 0 to output 3: each node corrected by the next one. | — | — | 1 |
+| `test_figure_2_of_browne_et_al` | Inputs a, b, c (0-2), outputs d, e, f (3-5), edges ad, af, bd, be, bf, ce, cf. The g-flow of the caption, `g(a) = {d}`, `g(b) = {e}`, `g(c) = {d, f}`, is accepted and measures a, b, c one after the other; there is no causal flow, as the paper says. The search finds a shorter flow: all three at once, with `p(a) = {e, f}` (`Odd = {b, c} Δ {a, b, c} = {a}`) and `p(b) = {d, e, f}`. | — | — | 1 |
+| `test_a_g_flow_without_cv_flow` | The graph of `g_flow_without_cv_flow`: a g-flow of two layers; no CV flow, because the integer relation between the rows of its measured nodes holds with a non-zero coefficient on each. Conversely the hexagon has a CV flow and no g-flow (Booth and Markham 2023, Prop. 26); the paper's own example of the first case has neither. | — | — | 1 |
+| `test_a_pauli_flow_without_g_flow` | The triangle 0-1-2 with input 0 and output 2. With both nodes in `XY` it has no flow: one output cannot correct two nodes it is joined to. Along `X`, node 1 absorbs the `X` of its own stabiliser: `p(0) = {1}` corrects node 0 with `Z` on the output. | — | — | 1 |
+| `test_flow_patterns_are_deterministic_and_come_back` | Random open graphs of up to 6 nodes with a flow, at random angles: every branch of the flow's pattern has probability `2^{−n}` and the state of the branch 0…0, where no correction acts. The flow read back from the pattern, and from its signal-shifted form, gives the same corrections as the pattern. | — | `TOL` | 80 |
+| `test_without_its_corrections_the_pattern_is_not_deterministic` | The same pattern with its corrections removed depends on the outcomes, and comes from no flow. | — | — | 1 |
+| `test_a_flow_is_read_only_from_deterministic_patterns` | The pattern of a random flow with one correction removed: if a flow is still read from it, the dense oracle finds it deterministic. In the planes, at angles that are not special, the removal always shows: no flow. | — | — | 60 |
+| `test_both_kinds_of_correction_are_read` | The line with its `X` corrections and without a `Z` correction is not deterministic, and has no flow. | — | — | 1 |
+| `test_the_flow_of_a_line_is_the_hand_written_chain` | The pattern of the line's flow with its corrections merged is the standard form of wires corrected at once (written by hand in Q2, checked there against `J(α) = H RZ(−α)`). | — | — | 1 |
+| `test_default_measurements_fit_their_labels` | Without measurements, each node is measured at angle 0 of its plane or along its axis. | — | — | 1 |
+| `test_the_flow_of_a_pattern_with_cliffords` | A Hadamard before a measurement changes its plane (`XY` at α becomes `YZ`); the flow is read in standard form. Node 1, measured in `YZ`, corrects itself: `p(1) = {1}`. | — | — | 1 |
+| `test_a_correction_on_an_input_comes_from_no_flow` | `X` on an input node completes no stabiliser: the pattern is not deterministic and has no flow. | — | — | 1 |
+| `test_pauli_corrections_that_leave_no_trace_are_found` | The line 0-1-2-3 with 1 and 2 measured along `X` (a teleportation): `p(0) = {1, 3}` has `Odd = {0}`, and its `X` on node 1 is absorbed. Only `X` on the output appears in the pattern. Read with planes it comes from no flow; read with `pauli=True`, node 1 is found again. | — | — | 1 |
+| `test_the_printed_condition_p3_of_browne_et_al_is_not_enough` | Nodes 0 (`Y`) and 1 (`XY`), both joined to the output 2, with `p(0) = {0}`, `p(1) = {2}`, 0 measured first. As printed, (P3) of Def. 5 only asks that a past `Y` node of `p` be in `Odd(p)`: node 0 is not in `p(1)`, so it asks nothing. But `Odd(p(1)) = {0, 1}` puts `Z` on node 0, which flips its outcome: the pattern of Theorem 4 is not deterministic. The equivalence of Simmons (2021), Def. 4.1, asks node 1 to be measured first; the same correction sets then give a deterministic pattern. | — | — | 1 |
+| `test_a_correction_leaves_out_the_corrected_node` | Theorem 2 of Browne et al. writes `Z` on `Odd(g(i))`, which holds `i` itself in `XY`: taken literally, the pattern acts on a measured node and is refused; the flow's `Z` corrections leave `i` out. | — | — | 1 |
+| `test_wrong_correction_sets_are_refused` | A missing node, an input, a set that does not flip the measurement, and sets that fit no order. | — | — | 1 |
+| `test_invalid_inputs` | Weights other than 1, self-loops, unknown labels and nodes, measurements that do not fit, other preparations. | — | — | 1 |
 
 (test-qubit-patterns)=
 ## `test_qubit_patterns.py`
