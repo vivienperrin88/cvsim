@@ -24,6 +24,7 @@ notebooks/12_a_first_cv_mbqc_program
 notebooks/13_gate_noise_against_squeezing_a_sweep
 notebooks/14_any_single_qubit_gate_on_a_cluster_chain
 notebooks/15_the_measurement_calculus_a_chain_and_a_cnot
+notebooks/16_which_outcomes_can_be_corrected_qubit_flows
 ```
 
 | Tutorial | Features | Guide page |
