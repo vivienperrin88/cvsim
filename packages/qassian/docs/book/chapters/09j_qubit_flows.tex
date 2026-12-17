@@ -1,0 +1,284 @@
+\chapter{Qubit flows}
+\label{ch:qubit-flows}
+
+\Cref{ch:qubit-patterns} took the corrections of a pattern as given. This chapter derives them from the
+open graph, as \cref{ch:flows} does for modes: which outcomes can be corrected, by what, and in what
+order the nodes must be measured. Session Q3 adds linear algebra over the field of two elements
+(\code{qassian.core.gf2}) and the flows of qubit patterns (\code{qassian.mbqc.qubit_flows}): causal flow,
+generalised flow (g-flow) and Pauli flow, the pattern of a flow and the flow of a pattern. The sources,
+read for this session, are Browne, Kashefi, Mhalla and Perdrix (New J.~Phys. 9, 250, 2007,
+arXiv:quant-ph/0702212, below BKMP) and Simmons (EPTCS 343, 50, 2021, arXiv:2109.05654); the search by
+layers is that of Mhalla and Perdrix (ICALP 2008, arXiv:0709.2670). Everything used by the code is
+derived here; the errata found are in \cref{sec:qflow-errata}.
+
+\section{Correcting an outcome with stabilisers}
+\label{sec:qflow-correction}
+
+\paragraph{Stabilisers.} Let $|\psi\rangle$ be the state after the $E$ commands, with an arbitrary state on
+the inputs. A prepared node $k$ starts in $|+\rangle$, the $+1$ eigenstate of $X_k$. Moving $X_k$ through
+the $CZ$ gates of its edges (\cref{sec:qpat-standard}) gives
+\begin{equation}
+K_k = X_k \prod_{l \sim k} Z_l , \qquad K_k|\psi\rangle = |\psi\rangle .
+\label{eq:qflow-stabiliser}
+\end{equation}
+An input has no such operator, since its state is arbitrary. For a set $p$ of prepared nodes, collecting
+the factors node by node,
+\begin{equation}
+K_p = \prod_{k \in p} K_k = \pm \prod_{k \in p} X_k \prod_{l \in \mathrm{Odd}(p)} Z_l ,
+\label{eq:qflow-product}
+\end{equation}
+with $\mathrm{Odd}(p)$ the nodes that have an odd number of neighbours in $p$ ($Z^2 = I$ removes the even
+ones). The sign comes from reordering $X$ and $Z$ on the same node; it is a global phase.
+
+\paragraph{The argument.} Node $u$ is measured along an observable $O$, with eigenstates $|0_u\rangle$ and
+$|1_u\rangle$ for the outcomes 0 and 1. Split $K_p = P_u \otimes P_{\mathrm{past}} \otimes R$: its factor on
+$u$, its factors on the nodes measured before $u$ and its factors on the others. Suppose that
+\begin{enumerate}
+\item $P_u$ anticommutes with $O$, so that $\langle 1_u| = \langle 0_u|P_u$ up to a phase;
+\item every factor of $P_{\mathrm{past}}$ is the identity, or the Pauli that was measured on that node, so
+that $\langle m_v|P_v = \pm\langle m_v|$.
+\end{enumerate}
+Write $\langle m|$ for the outcomes of the past. Since $K_p|\psi\rangle = |\psi\rangle$ and $P_u^2 = I$, up to a phase
+\begin{equation}
+\langle m|\langle 1_u|\psi\rangle = \langle m|\langle 0_u|P_u K_p|\psi\rangle
+= R\,\langle m|\langle 0_u|\psi\rangle .
+\label{eq:qflow-argument}
+\end{equation}
+Outcome 1 leaves the state of outcome 0 with the Pauli $R$ applied. Applying $R$ again restores it; it
+acts only on nodes not measured yet, so this is possible. Since $R$ is unitary the two outcomes have the same
+norm: each has probability $\frac12$, and a branch of $n$ measurements has probability $2^{-n}$. The set
+$p = p(u)$ is the \emph{correction set} of $u$. The later corrections change nothing in this argument: a
+Pauli applied to a node not measured yet at most changes the sign of $K_p$.
+
+\section{Labels and the three kinds of flow}
+\label{sec:qflow-labels}
+
+Conditions 1 and 2 depend on what is known of the measurement. A node is \emph{labelled} with a plane when
+its angle may be anything, or with a Pauli axis. In the plane $XY$ the only Pauli that anticommutes with
+$\cos\alpha\,X + \sin\alpha\,Y$ for every $\alpha$ is $Z$, and no Pauli but the identity is absorbed for
+every $\alpha$. Along the axis $X$, both $Z$ and $Y$ anticommute, and $X$ is absorbed. The factor of $K_p$ on
+a node is $X$ if it is in $p$ only, $Z$ if it is in $\mathrm{Odd}(p)$ only, $Y$ if it is in both. Hence
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+label & on $u$ itself & on a node $v$ measured before or with $u$ \\
+\midrule
+$XY$ & $u \notin p$, $u \in \mathrm{Odd}(p)$ & $v \notin p$, $v \notin \mathrm{Odd}(p)$ \\
+$XZ$ & $u \in p$, $u \in \mathrm{Odd}(p)$ & the same \\
+$YZ$ & $u \in p$, $u \notin \mathrm{Odd}(p)$ & the same \\
+$X$ & $u \in \mathrm{Odd}(p)$ & $v \notin \mathrm{Odd}(p)$ \\
+$Y$ & $u$ in exactly one of $p$, $\mathrm{Odd}(p)$ & $v$ in both or in neither \\
+$Z$ & $u \in p$ & $v \notin p$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{definition}[Flows]
+A \emph{Pauli flow} of a labelled open graph gives every measured node $u$ a set $p(u)$ of prepared nodes such
+that the conditions of the table hold for some order of the measurements (Simmons, Def.~4.1). When all
+labels are planes it is a \emph{generalised flow} (BKMP, Def.~3). When all labels are $XY$ and every $p(u)$ is
+a single node $f(u)$ it is a \emph{causal flow}.
+\end{definition}
+
+By \cref{eq:qflow-argument} a flow makes the pattern deterministic. The converse holds in a precise sense, quoted
+and not derived here: BKMP, Theorem~3, proves that a pattern deterministic for all angles, with all branches
+equally likely, and after each single measurement, has a g-flow.
+
+\paragraph{The order is part of $p$.} The last column of the table says which nodes must come after $u$: those
+where the factor of $K_{p(u)}$ is not absorbed. The correction sets therefore fix the order, and
+\code{QubitFlow} stores nothing else: it computes the layers, numbered as in \cref{sec:cvflow} (layer 0 the
+outputs, layer $k+1$ measured before layer $k$), each node as late as possible, and refuses sets for which a
+node would have to be measured before itself.
+
+\paragraph{Examples.} On the line $0\text{--}1\text{--}2$ with input 0 and output 2, $K_1 = X_1Z_0Z_2$ corrects
+node 0 and $K_2 = X_2Z_1$ corrects node 1: a causal flow, whose corrections $X_1Z_2$ and $X_2$ are those of the
+wires of \cref{sec:qpat-standard}. BKMP's Fig.~2 (edges $ad, af, bd, be, bf, ce, cf$, inputs $a, b, c$, outputs
+$d, e, f$) has no causal flow. The g-flow printed there, $g(a) = \{d\}$, $g(b) = \{e\}$, $g(c) = \{d, f\}$,
+measures $a$, $b$, $c$ in \valQFlowFigTwoPublished{} rounds; the search finds $p(a) = \{e, f\}$,
+$p(b) = \{d, e, f\}$, $p(c) = \{d, f\}$, which needs \valQFlowFigTwoFound{}: for instance $e$ and $f$ are both
+joined to $b$ and to $c$, so $\mathrm{Odd}(\{e, f\})$ holds only $a$. Both give the same output on the eight
+branches, to $1 - |\langle\cdot|\cdot\rangle| \le \valQFlowFigTwoWorst$.
+
+\paragraph{The CNOT in one round.} In the CNOT pattern of \cref{sec:qpat-commands} nodes 1 and 2 are both measured
+along $X$. With planes, $p(1) = \{2\}$ puts $X$ on node 2, which must therefore come later: two rounds. With
+the label $X$, node 2 absorbs it and both nodes are measured together. All four branches still give $CX$, to
+$\valQFlowCnotWorst$.
+
+\section{The search}
+\label{sec:qflow-search}
+
+\paragraph{One linear system per round.} Let the \emph{past} be the nodes not yet placed in a layer. Each
+condition is linear over $\mathbb Z_2$ in the indicator vector of $p(u)$, since
+$\mathrm{Odd}(p) = A p \bmod 2$ with $A$ the adjacency matrix. The unknowns are the prepared nodes that may
+belong to $p(u)$ for any $u$: those already placed, and those of the past labelled $X$ or $Y$. The equations are one
+row per past node $v$: $(Ap)_v$ for a plane or $X$, $(Ap)_v + p_v$ for $Y$, none for $Z$. The row of $u$ asks
+for 1 (labels $XY$, $XZ$, $X$, $Y$) or 0 ($YZ$), the other rows for 0; where the label puts $u$ in its own set
+($XZ$, $YZ$, $Z$), the neighbours of $u$ are added to the right-hand side. So
+\begin{equation}
+M\,p(u) = b_u , \qquad \text{the same matrix } M \text{ for every } u ,
+\label{eq:qflow-system}
+\end{equation}
+and one elimination with all the $b_u$ side by side answers for the whole round.
+
+\begin{algorithm}[ht]
+\caption{\code{find_qubit_flow} (\code{search_by_layers} with \code{_correction_sets})}
+\label{alg:qflow-search}
+\begin{algorithmic}[1]
+\Require an open graph with edges of weight 1, a label for each measured node
+\State layer $0 \gets O$; past $\gets$ the measured nodes
+\While{past $\ne \emptyset$}
+  \State build $M$ and the columns $b_u$, $u \in$ past \Comment{\cref{eq:qflow-system}}
+  \State reduce $[M \mid b]$ to row echelon form over $\mathbb Z_2$ \Comment{\code{gf2.solve}}
+  \State found $\gets$ the $u$ whose column has a solution; $p(u) \gets$ it, plus $u$ for $XZ$, $YZ$, $Z$
+  \If{found $= \emptyset$} \Return none \EndIf
+  \State next layer $\gets$ found; past $\gets$ past $\setminus$ found
+\EndWhile
+\Ensure \code{QubitFlow}, which checks every condition again
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Why it is complete.} When a node leaves the past, its equation disappears and it becomes available
+to every correction set; nothing else changes. A node that has a solution keeps it. So placing every
+node as soon as it has a solution never blocks another: the search finds a flow whenever one exists, with the
+fewest layers (the argument of \cref{sec:cvflow}; both searches run the same function).
+
+\paragraph{Cost and safeguards.} The elimination costs $O(n^3)$ bit operations for $n$ nodes, done row by row
+with NumPy, and there is one per layer. Arithmetic modulo 2 is exact: no tolerance appears, unlike the rank
+decisions of \cref{sec:flow-numerics}. The flow is checked independently of the search when it is built.
+
+\section{To a pattern and back}
+\label{sec:qflow-pattern}
+
+\paragraph{Pattern of a flow.} \code{to_pattern} writes $N$ on the prepared nodes and $E$ on the edges, then each
+layer's measurements, each $u$ followed by $X^{m_u}$ on $p(u)$ and $Z^{m_u}$ on $\mathrm{Odd}(p(u))$, both
+restricted to later layers: the operator $R$ of \cref{eq:qflow-argument}. A factor on a node of the same layer is
+absorbed and is left out.
+
+\paragraph{Flow of a pattern.} In standard form the $X$ corrections of $u$ are the nodes with $u$ in their $s$
+domain or in an $X$ command, the $Z$ corrections those with $u$ in a $t$ domain or a $Z$ command. They give $R$. What
+is missing is the part of $p(u)$ on Pauli-measured nodes, which left no trace. \code{flow_of_pattern} solves the
+system of \cref{eq:qflow-system} with every node in the role of the past and the factors read from the pattern on
+the right-hand side; the nodes labelled $X$ or $Y$ are the unknowns. It returns the pattern's own flow, or
+\code{None} if some node has no solution (owner's decision); searching for another flow is a separate call.
+
+\paragraph{After signal shifting.} Let $u$ be in the $t$ domain of an $XY$ measurement $k$. Shifting sets
+$m_k = m'_k \oplus m'_u$ (\cref{sec:qpat-signals}), so each correction triggered by $m_k$ is now triggered by
+$m'_u$ too: $u$ is corrected by $K_{p(u)}K_{p(k)}$, that is by the symmetric difference
+$p(u) \bigtriangleup p(k)$, and its $Z$ on $k$ has gone. This is again a correction set (Simmons, Lemma~B.1), so a
+shifted pattern also has a readable flow. On the line $0\text{--}1\text{--}2\text{--}3$ the set $p(0) = \{1\}$
+becomes $\{1, 3\}$.
+
+\section{Fewer rounds with Pauli measurements}
+\label{sec:qflow-rounds}
+
+A chain of $\valQFlowChainLength$ measured nodes takes as many rounds when its angles are general. Where an angle
+is 0 the node can be labelled $X$, and the corrections that would reach it are absorbed. \Cref{fig:qubit-flows}
+shows the rounds found for random positions of the general angles: with none, the computation is Clifford and
+takes one round.
+
+\begin{figure}[ht]
+\centering
+\includegraphics{figures/qubit_flows.pdf}
+\caption{Rounds of a chain of $\valQFlowChainLength$ measured nodes against the number of nodes with a general angle,
+the others being measured along $X$. Orange: all nodes labelled with planes. Blue: Pauli axes used; mean, least and
+most over $\valQFlowChainDraws$ random placements. Generated by \code{tools/build_book.py}.}
+\label{fig:qubit-flows}
+\end{figure}
+
+\section{Qubits are not modes}
+\label{sec:qflow-cv}
+
+In the $XY$ plane \cref{eq:qflow-system} is $A[P, C]\,c = e_u$ modulo 2: the CV flow equation (\cref{eq:flow-eq}) over
+another field. On an unweighted graph the two can differ, and neither kind of flow implies the other.
+
+\paragraph{CV flow without g-flow.} For the hexagon with every other node an output, $A[P, C]$ is the $3\times3$
+matrix with two 1s in each row, of determinant $\pm2$: invertible over $\mathbb R$, of rank
+$\valQFlowHexagonRank$ over $\mathbb Z_2$ (its rows add up to $(2, 2, 2) = 0$).
+
+\paragraph{g-flow without CV flow.} Booth and Markham's Prop.~25 looks for such a graph, but its cube has neither
+flow (\cref{sec:flow-errata}). The graph of \cref{fig:qflow-seven} is one. With $A[v]$ the row of node $v$ on the
+outputs $(1, 2, 3)$,
+\begin{gather*}
+A[0] = (1, 0, 1), \quad A[4] = (0, 1, 1), \quad A[5] = (1, 1, 0), \quad A[6] = (0, 0, 1), \\
+A[0] + A[4] - A[5] = 2A[6] .
+\end{gather*}
+Over $\mathbb R$, if $A[P, C]c = e_v$ for one of these nodes, the relation applied to $c$ gives a non-zero number
+on one side and 0 on the other: no node can be measured last, so there is no CV flow. Modulo 2 the relation no longer
+involves $A[6]$, node 6 can be measured last, and then the others. The g-flow's pattern gives the same state on its
+$\valQFlowSevenBranches$ branches, to $\valQFlowSevenWorst$. One exhaustive run, not repeated by the build or the
+tests, found no smaller example among the connected graphs of at most six nodes.
+
+\begin{figure}[ht]
+\centering
+\input{generated/tikz_qubit_flow_seven.tex}
+\caption{A graph with a g-flow and no CV flow, drawn by \code{viz.draw}: layers in columns, the first measured on
+the left; dashed edges; an arrow from each measured node to the nodes of its correction set.}
+\label{fig:qflow-seven}
+\end{figure}
+
+\begin{incode}
+\code{qassian.core.gf2}: \code{rank}, \code{null_space}, \code{solve}.
+\code{qassian.mbqc.qubit_flows}: \code{QubitFlow} (\code{corrections}, \code{labels}, \code{layers}, \code{depth},
+\code{order}, \code{is_causal}, \code{odd}, \code{x_corrections}, \code{z_corrections}, \code{to_pattern}),
+\code{find_qubit_flow}, \code{qubit_causal_flow}, \code{flow_of_pattern}, \code{pauli_label}. The search by layers is
+in \code{mbqc._layers}, shared with \code{mbqc.flows}; drawings: \code{viz.draw(flow)}.
+\end{incode}
+
+\section{Verification}
+\label{sec:qflow-verification}
+
+\paragraph{Independent checks} (\code{tests/test_gf2.py}, \code{tests/test_qubit_flows.py}). The linear algebra is
+compared with the enumeration of every vector of small spaces. The existence of a flow is compared, on random open
+graphs with planes and axes, with a brute force that tries every order of the nodes and every correction set from
+the table of \cref{sec:qflow-labels}, written with sets and no linear algebra. The patterns of random flows run on
+the dense pattern oracle of \cref{sec:qpat-verification}, with random input states: every branch has probability
+$2^{-n}$ and the same output. The way back is checked on these patterns, on their signal-shifted forms, and on
+patterns that lost one correction.
+
+\paragraph{Against graphix 0.4.1} (\code{tests/contract/test_contract_qubit_flows.py}). graphix uses another
+algorithm (Mitosek and Backens, arXiv:2410.23439). Existence and number of layers always agree, each library accepts
+the other's correction sets, and both patterns give the same states. Two upstream issues are pinned as expected
+failures. graphix's layers are documented as maximally delayed, but some nodes are measured earlier than its own
+correction function requires. Its \code{Pattern.to_gflow} ignores the $Z$ corrections, so it returns a g-flow for a
+pattern that has lost them and is not deterministic.
+
+\section{Errata of the papers}
+\label{sec:qflow-errata}
+
+\begin{enumerate}
+\item BKMP, Def.~5, (P3) asks that a past $Y$ node in $p(i)$ be in $\mathrm{Odd}(p(i))$, but not the converse. A
+$Z$ alone may then fall on it, and $Z$ flips a $Y$ measurement. On three nodes the printed conditions hold and the
+pattern of their Theorem~4 is not deterministic (tested); Simmons' Def.~4.1 has the equivalence, which condition 2
+of \cref{sec:qflow-correction} requires.
+\item BKMP, Theorem~2 applies $Z$ to $\mathrm{Odd}(g(i))$, which contains $i$ itself in the planes $XY$ and $XZ$: $i$, already
+measured, must be left out.
+\item BKMP, after Def.~3: the nodes with odd connection are said to be in the past; the future is meant.
+\item Simmons, Algorithm~1 adds the nodes labelled $Z$ to the list of those labelled $Y$.
+\item Simmons, App.~A solves one system per node and says that one elimination per round is not possible for Pauli
+flow; with the equations arranged as in \cref{eq:qflow-system} it is, and the brute force confirms the result.
+\end{enumerate}
+
+\section{Pitfalls}
+\label{sec:qflow-pitfalls}
+
+\begin{pitfall}[Qubit flows]
+\begin{itemize}
+\item Labels are not read from angles: a node at angle 0 is a plane unless it is labelled $X$ (\code{pauli_label}
+gives the label). A flow with axes holds for those Pauli measurements only.
+\item Layers run backwards: layer 0 is the outputs, the highest layer is measured first.
+\item $u \in p(u)$ for $XZ$, $YZ$ and $Z$ is bookkeeping; nothing is applied to a measured node.
+\item No flow does not mean not deterministic: special angles or input states can make a pattern deterministic
+without one.
+\item A flow is not unique; compare existence and depth, not correction sets.
+\item A g-flow does not give a CV flow on the same graph, nor the reverse.
+\end{itemize}
+\end{pitfall}
+
+\begin{planned}
+The stabiliser simulator, the removal of Pauli measurements from a pattern and space minimisation (Q4); qubit
+circuits, their transpilation and the circuit of a flow (Q5); noise models and drawings of qubit patterns (Q6).
+\end{planned}
+
+\booklisting{19_qubit_flows.py}{A causal flow and its pattern, a g-flow in fewer rounds than the published one, the
+CNOT in one round, and the hexagon over both fields.}{ex:qubit-flows}
