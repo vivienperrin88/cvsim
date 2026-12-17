@@ -81,6 +81,8 @@ Each is reproduced by a test; qassian's value is confirmed by the Fock oracle or
 | qlustrix `11fac38` | `find_cvflow` corrects onto nodes that are both inputs and outputs; an input has no stabiliser (Booth and Markham, Def. 5 leaves inputs out of the correction matrix) | on a triangle with inputs 0, 1 and outputs 1, 2 the output mean still moves by 0.72 with the outcome at `r = 4` and `r = 5`; with qassian's correction (node 2 only) it moves by 7e-4 and 1e-4 (ratio `e²`) | `test_qlustrix_flow_is_deterministic_when_an_input_is_an_output` (xfail), `test_qlustrix_corrects_onto_an_input_that_is_also_an_output` |
 | qlustrix `11fac38` | `flow_to_pattern` keeps one term of a `Z` correction that eq. (39) of Booth and Markham sums over the correction nodes | on Fig. 2 of the paper, `Z_7(m₀/3)` (the `A₇₅c₅` term) instead of `Z_7(m₀/9)`; the output then moves by 7 with the outcomes at `r = 5`, qassian's by 1e-3 | `test_qlustrix_flow_pattern_is_deterministic_on_figure_2` (xfail), `test_qlustrix_keeps_one_term_of_a_summed_z_correction` |
 | qlustrix `11fac38` | `find_cvflow` (both methods) can label a correction with an input measured in an earlier layer, with the value that belongs to another node | on a 6-node graph the correction of node 4 is `{0: 1/A₄₅}` where qassian finds `{5: 1/A₄₅}`; the flow equation gives `(A c)₄ = −0.82` instead of 1 | `test_qlustrix_flow_satisfies_the_flow_equations_when_an_input_is_measured_first` (xfail), `test_qlustrix_labels_a_correction_with_an_input` |
+| graphix 0.4.1 | `OpenGraph.to_gflow`, `to_pauliflow` document a maximally delayed flow; some nodes are in an earlier layer than the correction function requires (the number of layers is the least) | on the line 3-0-1 and the pair 2-4 with outputs 3 and 4, node 2 is measured in the first round instead of the last; 214 of 12 000 random open graphs | `test_graphix_layers_are_maximally_delayed` (xfail) |
+| graphix 0.4.1 | `Pattern.to_gflow` builds the g-flow from the `X` corrections and never compares the `Z` corrections (`to_pauliflow` does) | a g-flow is returned for a pattern whose `Z` corrections are missing, which is not deterministic; with one random correction removed, 91 of 150 random patterns | `test_graphix_refuses_a_g_flow_when_z_corrections_are_missing` (xfail) |
 | Booth and Markham 2023 (paper) | Prop. 25 says the cube without a vertex has a g-flow; it has none (Def. 9 and Prop. 10: brute force over GF(2), and graphix 0.4.1); the proof corrects the third outer node onto one output whose neighbourhood holds an earlier node | the paper's example of "a g-flow but no CV flow" is an example of neither | `test_the_papers_examples_of_g_flow_and_cv_flow`; other errata of the paper in CONVENTIONS.md |
 | The Walrus 0.22 | `reduced_gaussian` returns the state unchanged when every mode is listed | `reduced_gaussian(…, [1, 0])` does not reorder; qassian's `reduce([1, 0])` does | `test_reduced_gaussian_ignores_the_order_of_a_full_mode_list` |
 | The Walrus 0.22, Strawberry Fields 0.23 | decomposition ordering and gauge left to LAPACK | see CONVENTIONS.md, "Comparison with other libraries" | `test_contract_thewalrus.py` |
@@ -282,7 +284,8 @@ nodes, edge probability ½, weights in `±[0.5, 2]` (qlustrix) or 1 (graphix), s
 
 A search over 3000 random unweighted open graphs (3 to 7 nodes) found the same causal flows in
 qassian and graphix every time, one graph with a CV flow and no g-flow, and none with a g-flow and no
-CV flow: whether a g-flow implies a CV flow on unweighted graphs is open (it was not part of the tests).
+CV flow. Whether a g-flow implies a CV flow on unweighted graphs was left open; Q3 answers no, with a graph of
+seven nodes (see "Q3: qubit flows").
 
 What neither library offers, or not through its public API, is checked otherwise
 (`tests/test_flows.py`, `tests/test_patterns.py`):
@@ -387,6 +390,40 @@ What graphix is not compared on is checked otherwise (`tests/test_qubit_patterns
 | Clifford rules | `C†OC` for the 24 Cliffords, three planes and four angles; `X^s Z^t C = C X^{s'} Z^{t'}`; the 8 Cliffords that pass a `CZ` (matrices) | 1e-14, 1e-12 |
 | Determinism | chains of 1 to 4 wires (and their standard and shifted forms) on every branch against `J(θ_n) … J(θ_1)` | 1e-12 |
 
+## Q3: qubit flows
+
+graphix 0.4.1 is the reference (marker `graphix`, `tests/contract/test_contract_qubit_flows.py`). Its flows come
+from the algorithm of Mitosek and Backens (arXiv:2410.23439), qassian's from a search by layers with one
+elimination each. Labels, correction functions and layer numbers have the same meaning in both; a correction
+set is not unique, so each library checks the other's. Random open graphs have 3 to 9 nodes, edge probability
+½, seeded.
+
+| Comparison | Test | Agreement |
+| --- | --- | --- |
+| g-flows in `XY`, in the three planes, and Pauli flows with the six labels, 60 random graphs each | `test_flows_match_graphix` | same existence and number of layers; each library accepts the other's correction sets; no node in an earlier layer than graphix's |
+| Causal flows, 40 random graphs | `test_causal_flows_match_graphix` | identical layers |
+| `X` and `Z` corrections of one flow, 60 random cases | `test_corrections_of_a_flow_match_graphix` | identical |
+| g-flow read back from a pattern, 40 cases | `test_g_flows_of_patterns_match_graphix` | identical correction sets |
+| Pauli flow read back, 40 patterns, intact and with one correction removed | `test_pauli_flows_of_patterns_match_graphix` | same existence |
+| Output states of both libraries' patterns, 10 random graphs on two branches | `test_patterns_of_graphix_flows_run_the_same_computation` | 1e-10, up to a global phase |
+| Two graphix issues | xfails above | upstream issues |
+
+Checked otherwise (`tests/test_gf2.py`, `tests/test_qubit_flows.py`):
+
+| Feature | Check | Agreement |
+| --- | --- | --- |
+| Linear algebra over GF(2) | enumeration of every vector, 30 random matrices up to 6 x 7 | exact |
+| Search | brute force over every order and every correction set, 60 random open graphs, planes and axes | same existence |
+| Depth | enumeration: no node of layer `k` can be corrected from the layers below `k − 1` | exact |
+| Determinism | every branch of 80 random flow patterns on the dense oracle, random input states | probability `2^{−n}` and same state, 1e-10 |
+| Way back | the flow read from a pattern, from its signal-shifted form, and from 60 patterns with one correction removed (a flow is read only if the oracle finds the pattern deterministic) | 1e-10 |
+
+**g-flow without CV flow.** The edges 01, 03, 15, 24, 25, 34, 36, 46 with outputs 1, 2, 3 and no input have a g-flow
+of two layers and no CV flow (`test_a_g_flow_without_cv_flow`; graphix finds the g-flow too). It came from a
+random search over graphs of 6 to 12 nodes. One exhaustive run, not part of the tests, over the 287 493 open graphs
+with at most as many inputs as outputs on the connected graphs of 2 to 6 nodes, found 111 792 with a g-flow, all with
+a CV flow.
+
 ## Only in qassian, and how it is checked
 
 | Feature | Check |
@@ -407,6 +444,7 @@ What graphix is not compared on is checked otherwise (`tests/test_qubit_patterns
 | Seeded samplers and sweeps, the Gaussian graph after each measurement and its view (S18) | moments at 5σ, NumPy's seeding, the backend's conditional states, see "S18: samplers, sweeps and the pattern step by step" |
 | Signal shifting, space minimisation, flow drawings (S16) | same states for the same (shifted) outcomes, exhaustive search, structure, see "S16: CV flow" |
 | Qubit patterns run as qubit programs, determinism over every branch (Q2) | dense pattern oracle on every branch, closed forms, see "Q2: qubit patterns" |
+| Way back from a signal-shifted pattern, determinism of flow patterns, flow drawings (Q3) | dense pattern oracle on every branch, structure and reference files, see "Q3: qubit flows" |
 
 ## Only in the references (for now)
 

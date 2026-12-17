@@ -35,6 +35,15 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Q3 — qubit flows** (`qassian.mbqc.qubit_flows`, `qassian.core.gf2`, decision D16). `find_qubit_flow(og, labels)`
+  finds a generalised flow (planes) or a Pauli flow (planes and axes) with the fewest layers, with one elimination
+  over GF(2) per layer, and `qubit_causal_flow(og)` a causal flow. `QubitFlow` holds the correction sets, checks every
+  condition when built, computes the layers and gives the pattern (`to_pattern`); `flow_of_pattern` reads the
+  flow back from a pattern's corrections, also after signal shifting. `pauli_label` turns a multiple of
+  `π/2` into its axis. `viz.draw` draws qubit flows. `gf2` has `rank`, `null_space` and `solve`. The layer
+  search is shared with CV flows. A graph of seven nodes with a g-flow and no CV flow answers the question left
+  open in S16. Feature `qubit_flows`; `qubit_mbqc` now names Q4 and Q6. Contract tests against graphix 0.4.1 (two
+  upstream issues); guide page "qubit flows", tutorial 16, guide-book chapter "Qubit flows" (edition 1.16).
 - **Q2 — qubit patterns** (`qassian.mbqc.qubit_patterns`, decision D16). The commands `N`, `E`, `M`
   (plane, angle, `s` and `t` domains), `X`, `Z` and `C` with graphix 0.4.1's parameters in radians, and
   `QubitPattern` with validation, `measured`, `outputs` (increasing order), `graph`, `open_graph`,

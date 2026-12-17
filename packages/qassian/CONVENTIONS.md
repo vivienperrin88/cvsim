@@ -283,6 +283,32 @@ decision D20:
   `qX`, `qZ` with that power; `C` becomes `qClifford`. Owner's decision for Q2: Paulis before the
   measurement, not adapted angles. JSON schema `qassian.qubit-pattern/1`; domains as sorted lists.
 
+## Qubit flows **[tested]**
+
+`qassian.mbqc.qubit_flows`, roadmap Q3, decision D16 (Browne, Kashefi, Mhalla and Perdrix 2007; Simmons 2021):
+
+* **Open graphs** have edges of weight 1 and no self-loop (`CZ`); anything else is an `InputError`.
+* **Labels.** A measured node is labelled with a plane (`XY`, `YZ`, `XZ`: any angle) or a Pauli axis (`X`, `Y`,
+  `Z`), `XY` by default. Owner's decision for Q3: labels are explicit; `pauli_label(plane, angle)` gives the
+  axis of an angle within `1e-12` of a multiple of `π/2`, and the plane otherwise. The sign of the Pauli
+  does not matter to a flow.
+* **Correction sets.** `p(u)` is a set of prepared nodes; `Odd(p)` the nodes with an odd number of neighbours in
+  it. `u` belongs to its own `p(u)` for `XZ`, `YZ` and `Z` (graphix's convention); nothing is ever applied to a
+  measured node.
+* **Layers** follow from the correction sets: layer 0 is the outputs, layer `k + 1` is measured before layer
+  `k`, each node as late as its correction allows. A g-flow is the case of planes only, a causal flow the case of
+  `XY` and single nodes.
+* **Pattern of a flow**: `N` on the prepared nodes, `E` in the order of `Graph.edges`, then each layer's
+  measurements followed by `X` on `p(u)` and `Z` on `Odd(p(u))`, both on later layers only, with the domain `{u}`.
+* **Flow of a pattern.** Owner's decision for Q3: `flow_of_pattern` returns the flow whose corrections the
+  pattern applies (`X` from `s` domains and `X` commands of the standard form, `Z` from `t` domains and `Z`
+  commands), or `None`; it does not search for another. The part of `p(u)` absorbed by Pauli measurements
+  leaves no trace and is solved for.
+* **g-flow and CV flow** of the same unweighted graph are independent: the hexagon has only a CV flow, a graph of
+  seven nodes only a g-flow.
+* **Drawings**: as a CV flow, without labels on the arrows, every other layer lowered by a quarter of a row;
+  the nodes of each label and those in their own correction set are listed below the graph.
+
 ## Experiments: samplers and sweeps **[tested]**
 
 `qassian.experiments`, roadmap S18:
@@ -540,7 +566,9 @@ fail with the printed version.
 | Averaged output of a pattern as a channel (deferred measurement) | standard quantum-information argument, e.g. M. A. Nielsen, I. L. Chuang, *Quantum Computation and Quantum Information*, Sec. 4.4 (principle of deferred measurement); for CV gate teleportation Gu et al. (2009) | measured `p` kept as an operator; affine shifts become controlled shifts | derived; deferred-measurement program on the backend, Fock oracle, wire closed form; citation from memory |
 | Squeezers and one interferometer give a cluster state | P. van Loock, C. Weedbrook, M. Gu, Phys. Rev. A 76, 032321 (2007) (reference [14] of MFvL) | `L = exp(i arctan A) O`; the closed form `Z = (A + iε)(I − iεA)⁻¹` is derived here from MFvL Eq. 2.24 | derived; Bloch–Messiah spectrum, The Walrus; the 2007 paper not re-read |
 
-One cited paper has errors: Booth and Markham (2023), listed above.
+| Qubit flows: causal flow, g-flow, Pauli flow, their patterns | D. E. Browne, E. Kashefi, M. Mhalla, S. Perdrix, New J. Phys. 9, 250 (2007), arXiv:quant-ph/0702212, Defs. 2, 3, 5, Theorems 1, 2, 4; W. Simmons, EPTCS 343, 50 (2021), arXiv:2109.05654, Defs. 2.6, 4.1, Lemma B.1, Appendix A; search by layers: M. Mhalla, S. Perdrix, ICALP 2008, arXiv:0709.2670 | planes and axes as in "Qubits"; angles in radians. **Errata** of Browne et al.: (1) Def. 5 (P3) asks that a `Y` node of the past in `p(i)` be in `Odd(p(i))` but not the converse, so a bare `Z` may be left on it; with the printed condition the pattern of Theorem 4 is not deterministic on three nodes; Simmons' Def. 4.1 has the equivalence; (2) Theorem 2 writes `Z` on `Odd(g(i))`, which holds `i` itself in the planes `XY` and `XZ`: `i`, already measured, must be left out; (3) the comment after Def. 3 places the nodes with odd connection in the past where the future is meant. Simmons: (4) Algorithm 1 adds the `Z` nodes to `LY`; (5) Appendix A says that one elimination per round is not possible for Pauli flow: with the past's equations as rows the matrix does not depend on the node, and one is enough | definitions read and re-derived from the stabilisers; search against a brute force over orders and sets; determinism on the dense oracle; erratum (1) and the claim against (5) tested (`tests/test_qubit_flows.py`), (2) by the pattern's own validation |
+
+Three cited papers have errors: Booth and Markham (2023), Browne et al. (2007) and Simmons (2021), listed above.
 
 ## Figures of merit **[tested]**
 
