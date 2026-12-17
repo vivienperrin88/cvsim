@@ -33,6 +33,7 @@ from qassian.mbqc import (
     OpenGraph,
     Pattern,
     find_cv_flow,
+    find_qubit_flow,
     gadgets,
     graph_states,
     graphs,
@@ -437,6 +438,14 @@ def cz_flow():
     return flow
 
 
+def pauli_flow():
+    """The line 0-1-2-3 with 1 and 2 measured along ``X``, and node 4 in ``YZ``, joined to the output 3."""
+    og = OpenGraph(Graph.from_edges(5, [(0, 1), (1, 2), (2, 3), (3, 4)]), [0], [3])
+    flow = find_qubit_flow(og, {1: "X", 2: "X", 4: "YZ"})
+    assert flow is not None
+    return flow
+
+
 def hexagon_flow():
     """The depth-one flow of the hexagon of Booth and Markham's Prop. 26 (three corrections per node)."""
     flow = find_cv_flow(OpenGraph(graphs.ring(6), inputs=[], outputs=[1, 3, 5]))
@@ -556,6 +565,34 @@ class TestFlow:
         with pytest.raises(InputError, match="style applies"):
             viz.draw(cz_flow(), style="optics")
 
+    def test_a_qubit_flow_is_drawn_by_layers_with_unlabelled_arrows(self):
+        """One arrow from ``u`` to each node of ``p(u)`` other than ``u``, without label, that touches no node on its
+        way; the nodes of each plane or axis and those in their own correction set on lines below the graph; the
+        same list in the text rendering."""
+        flow = pauli_flow()
+        assert flow.corrections == {0: {1, 3}, 1: {2}, 2: {3}, 4: {4}}
+        scene = viz.draw(flow).scene
+        arrows = [s for s in scene.with_role("correction") if isinstance(s, Line)]
+        assert [s.owner for s in arrows] == [0, 0, 1, 2]
+        assert not [s for s in scene.with_role("correction") if isinstance(s, Text)]
+        for s in arrows:
+            start, along = np.array([s.x1, s.y1]), np.array([s.x2 - s.x1, s.y2 - s.y1])
+            for c in scene.with_role("node"):
+                if isinstance(c, Circle) and c.owner != s.owner:
+                    t = np.clip((np.array([c.cx, c.cy]) - start) @ along / (along @ along), 0, 1)
+                    assert math.dist(start + t * along, (c.cx, c.cy)) > c.r
+        nodes = {s.owner: s.cx for s in scene.with_role("node") if isinstance(s, Circle)}
+        layer = {n: k for k, nodes_ in enumerate(flow.layers) for n in nodes_}
+        assert all((nodes[a] < nodes[b]) == (layer[a] > layer[b]) for a in nodes for b in nodes)
+        assert (
+            viz.draw(flow)
+            .text()
+            .endswith(
+                "inputs: 0\noutputs: 3\nXY: 0\nYZ: 4\nX: 1, 2\nin their own set: 4\n"
+                "corrections: 0 → 1, 0 → 3, 1 → 2, 2 → 3\n"
+            )
+        )
+
 
 # ------------------------------------------------------------------------------- renderers
 CASES = {
@@ -564,6 +601,7 @@ CASES = {
     "cluster_2x3": lambda: viz.draw(graph_states.canonical_graph(graphs.grid(2, 3), 1.0), positions=layouts.grid(2, 3)),
     "cz_gadget": lambda: viz.draw(gadgets.cz_gadget(2.0, 0.7)),
     "cz_flow": lambda: viz.draw(cz_flow()),
+    "pauli_flow": lambda: viz.draw(pauli_flow()),
 }
 
 

@@ -10,7 +10,8 @@ figure. Two views exist (V1):
   self-loops. Node positions come from :mod:`qassian.viz.layouts` or are given;
 * an ``mbqc.Pattern`` is drawn as the graph of its ``E`` commands, with its inputs, outputs and
   measurements (S15);
-* an ``mbqc.CVFlow`` is drawn as its open graph by layers, with the correction arrows (S16);
+* an ``mbqc.CVFlow`` is drawn as its open graph by layers, with the correction arrows (S16),
+  and so is an ``mbqc.QubitFlow`` (Q3);
 * an ``mbqc.Circuit`` is drawn as the circuit of its gate-by-gate lowering, on modes ``c0, c1, …`` (S17).
 
 ``steps(pattern)`` gives the step-by-step view of a pattern: the Gaussian graph of the nodes left after
@@ -37,7 +38,7 @@ import numpy.typing as npt
 
 from ..errors import InputError
 from ..ir import Program
-from ..mbqc import Circuit, CVFlow, Graph, Pattern
+from ..mbqc import Circuit, CVFlow, Graph, Pattern, QubitFlow
 from . import layouts
 from .circuit import STYLES, circuit_scene
 from .graph import flow_scene, graph_scene, pattern_scene
@@ -122,7 +123,7 @@ class Drawing:
 
 
 def draw(
-    obj: Program | Circuit | Pattern | CVFlow | Graph | npt.ArrayLike,
+    obj: Program | Circuit | Pattern | CVFlow | QubitFlow | Graph | npt.ArrayLike,
     *,
     style: str = "gates",
     positions: npt.ArrayLike | None = None,
@@ -132,13 +133,13 @@ def draw(
     Parameters
     ----------
     obj
-        An ``ir.Program``, an ``mbqc.Circuit``, an ``mbqc.Pattern``, an ``mbqc.CVFlow``, an ``mbqc.Graph``
-        or an adjacency matrix.
+        An ``ir.Program``, an ``mbqc.Circuit``, an ``mbqc.Pattern``, an ``mbqc.CVFlow``, an ``mbqc.QubitFlow``,
+        an ``mbqc.Graph`` or an adjacency matrix.
     style
         For a program or a circuit: ``"gates"`` or ``"optics"``.
     positions
         For a graph, a pattern or a flow: ``N x 2`` node positions in units (``y`` down), in the
-        order of the nodes (``Pattern.nodes``, ``CVFlow.open_graph.nodes``); by default the spectral
+        order of the nodes (``Pattern.nodes``, ``open_graph.nodes`` of a flow); by default the spectral
         layout of a graph, the columns by distance from the inputs of a pattern, the layers of a flow.
 
     Raises
@@ -156,11 +157,11 @@ def draw(
         raise InputError("style applies to programs, not to graphs, patterns or flows")
     if isinstance(obj, Pattern):
         return Drawing(pattern_scene(obj, positions))
-    if isinstance(obj, CVFlow):
+    if isinstance(obj, (CVFlow, QubitFlow)):
         return Drawing(flow_scene(obj, positions))
     if isinstance(obj, (Graph, np.ndarray, list, tuple)):
         return Drawing(graph_scene(obj, positions))
     raise InputError(
         f"cannot draw a {type(obj).__name__}: give an ir.Program, an mbqc.Circuit, an mbqc.Pattern, an mbqc.CVFlow,"
-        " an mbqc.Graph or an adjacency matrix"
+        " an mbqc.QubitFlow, an mbqc.Graph or an adjacency matrix"
     )
