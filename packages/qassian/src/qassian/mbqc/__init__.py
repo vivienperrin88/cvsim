@@ -43,8 +43,12 @@ Implemented (Q2):
   domains), X, Z and C, validation, standard form, signal shifting, JSON and the lowering to a
   qubit program run by the state-vector and density-matrix backends.
 
-Planned: qubit flows and Pauli preprocessing (Q3–Q4), qubit noise models (Q6) and the GKP encoding
-(Q7).
+Implemented (Q3):
+
+* :mod:`~qassian.mbqc.qubit_flows` -- causal flow, generalised flow and Pauli flow of qubit open graphs
+  (one linear system over GF(2) per layer), the pattern of a flow and the flow of a pattern.
+
+Planned: Pauli preprocessing (Q4), qubit noise models (Q6) and the GKP encoding (Q7).
 """
 
 from __future__ import annotations
@@ -60,7 +64,9 @@ from . import (
     open_graphs,
     patterns,
     precontraction,
+    qubit_flows,
     qubit_patterns,
+    stepping,
     transpilation,
     witnesses,
 )
@@ -71,6 +77,7 @@ from .lowering import pattern_map, to_program
 from .open_graphs import OpenGraph
 from .patterns import E, M, N, Pattern, X, Z, outcome
 from .precontraction import Precontracted, precontract, removable
+from .qubit_flows import QubitFlow, find_qubit_flow, flow_of_pattern, qubit_causal_flow
 from .qubit_patterns import QubitPattern
 from .transpilation import Transpiled, transpile
 
@@ -84,6 +91,7 @@ __all__ = [
     "OpenGraph",
     "Pattern",
     "Precontracted",
+    "QubitFlow",
     "QubitPattern",
     "Transpiled",
     "X",
@@ -92,6 +100,8 @@ __all__ = [
     "check_order",
     "circuits",
     "find_cv_flow",
+    "find_qubit_flow",
+    "flow_of_pattern",
     "flows",
     "gadgets",
     "graph_rules",
@@ -104,8 +114,11 @@ __all__ = [
     "patterns",
     "precontract",
     "precontraction",
+    "qubit_causal_flow",
+    "qubit_flows",
     "qubit_patterns",
     "removable",
+    "stepping",
     "to_program",
     "transpilation",
     "transpile",

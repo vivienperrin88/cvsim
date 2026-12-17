@@ -24,6 +24,7 @@ import math
 
 import numpy as np
 import pytest
+from harness import to_graphix
 from qubit_pattern_cases import random_pattern
 
 from qassian import backends
@@ -34,30 +35,6 @@ from qassian.qubit import StateVector
 from qassian.reference import qubit_dense as dense
 
 pytestmark = pytest.mark.graphix
-
-
-def to_graphix(pattern: QubitPattern):
-    """The same pattern written with graphix's commands, outputs in increasing order."""
-    from graphix import Clifford, Pattern, command
-    from graphix.fundamentals import Plane
-    from graphix.measurements import Measurement
-    from graphix.states import PlanarState
-
-    planes = {"XY": Plane.XY, "YZ": Plane.YZ, "XZ": Plane.XZ}
-    commands = []
-    for c in pattern.commands:
-        if isinstance(c, N):
-            commands.append(command.N(c.node, PlanarState(planes[c.plane], c.angle / math.pi)))
-        elif isinstance(c, E):
-            commands.append(command.E((c.i, c.j)))
-        elif isinstance(c, M):
-            measurement = getattr(Measurement, c.plane)(c.angle / math.pi)
-            commands.append(command.M(c.node, measurement, set(c.s_domain), set(c.t_domain)))
-        elif isinstance(c, C):
-            commands.append(command.C(c.node, Clifford(c.index)))
-        else:
-            commands.append((command.X if isinstance(c, X) else command.Z)(c.node, set(c.domain)))
-    return Pattern(list(pattern.inputs), commands, list(pattern.outputs))
 
 
 def measurement_of(m) -> tuple[str, float]:

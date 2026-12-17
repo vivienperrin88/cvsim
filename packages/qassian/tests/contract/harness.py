@@ -294,3 +294,46 @@ def to_mrmustard(p) -> tuple[list, list]:
             raise AssertionError(name)
     init = [i if i is not None else ["Vacuum", {"num_modes": 1}] for i in init]
     return init, gates
+
+
+# ------------------------------------------------------------------------------- graphix
+def to_graphix(pattern):
+    """A :class:`~qassian.mbqc.QubitPattern` written with graphix's commands, outputs in increasing order."""
+    from graphix import Clifford, Pattern, command
+    from graphix.fundamentals import Plane
+    from graphix.measurements import Measurement
+    from graphix.states import PlanarState
+
+    from qassian.mbqc.qubit_patterns import C, E, M, N, X
+
+    planes = {"XY": Plane.XY, "YZ": Plane.YZ, "XZ": Plane.XZ}
+    commands = []
+    for c in pattern.commands:
+        if isinstance(c, N):
+            commands.append(command.N(c.node, PlanarState(planes[c.plane], c.angle / math.pi)))
+        elif isinstance(c, E):
+            commands.append(command.E((c.i, c.j)))
+        elif isinstance(c, M):
+            measurement = getattr(Measurement, c.plane)(c.angle / math.pi)
+            commands.append(command.M(c.node, measurement, set(c.s_domain), set(c.t_domain)))
+        elif isinstance(c, C):
+            commands.append(command.C(c.node, Clifford(c.index)))
+        else:
+            commands.append((command.X if isinstance(c, X) else command.Z)(c.node, set(c.domain)))
+    return Pattern(list(pattern.inputs), commands, list(pattern.outputs))
+
+
+def graphix_open_graph(og, labels=None):
+    """An :class:`~qassian.mbqc.OpenGraph` for graphix; ``labels`` gives planes or Pauli axes, ``"XY"`` by default."""
+    import networkx as nx
+    from graphix import OpenGraph as GraphixOpenGraph
+    from graphix.fundamentals import Axis, Plane
+
+    names = {"XY": Plane.XY, "YZ": Plane.YZ, "XZ": Plane.XZ, "X": Axis.X, "Y": Axis.Y, "Z": Axis.Z}
+    g = nx.Graph()
+    g.add_nodes_from(og.nodes)
+    g.add_edges_from((og.nodes[a], og.nodes[b]) for a, b, _ in og.graph.edges)
+    measurements = {n: names[(labels or {}).get(n, "XY")] for n in og.measured}
+    return GraphixOpenGraph(
+        graph=g, input_nodes=list(og.inputs), output_nodes=list(og.outputs), measurements=measurements
+    )

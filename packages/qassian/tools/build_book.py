@@ -38,6 +38,7 @@ import numpy as np
 
 from qassian import backends, ir, viz
 from qassian.core import conventions as cv
+from qassian.core import gf2
 from qassian.core import linalg as la
 from qassian.core import units as u
 from qassian.experiments import Sweep, random_circuit, sweep
@@ -55,17 +56,20 @@ from qassian.mbqc import (
     causal_flow,
     check_order,
     find_cv_flow,
+    find_qubit_flow,
     gadgets,
     graph_rules,
     graph_states,
     graphs,
     pattern_map,
     precontract,
+    qubit_causal_flow,
     to_program,
     transpile,
     witnesses,
 )
 from qassian.mbqc import qubit_patterns as qp
+from qassian.mbqc.qubit_flows import QubitFlow
 from qassian.mbqc.stepping import measurement_steps
 from qassian.qubit import DensityMatrix, StateVector, clifford, gates
 from qassian.qubit import channels as qchannels
@@ -407,6 +411,44 @@ def worst_branch(pattern: qp.QubitPattern, inputs: tuple, target: np.ndarray) ->
         assert abs(math.exp(result.log_density) - 2.0**-k) < 1e-12
         worst = max(worst, 1 - abs(np.vdot(target, result.state.vector)))
     return worst
+
+
+def branch_spread(pattern: qp.QubitPattern) -> float:
+    """Distance ``1 − |⟨first|other⟩|`` of the branches of ``pattern`` from the one of outcomes 0, its largest value,
+    with a different input state on each input; every branch must have probability ``2^-k``."""
+    inputs: tuple = ()
+    for k, n in enumerate(pattern.inputs):
+        inputs += (ir.op("qZero", n), ir.op("qRY", n, theta=1.1 - 0.5 * k), ir.op("qRZ", n, theta=0.4 + 0.3 * k))
+    zeros = {f"m{j}": 0 for j in pattern.measured}
+    first = backends.run(qp.to_program(pattern, inputs), outcomes=zeros).state
+    assert isinstance(first, StateVector)
+    return worst_branch(pattern, inputs, first.vector)
+
+
+def g_flow_without_cv_flow() -> OpenGraph:
+    """The seven-node graph of chapter "Qubit flows": a g-flow of two layers, no CV flow."""
+    edges = [(0, 1), (0, 3), (1, 5), (2, 4), (2, 5), (3, 4), (3, 6), (4, 6)]
+    return OpenGraph(graphs.Graph.from_edges(7, edges), inputs=[], outputs=[1, 2, 3])
+
+
+CHAIN_LENGTH, CHAIN_DRAWS = 20, 40
+
+
+def chain_rounds() -> tuple[int, np.ndarray]:
+    """Rounds of a chain of ``CHAIN_LENGTH`` measured nodes: with planes only, and, for each number of general angles
+    (rows) and random placement (columns), with the other nodes measured along ``X``."""
+    og = OpenGraph(graphs.line(CHAIN_LENGTH + 1), inputs=[0], outputs=[CHAIN_LENGTH])
+    planes = find_qubit_flow(og)
+    assert planes is not None
+    rng = np.random.default_rng(316)
+    rounds = np.zeros((CHAIN_LENGTH + 1, CHAIN_DRAWS), dtype=int)
+    for general in range(CHAIN_LENGTH + 1):
+        for k in range(CHAIN_DRAWS):
+            kept = set(rng.choice(CHAIN_LENGTH, size=general, replace=False).tolist())
+            flow = find_qubit_flow(og, {u: "XY" if u in kept else "X" for u in range(CHAIN_LENGTH)})
+            assert flow is not None
+            rounds[general, k] = flow.depth
+    return planes.depth, rounds
 
 
 def pattern_cells(pattern: qp.QubitPattern) -> str:
@@ -802,6 +844,39 @@ def compute_values() -> dict[str, str]:
     keep_z = [k for k in range(24) if clifford.PAULI_IMAGE[k]["Z"][1] == "Z"]
     assert keep_z == [0, 1, 2, 3, 4, 5, 9, 10]
     out["valQPatKeepZ"] = str(len(keep_z))
+    # qubit flows (Q3): Fig. 2 of Browne et al., the CNOT in one round, the two fields, a chain with Pauli measurements
+    a, b, c, d, e, f = range(6)
+    edges = [(a, d), (a, f), (b, d), (b, e), (b, f), (c, e), (c, f)]
+    og = OpenGraph(graphs.Graph.from_edges(6, edges), [a, b, c], [d, e, f])
+    published, found = QubitFlow(og, {a: {d}, b: {e}, c: {d, f}}), find_qubit_flow(og)
+    assert qubit_causal_flow(og) is None and found is not None and (published.depth, found.depth) == (3, 1)
+    assert found.corrections == {a: {e, f}, b: {d, e, f}, c: {d, f}}
+    settings = {a: ("XY", 0.3), b: ("XY", -1.2), c: ("XY", 0.8)}
+    worst = max(branch_spread(g.to_pattern(settings)) for g in (published, found))
+    assert worst < 1e-12
+    out["valQFlowFigTwoPublished"], out["valQFlowFigTwoFound"] = "three", "one"
+    out["valQFlowFigTwoWorst"] = sci(max(worst, 1e-16))
+    cnot_og = qubit_cnot().open_graph()
+    planes, axes = find_qubit_flow(cnot_og), find_qubit_flow(cnot_og, {1: "X", 2: "X"})
+    assert planes is not None and axes is not None and (planes.depth, axes.depth) == (2, 1)
+    cnot_worst = worst_branch(axes.to_pattern(), cnot_input, qubit_dense.apply(phi, qubit_dense.gate("CX"), [0, 1]))
+    assert cnot_worst < 1e-12
+    out["valQFlowCnotWorst"] = sci(max(cnot_worst, 1e-16))
+    hexagon_rank = gf2.rank(hexagon.graph.adjacency.real[np.ix_([0, 2, 4], [1, 3, 5])])
+    assert hexagon_rank == 2 and find_qubit_flow(hexagon) is None
+    out["valQFlowHexagonRank"] = str(hexagon_rank)
+    seven = g_flow_without_cv_flow()
+    seven_flow = find_qubit_flow(seven)
+    assert seven_flow is not None and find_cv_flow(seven) is None
+    assert seven_flow.layers == ((1, 2, 3), (6,), (0, 4, 5))
+    seven_worst = branch_spread(
+        seven_flow.to_pattern({0: ("XY", 0.3), 4: ("XY", -1.2), 5: ("XY", 0.8), 6: ("XY", 2.1)})
+    )
+    assert seven_worst < 1e-12
+    out["valQFlowSevenWorst"], out["valQFlowSevenBranches"] = sci(max(seven_worst, 1e-16)), str(2**4)
+    plane_rounds, rounds = chain_rounds()
+    assert plane_rounds == CHAIN_LENGTH and (rounds[0] == 1).all() and (rounds[-1] == CHAIN_LENGTH).all()
+    out["valQFlowChainLength"], out["valQFlowChainDraws"] = str(CHAIN_LENGTH), str(CHAIN_DRAWS)
     return out
 
 
@@ -869,6 +944,13 @@ def drawings() -> dict[str, str]:
     d = viz.draw(program)
     assert {s.owner for s in d.scene.shapes if s.owner is not None} == set(range(len(program.ops)))
     out["tikz_qubit_pattern.tex"] = d.tikz()
+    seven = find_qubit_flow(g_flow_without_cv_flow())
+    assert seven is not None
+    d = viz.draw(seven)
+    roles = [s.role for s in d.scene.shapes]
+    arrows = sum(len(p - {u}) for u, p in seven.corrections.items())
+    assert roles.count("node") == 7 and roles.count("edge") == 8 and roles.count("correction") == 2 * arrows
+    out["tikz_qubit_flow_seven.tex"] = d.tikz()
     shifted, _ = standard.shift_signals()
     rows = [("written", qubit_wires(QUBIT_THETAS)), ("standard form", standard), ("signals shifted", shifted)]
     body = "\n".join(f"{name} & {pattern_cells(p)} \\\\" for name, p in rows)
@@ -1327,6 +1409,27 @@ def fig_qubits() -> None:
     plt.close(fig)
 
 
+def fig_qubit_flows() -> None:
+    """Rounds of a chain against its number of general angles: planes only, and with Pauli axes (mean and range)."""
+    import matplotlib.pyplot as plt
+
+    planes, rounds = chain_rounds()
+    general = np.arange(len(rounds))
+    fig, ax = plt.subplots(figsize=(4.2, 2.6))
+    ax.plot(general, np.full(len(rounds), planes), color=ORANGE, ls="--")
+    ax.fill_between(general, rounds.min(axis=1), rounds.max(axis=1), color=BLUE, alpha=0.15, lw=0)
+    ax.plot(general, rounds.mean(axis=1), "o-", color=BLUE, ms=3)
+    ax.text(0.5, planes - 1.6, "planes only", color=ORANGE)
+    ax.text(10.5, 5.0, "with Pauli axes", color=BLUE)
+    ax.set_xlabel("nodes with a general angle")
+    ax.set_ylabel("measurement rounds")
+    ax.set_xticks(range(0, CHAIN_LENGTH + 1, 5))
+    ax.set_ylim(0, planes + 1)
+    fig.tight_layout()
+    _save(fig, "qubit_flows")
+    plt.close(fig)
+
+
 def make_figures() -> None:
     _style()
     (BOOK / "figures").mkdir(exist_ok=True)
@@ -1345,6 +1448,7 @@ def make_figures() -> None:
     fig_circuits()
     fig_experiments()
     fig_qubits()
+    fig_qubit_flows()
 
 
 # ------------------------------------------------------------------------------- listings and LaTeX

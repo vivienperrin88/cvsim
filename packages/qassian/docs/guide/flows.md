@@ -165,5 +165,6 @@ assert set(l1) == {2} and abs(l1[2] - 0.5) < 1e-12  # one correction instead of 
   pattern (`flow_to_pattern`); the contract tests compare layers, corrections and the output states
   (`docs/design/equivalence.md`, "S16").
 - **graphix** has causal flow, g-flow and Pauli flow for qubits on unweighted graphs; the contract
-  tests compare its causal flow with qassian's, and confirm with its g-flow the paper's two
-  examples that separate g-flow from CV flow.
+  tests compare its causal flow with qassian's. g-flow and CV flow differ in both directions
+  ([qubit flows](qubit_flows.md)): the hexagon has a CV flow and no g-flow; a graph of seven nodes has a
+  g-flow and no CV flow. The cube with a missing vertex, the paper's example of the second case, has neither.

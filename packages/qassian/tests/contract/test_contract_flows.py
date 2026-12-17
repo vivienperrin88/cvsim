@@ -17,8 +17,9 @@ the line and the hexagon before the tests were written). Compared:
   Gaussian input has fidelity 1 with qassian's run for qlustrix's outcomes (TOL of
   ``test_contract_patterns.py``: 1e-10).
 
-Upstream issues (strict xfails, equivalence.md "Upstream issues found"), both found by running the
-patterns, whose output must stop depending on the outcomes as ``r`` grows:
+Upstream issues (strict xfails, equivalence.md "Upstream issues found"). The first two were found by
+running the patterns, whose output must stop depending on the outcomes as ``r`` grows, the third by
+qassian's check of the flow equations:
 
 * ``find_cvflow`` corrects onto nodes that are both inputs and outputs. An input has no stabiliser,
   so the correction does not complete one. The comparisons use open graphs whose inputs are all
@@ -43,13 +44,13 @@ paper says; the cube without a vertex has neither: the paper's claim that it has
 
 from __future__ import annotations
 
-import itertools
 import math
 
 import numpy as np
 import pytest
 from flow_cases import figure_2, hexagon_with_inputs, proposition_25, proposition_26, random_open_graph
-from harness import from_qlustrix_commands, qlustrix, qlustrix_open_graph
+from harness import from_qlustrix_commands, graphix_open_graph, qlustrix, qlustrix_open_graph
+from qubit_flow_cases import brute_force
 
 from qassian import backends, ir
 from qassian.gaussian import symplectic as sy
@@ -257,20 +258,6 @@ def test_flow_patterns_match_qlustrix(name):
 
 
 # ----------------------------------------------------------------------------- graphix
-def graphix_open_graph(og: OpenGraph):
-    """The unweighted open graph for graphix, every measurement in the XY plane."""
-    import networkx as nx
-    from graphix import OpenGraph as GraphixOpenGraph
-    from graphix import Plane
-
-    g = nx.Graph()
-    g.add_nodes_from(og.nodes)
-    g.add_edges_from((og.nodes[a], og.nodes[b]) for a, b, _ in og.graph.edges)
-    measurements = {n: Plane.XY for n in og.measured}
-    inputs, outputs = list(og.inputs), list(og.outputs)
-    return GraphixOpenGraph(graph=g, input_nodes=inputs, output_nodes=outputs, measurements=measurements)
-
-
 @pytest.mark.graphix
 @pytest.mark.parametrize("seed", range(40))
 def test_causal_flow_matches_graphix(seed):
@@ -287,29 +274,6 @@ def test_causal_flow_matches_graphix(seed):
     assert CVFlow(og, ours.layers, corrections).is_causal
 
 
-def gf2_gflow_exists(og: OpenGraph) -> bool:
-    """Whether some total order satisfies Prop. 10 of Booth and Markham over GF(2): every correction equation has a
-    solution in ``{0, 1}`` (enumerated)."""
-    A = np.asarray(og.graph.adjacency).astype(int)
-    index = {n: k for k, n in enumerate(og.nodes)}
-    for order in itertools.permutations(og.measured):
-        good = True
-        for i in range(len(order)):
-            rows = [index[n] for n in order[: i + 1]]
-            cols = [index[n] for n in og.nodes if n not in order[: i + 1] and n not in og.inputs]
-            target = np.zeros(len(rows), dtype=int)
-            target[-1] = 1
-            if not any(
-                np.array_equal(A[np.ix_(rows, cols)] @ np.array(bits) % 2, target)
-                for bits in itertools.product([0, 1], repeat=len(cols))
-            ):
-                good = False
-                break
-        if good:
-            return True
-    return False
-
-
 @pytest.mark.graphix
 def test_the_papers_examples_of_g_flow_and_cv_flow():
     """Prop. 26: the hexagon has a CV flow but no g-flow (graphix and the brute force agree with the paper). Prop. 25:
@@ -317,7 +281,11 @@ def test_the_papers_examples_of_g_flow_and_cv_flow():
     whose proof corrects the third outer node onto one output whose neighbourhood holds an earlier node."""
     hexagon = proposition_26()
     assert find_cv_flow(hexagon) is not None
-    assert graphix_open_graph(hexagon).to_gflow_or_none() is None and not gf2_gflow_exists(hexagon)
+    assert graphix_open_graph(hexagon).to_gflow_or_none() is None and not brute_force(
+        hexagon, dict.fromkeys(hexagon.measured, "XY")
+    )
     cube = proposition_25()
     assert find_cv_flow(cube) is None
-    assert graphix_open_graph(cube).to_gflow_or_none() is None and not gf2_gflow_exists(cube)
+    assert graphix_open_graph(cube).to_gflow_or_none() is None and not brute_force(
+        cube, dict.fromkeys(cube.measured, "XY")
+    )

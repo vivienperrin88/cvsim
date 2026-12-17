@@ -17,7 +17,7 @@ Parameters of ``M``, ``X`` and ``Z`` may be polynomials of earlier outcomes (dec
 how corrections depend on measurements. qlustrix writes a correction as a domain ``{j: c}``, the
 shift ``−Σ_j c m_j``; here it is the expression itself.
 
-**Standard form** (Danos, Kashefi, Panangaden, "The measurement calculus", quant-ph/0412135, for
+**Standard form** (Danos, Kashefi, Panangaden, "The measurement calculus", arXiv:0704.1263, for
 qubits; the CV rules as in qlustrix's documentation, re-derived here): all ``N``, then all ``E``,
 then all ``M``, then the corrections left on output nodes. Three rewriting rules suffice, written in
 time order (the command on the left happens first):

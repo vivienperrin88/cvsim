@@ -13,6 +13,10 @@ the measurements listed below the graph in time order (CONVENTIONS.md, "Drawings
 A CV flow (S16) is drawn in graphix's style: the layers in columns, the first measured on the left
 and the outputs on the right; the graph's edges dashed; one arrow from each measured node ``j`` to
 each node ``k`` of its correction, labelled with ``c_k`` (the correction is ``X_k(−c_k m_j)``).
+
+A qubit flow (Q3) is drawn the same way, with one arrow from ``u`` to each other node of ``p(u)`` and no
+label on it. The lines below the graph give what arrows cannot: the nodes of each plane or axis, and
+the nodes that belong to their own correction set.
 """
 
 from __future__ import annotations
@@ -25,7 +29,8 @@ import numpy as np
 import numpy.typing as npt
 
 from ..errors import ShapeError
-from ..mbqc import CVFlow, Graph, M, Pattern
+from ..mbqc import CVFlow, Graph, M, Pattern, QubitFlow
+from ..mbqc.qubit_flows import LABELS
 from ..mbqc.stepping import Step
 from . import layouts
 from .circuit import value_text
@@ -37,6 +42,9 @@ NODE_R = 0.22
 LOOP_R = 0.2
 MARGIN = 0.8
 FLOW_GAP = 3.0  # distance between the layers of a flow, in units
+# Every other layer of a qubit flow is lowered by a quarter of a row: an arrow that skips a layer crosses it on a row
+# or half-way between two, so it passes beside the nodes.
+FLOW_STAGGER = layouts.SPACING / 4
 
 
 def weight_text(w: complex | float) -> str:
@@ -103,27 +111,28 @@ def pattern_scene(pattern: Pattern, positions: npt.ArrayLike | None = None) -> S
         positions = layouts.layered(g, [row[n] for n in pattern.inputs])
     xy = _positions(g, positions)
     shapes = _graph_shapes(g, xy, labels)
-    left, bottom = float(xy[:, 0].min()) - NODE_R, float(xy[:, 1].max()) + NODE_R + 0.6
-    measurements = [c for c in pattern.commands if isinstance(c, M)]
-    for k, c in enumerate(measurements):
-        settings = [f"{s}={value_text(getattr(c, name))}" for name, s in _SETTINGS if getattr(c, name) != 0.0]
-        text = f"M{c.node}: " + (", ".join(settings) or "p")
-        shapes.append(Text(left, bottom + 0.4 * k, text, "setting", owner=c.node, anchor="start"))
+    lines: list[tuple[str, int | None]] = []
+    for c in pattern.commands:
+        if isinstance(c, M):
+            settings = [f"{s}={value_text(getattr(c, name))}" for name, s in _SETTINGS if getattr(c, name) != 0.0]
+            lines.append((f"M{c.node}: " + (", ".join(settings) or "p"), c.node))
+    shapes += _lines_below(xy, lines)
     shapes += _ends(xy, row, pattern.inputs, pattern.outputs)
     return _fitted(shapes)
 
 
-def flow_scene(flow: CVFlow, positions: npt.ArrayLike | None = None) -> Scene:
-    """The scene of a CV flow: its open graph by layers, with the correction arrows.
+def flow_scene(flow: CVFlow | QubitFlow, positions: npt.ArrayLike | None = None) -> Scene:
+    """The scene of a CV or qubit flow: its open graph by layers, with the correction arrows.
 
     Parameters
     ----------
     flow
-        A flow from :func:`~qassian.mbqc.find_cv_flow` or built by hand.
+        A flow from :func:`~qassian.mbqc.find_cv_flow` or :func:`~qassian.mbqc.find_qubit_flow`, or built by hand.
     positions
         ``N x 2`` positions of ``flow.open_graph.nodes``, in that order; by default
         :func:`~qassian.viz.layouts.columns` of the layers, the first measured on the left, ``FLOW_GAP``
-        apart so that the labels of the arrows fit.
+        apart so that the labels of the arrows fit; every other layer of a qubit flow is lowered, because its
+        arrows often skip layers.
 
     Raises
     ------
@@ -135,13 +144,21 @@ def flow_scene(flow: CVFlow, positions: npt.ArrayLike | None = None) -> Scene:
     row = {n: k for k, n in enumerate(labels)}
     if positions is None:
         positions = layouts.columns(list(reversed(flow.layers)), labels, FLOW_GAP)
+        if isinstance(flow, QubitFlow):
+            positions[[row[n] for layer in flow.layers[1::2] for n in layer], 1] += FLOW_STAGGER
     xy = _positions(og.graph, positions)
     # dashed edges, weights two thirds along (crossing edges between two layers meet half-way)
     graph_shapes = _graph_shapes(og.graph, xy, labels, along=2 / 3)
     shapes = [replace(s, dashed=True) if isinstance(s, Line) else s for s in graph_shapes]
-    for j, correction in flow.corrections.items():
-        for k, c in correction.items():
-            shapes += _arrow(xy[row[j]], xy[row[k]], weight_text(c), owner=j)
+    if isinstance(flow, CVFlow):
+        for j, correction in flow.corrections.items():
+            for k, c in correction.items():
+                shapes += _arrow(xy[row[j]], xy[row[k]], weight_text(c), owner=j)
+    else:
+        for u, correcting in flow.corrections.items():
+            for v in sorted(correcting - {u}):
+                shapes += _arrow(xy[row[u]], xy[row[v]], None, owner=u)
+        shapes += _lines_below(xy, _qubit_flow_lines(flow))
     shapes += _ends(xy, row, og.inputs, og.outputs)
     return _fitted(shapes)
 
@@ -203,10 +220,10 @@ def _ends(xy: np.ndarray, row: dict[int, int], inputs: tuple[int, ...], outputs:
     return shapes
 
 
-def _arrow(start: np.ndarray, end: np.ndarray, label: str, owner: int) -> list[Shape]:
-    """An arrow from the rim of the node at ``start`` to the rim of the node at ``end``, labelled near its tail.
+def _arrow(start: np.ndarray, end: np.ndarray, label: str | None, owner: int) -> list[Shape]:
+    """An arrow from the rim of the node at ``start`` to the rim of the node at ``end``, with its label, if any.
 
-    The label sits a quarter of the way along, on the side opposite to the edge weights: the arrows
+    The label sits near the tail, a quarter of the way along, on the side opposite to the edge weights: the arrows
     leaving one node fan out there, before they cross the arrows of other nodes.
     """
     (x1, y1), (x2, y2) = start, end
@@ -219,15 +236,28 @@ def _arrow(start: np.ndarray, end: np.ndarray, label: str, owner: int) -> list[S
     base = (tip[0] - head * ux, tip[1] - head * uy)
     wing = (-uy * half, ux * half)
     lx, ly = x1 + (x2 - x1) / 4 + 0.16 * uy, y1 + (y2 - y1) / 4 - 0.16 * ux
-    return [
+    arrow: list[Shape] = [
         Line(tail[0], tail[1], base[0], base[1], "correction", owner=owner),
         Polygon(
             (tip, (base[0] + wing[0], base[1] + wing[1]), (base[0] - wing[0], base[1] - wing[1])),
             "correction",
             owner=owner,
         ),
-        Text(float(lx), float(ly), label, "correction", owner=owner),
     ]
+    return arrow if label is None else [*arrow, Text(float(lx), float(ly), label, "correction", owner=owner)]
+
+
+def _qubit_flow_lines(flow: QubitFlow) -> list[tuple[str, int | None]]:
+    """The nodes of each plane or axis, then those in their own correction set."""
+    groups = [(label, [u for u in flow.corrections if flow.labels[u] == label]) for label in LABELS]
+    groups.append(("in their own set", [u for u, correcting in flow.corrections.items() if u in correcting]))
+    return [(f"{name}: " + ", ".join(str(u) for u in nodes), None) for name, nodes in groups if nodes]
+
+
+def _lines_below(xy: np.ndarray, lines: list[tuple[str, int | None]]) -> list[Shape]:
+    """Lines of text under the graph, ``(text, the node it belongs to)``."""
+    left, top = float(xy[:, 0].min()) - NODE_R, float(xy[:, 1].max()) + NODE_R + 0.6
+    return [Text(left, top + 0.4 * k, text, "setting", owner=n, anchor="start") for k, (text, n) in enumerate(lines)]
 
 
 _SETTINGS = (("alpha", "α"), ("beta", "β"), ("gamma", "γ"))

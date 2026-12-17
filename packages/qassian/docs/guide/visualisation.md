@@ -53,7 +53,10 @@ than its nearest input, so a wire or a chain reads from left to right.
 measured on the left and the outputs on the right (`viz.layouts.columns`), the graph's edges dashed
 with their weights two thirds along, and one orange arrow from each measured node $j$ to each node $k$
 of its correction, labelled with $c_k$ near its tail: the correction is $X_k(-c_k m_j)$. The text
-rendering lists the corrections as `j → k: c`.
+rendering lists the corrections as `j → k: c`. A [qubit flow](qubit_flows.md) is drawn the same way, with
+plain arrows from $u$ to the other nodes of $p(u)$, every other layer lowered so that an arrow that skips
+a layer passes beside its nodes. Lines below the graph give the nodes of each plane or axis and those
+that belong to their own correction set.
 
 **Step by step.** `viz.steps(pattern)` follows a Gaussian pattern through its measurements. The
 state of the nodes not yet measured stays pure, so each step is the graph view of its Gaussian graph
@@ -159,6 +162,18 @@ assert flow.text().splitlines()[-1] == "corrections: 0 → 2: 0.769, 1 → 3: 0.
 ```
 
 ![The flow of the CZ-gadget graph](images/cz_flow.svg)
+
+A Pauli flow: nodes 1 and 2 are measured along $X$, node 4 in the $YZ$ plane.
+
+```python
+from qassian.mbqc import find_qubit_flow
+
+og = OpenGraph(Graph.from_edges(5, [(0, 1), (1, 2), (2, 3), (3, 4)]), inputs=[0], outputs=[3])
+drawing = viz.draw(find_qubit_flow(og, {1: "X", 2: "X", 4: "YZ"}))
+assert drawing.text().splitlines()[-1] == "corrections: 0 → 1, 0 → 3, 1 → 2, 2 → 3"
+```
+
+![A Pauli flow](images/pauli_flow.svg)
 
 A chain of two steps, measured one node at a time: three frames, in a page that parses as XML.
 

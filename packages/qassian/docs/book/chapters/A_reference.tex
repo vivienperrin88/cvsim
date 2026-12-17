@@ -45,6 +45,7 @@ Module & Main names \\
   \code{logdet_pd}, \code{expm}, \code{polar}, \code{qr}); \code{symplectic_eigenvalues},
   \code{williamson}, \code{takagi}, \code{bloch_messiah}, \code{degenerate_groups},
   \code{nearest_physical_covariance}; \code{timed} \\
+\code{core.gf2} & \code{rank}, \code{null_space}, \code{solve} over $\mathbb Z_2$ \\
 \code{core.hafnian} & \code{permanent}, \code{hafnian}, \code{loop_hafnian}, \code{torontonian} \\
 \code{core.units} & \code{NM}, \code{MM}, \code{FS}, \code{MHZ}, \dots; \code{angular_frequency},
   \code{angular_bandwidth}, \code{attenuation_from_db_per_cm}, \code{amplitude_sigma_from_fwhm} \\
@@ -170,6 +171,8 @@ changing the grid renumbers the runs and changes their streams (\cref{sec:seeds}
 graphix's \code{Clifford.measure} is $C^\dagger P C$ (\cref{sec:qubit-pitfalls}).
 \item Qubit pattern inputs start in $|+\rangle$; \code{X(j)} with an empty domain does nothing; signal
 shifting renames the outcomes (\cref{sec:qpat-pitfalls}).
+\item Qubit flow labels are not read from the angles; a g-flow does not give a CV flow, nor the reverse
+(\cref{sec:qflow-pitfalls}).
 \item The step view shows the Gaussian graphs, which do not depend on the outcomes; $\beta$ must be a
 number, so shift the signals first (\cref{sec:steps}).
 \end{enumerate}

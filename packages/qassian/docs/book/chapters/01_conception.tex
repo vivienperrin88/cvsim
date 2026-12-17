@@ -85,8 +85,8 @@ heterodyne measurements, photon statistics of Gaussian states.
 three planes, the 24 single-qubit Cliffords and their tables, Kraus channels (\cref{ch:qubits}).
 \item[Layer 2, \code{mbqc}] Weighted graphs, finitely squeezed cluster states, the Gaussian graph
 of a pure state, graph rules and entanglement witnesses (\cref{ch:graphs}); measurement patterns,
-their standard form and their ideal lowering to programs (\cref{ch:patterns}); qubit patterns, their standard form, signal shifting and lowering to qubit programs (\cref{ch:qubit-patterns}); CV flow, which derives
-the corrections and the measurement order from an open graph (\cref{ch:flows}); logical circuits,
+their standard form and their ideal lowering to programs (\cref{ch:patterns}); qubit patterns, their standard form, signal shifting and lowering to qubit programs (\cref{ch:qubit-patterns}); CV and qubit flows, which derive
+the corrections and the measurement order from an open graph (\cref{ch:flows,ch:qubit-flows}); logical circuits,
 their transpilation, the exact map of a pattern and pre-contraction (\cref{ch:circuits}); the
 Gaussian graph after each measurement of a pattern (\cref{sec:steps}).
 \item[Layer 3, \code{hardware}] Component models that produce states and ledgers: the joint
@@ -125,7 +125,7 @@ run on three independent engines.
   \node[done] (circuit) at (3.1,1.6) {logical circuit\\[-1pt]\footnotesize gates (S17)};
   \node[done] (graph) at (0,0) {graph state\\[-1pt]\footnotesize \code{mbqc}, S14};
   \node[done] (pattern) at (3.1,0) {pattern\\[-1pt]\footnotesize N, E, M, X, Z (S15)};
-  \node[done] (cvflow) at (1.55,-1.05) {CV flow\\[-1pt]\footnotesize corrections (S16)};
+  \node[done] (cvflow) at (1.55,-1.05) {flow\\[-1pt]\footnotesize S16, Q3};
   \node[todo] (compiler) at (6.1,0) {compiler\\[-1pt]\footnotesize passes, target};
   \node[done] (program) at (9.6,0) {\code{ir.Program}\\[-1pt]\footnotesize ops, modes, JSON};
   \node[done] (hardware) at (0,-2) {hardware models\\[-1pt]\footnotesize pump, crystal, cavity};
@@ -154,7 +154,7 @@ run on three independent engines.
 \caption{From a description to a result. Solid: implemented. Dashed: planned
 (\cref{ch:roadmap}). Today a program is written by hand with \code{ir.op} or lowered from a
 pattern without a target (decision D20); a pattern is written by hand, transpiled from a logical
-circuit, or derived from an open graph by its CV flow, which gives the measurement order and the
+circuit, or derived from an open graph by its flow, which gives the measurement order and the
 corrections; the hardware models are called directly.}
 \label{fig:flow}
 \end{figure}
