@@ -57,7 +57,7 @@ from ..qubit.gates import PLANES
 from .graphs import Graph
 from .lowering import mode_name
 from .open_graphs import OpenGraph
-from .patterns import outcome, read_json, read_pattern, split_command
+from .patterns import check_commands, outcome, read_json, read_pattern, split_command
 
 __all__ = ["SCHEMA", "C", "E", "M", "N", "QubitPattern", "X", "Z", "to_program"]
 
@@ -210,34 +210,15 @@ class QubitPattern:
         self._validate()
 
     def _validate(self) -> None:
-        if len(set(self.inputs)) != len(self.inputs):
-            raise InputError(f"inputs must be distinct, got {list(self.inputs)}")
-        live = set(self.inputs)
-        prepared = set(self.inputs)
-        measured: list[int] = []
-        for k, c in enumerate(self.commands):
-            if not isinstance(c, (N, E, M, X, Z, C)):
-                raise InputError(f"command {k} is not N, E, M, X, Z or C: {c!r}")
-            where = f"command {k} ({type(c).__name__})"
-            if isinstance(c, N):
-                if c.node in prepared:
-                    raise InputError(f"{where}: node {c.node} is an input or already prepared")
-                prepared.add(c.node)
-                live.add(c.node)
-                continue
-            for n in (c.i, c.j) if isinstance(c, E) else (c.node,):
-                if n not in live:
-                    state = "measured" if n in measured else "not prepared"
-                    raise InputError(f"{where} acts on node {n}, which is {state}")
+        def unknown_source(c: Command, measured: Sequence[int]) -> str | None:
             for domain in _domains(c):
-                missing = sorted(domain - set(measured))
-                if missing:
-                    raise InputError(f"{where} depends on node(s) {missing}, which no earlier measurement gives")
-            if isinstance(c, M):
-                live.discard(c.node)
-                measured.append(c.node)
-        object.__setattr__(self, "measured", tuple(measured))
-        object.__setattr__(self, "outputs", tuple(sorted(live)))
+                if missing := sorted(domain - set(measured)):
+                    return f"depends on node(s) {missing}, which no earlier measurement gives"
+            return None
+
+        measured, outputs = check_commands(self.commands, self.inputs, _COMMANDS, unknown_source)
+        object.__setattr__(self, "measured", measured)
+        object.__setattr__(self, "outputs", outputs)
 
     # ------------------------------------------------------------------------- views
     @property

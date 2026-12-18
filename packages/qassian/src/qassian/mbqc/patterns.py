@@ -199,36 +199,15 @@ class Pattern:
         self._validate()
 
     def _validate(self) -> None:
-        if len(set(self.inputs)) != len(self.inputs):
-            raise InputError(f"inputs must be distinct, got {list(self.inputs)}")
-        live = set(self.inputs)
-        prepared = set(self.inputs)
-        measured: list[int] = []
-        for k, c in enumerate(self.commands):
-            if not isinstance(c, (N, E, M, X, Z)):
-                raise InputError(f"command {k} is not N, E, M, X or Z: {c!r}")
-            where = f"command {k} ({type(c).__name__})"
-            if isinstance(c, N):
-                if c.node in prepared:
-                    raise InputError(f"{where}: node {c.node} is an input or already prepared")
-                prepared.add(c.node)
-                live.add(c.node)
-                continue
-            nodes = (c.i, c.j) if isinstance(c, E) else (c.node,)
-            for n in nodes:
-                if n not in live:
-                    state = "measured" if n in measured else "not prepared"
-                    raise InputError(f"{where} acts on node {n}, which is {state}")
-            for v in _parameters(c):
-                for r in _refs(v):
-                    source = _measured_node(r)
-                    if source is None or source not in measured:
-                        raise InputError(f"{where} refers to outcome {r}, which no earlier measurement gives")
-            if isinstance(c, M):
-                live.discard(c.node)
-                measured.append(c.node)
-        object.__setattr__(self, "measured", tuple(measured))
-        object.__setattr__(self, "outputs", tuple(sorted(live)))
+        def unknown_source(c: Command, measured: Sequence[int]) -> str | None:
+            for r in (r for v in _parameters(c) for r in _refs(v)):
+                if _measured_node(r) not in measured:
+                    return f"refers to outcome {r}, which no earlier measurement gives"
+            return None
+
+        measured, outputs = check_commands(self.commands, self.inputs, _COMMANDS, unknown_source)
+        object.__setattr__(self, "measured", measured)
+        object.__setattr__(self, "outputs", outputs)
 
     # ------------------------------------------------------------------------- views
     @property
@@ -454,6 +433,60 @@ def _decode(data: dict[str, Any]) -> Command:
 
 
 # ----------------------------------------------------------------------------- reading JSON (also for qubit patterns)
+def check_commands(
+    commands: Sequence[Any],
+    inputs: Sequence[int],
+    known: Mapping[str, Any],
+    unknown_source: Callable[[Any, Sequence[int]], str | None],
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """The measured nodes in time order and the sorted outputs of a pattern that can run.
+
+    Shared by the CV and the qubit patterns.
+
+    Parameters
+    ----------
+    commands, inputs
+        The pattern.
+    known
+        ``{name: class}`` of its commands; ``N`` prepares, ``E`` has nodes ``i`` and ``j``, ``M`` measures.
+    unknown_source
+        ``unknown_source(command, measured)``: what is wrong with the outcomes ``command`` depends on when
+        only the nodes ``measured`` are known, or ``None``.
+
+    Raises
+    ------
+    InputError
+        An input is repeated, a node is prepared twice or used before its preparation or after its
+        measurement, or a command depends on an outcome not known yet.
+    """
+    if len(set(inputs)) != len(inputs):
+        raise InputError(f"inputs must be distinct, got {list(inputs)}")
+    live = set(inputs)
+    prepared = set(inputs)
+    measured: list[int] = []
+    for k, c in enumerate(commands):
+        if type(c) not in known.values():
+            *names, last = known
+            raise InputError(f"command {k} is not {', '.join(names)} or {last}: {c!r}")
+        where = f"command {k} ({type(c).__name__})"
+        if isinstance(c, known["N"]):
+            if c.node in prepared:
+                raise InputError(f"{where}: node {c.node} is an input or already prepared")
+            prepared.add(c.node)
+            live.add(c.node)
+            continue
+        for n in (c.i, c.j) if isinstance(c, known["E"]) else (c.node,):
+            if n not in live:
+                state = "measured" if n in measured else "not prepared"
+                raise InputError(f"{where} acts on node {n}, which is {state}")
+        if problem := unknown_source(c, measured):
+            raise InputError(f"{where} {problem}")
+        if isinstance(c, known["M"]):
+            live.discard(c.node)
+            measured.append(c.node)
+    return tuple(measured), tuple(sorted(live))
+
+
 def read_pattern[T](data: object, schema: str, decode: Callable[[Any], Any], make: Callable[..., T]) -> T:
     """``make(commands, inputs)`` from pattern data of ``schema``, each command read by ``decode``.
 
