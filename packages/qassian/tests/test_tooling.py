@@ -1,6 +1,7 @@
 """The project's own tooling: version, licence, workspace wiring, test documentation."""
 
 import ast
+import importlib.util
 import os
 import re
 import subprocess
@@ -155,3 +156,37 @@ def test_every_tolerance_is_explicit():
             sources[f"{page.relative_to(root)}[{k}]"] = block
     found = {where: lines for where, text in sources.items() if (lines := _hidden_tolerances(text))}
     assert found == {}
+
+
+def test_notebook_runner_starts_a_silent_kernel_twice(monkeypatch):
+    """When the kernel never answers, run_notebooks.py starts it a second time and no more; the failure of a cell
+    is raised at once."""
+    spec = importlib.util.spec_from_file_location("run_notebooks", Path(REPO_ROOT) / "tools" / "run_notebooks.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+
+    def starts(*failures: Exception | None) -> int:
+        """The number of kernels started when the successive starts end with ``failures``."""
+        pending = list(failures)
+
+        class Client:
+            def __init__(self, nb, **options):
+                pass
+
+            def execute(self):
+                failure = pending.pop(0)
+                if failure is not None:
+                    raise failure
+
+        monkeypatch.setattr(runner, "NotebookClient", Client)
+        try:
+            runner.execute(None, 10)
+        except RuntimeError as exc:
+            assert exc is failures[len(failures) - len(pending) - 1]
+        return len(failures) - len(pending)
+
+    silent = RuntimeError("Kernel didn't respond in 60 seconds")
+    assert starts(None, None) == 1
+    assert starts(silent, None, None) == 2
+    assert starts(silent, silent, None) == 2
+    assert starts(RuntimeError("a cell failed"), None) == 1
