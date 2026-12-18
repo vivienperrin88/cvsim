@@ -79,10 +79,10 @@ class VacuumOnly:
 
 class TestRegistry:
     def test_built_in_backends_in_order_of_priority(self):
-        """gaussian, then qttlind when installed, then fock, then the qubit backends; available() gives each one's
+        """gaussian, then qttlind when installed, then fock, then the three qubit backends; available() gives each one's
         capabilities."""
         modes = ("gaussian", "qttlind", "fock") if HAVE_QTTLIND else ("gaussian", "fock")
-        assert registered() == (*modes, "statevector", "density_matrix")
+        assert registered() == (*modes, "statevector", "density_matrix", "stabilizer")
         caps = available()
         assert list(caps) == list(registered())
         assert "Kerr" in caps["fock"].operations and "Kerr" not in caps["gaussian"].operations
@@ -102,7 +102,7 @@ class TestRegistry:
         env = {**os.environ, "PYTHONPATH": str(SRC) + os.pathsep + os.environ.get("PYTHONPATH", "")}
         res = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, check=False)
         assert res.returncode == 0, res.stderr
-        registry = "('gaussian', 'fock', 'statevector', 'density_matrix')"
+        registry = "('gaussian', 'fock', 'statevector', 'density_matrix', 'stabilizer')"
         assert res.stdout.split("\n")[:2] == [registry, "gaussian[qassian]"]
 
     def test_choice_follows_priority_and_capabilities(self):
