@@ -27,6 +27,8 @@ experiments
 qubits
 qubit_patterns
 qubit_flows
+stabilizer
+pauli_removal
 visualisation
 photon_counting
 sources

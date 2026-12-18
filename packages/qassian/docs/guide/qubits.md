@@ -43,8 +43,9 @@ with probability $\gamma$).
   the Pauli when the power is odd), `qKraus`, `qDepolarizing`, `qDephasing`, `qAmplitudeDamping`,
   `qMeasure(plane, angle)`). A program holds qubit operations or mode operations, never both. Every
   qubit starts in $|0\rangle$; a measurement consumes its qubit.
-- **Backends**: `"statevector"` (up to 20 qubits held at once, no channels) and `"density_matrix"` (up to 10 qubits,
-  with channels). `backends.run` picks the state vector when it can, the density matrix otherwise.
+- **Backends**: `"statevector"` (up to 20 qubits held at once, no channels), `"density_matrix"` (up to 10,
+  with channels) and `"stabilizer"` (any number, Clifford programs only:
+  [stabiliser states](stabilizer.md)). `backends.run` takes the first that can run the program, in this order.
   Feed-forward works as for modes: a measurement's label gives its bit, and rotation and measurement
   angles may depend on earlier bits.
 
@@ -118,7 +119,7 @@ is on the [qubit patterns](qubit_patterns.md) page.
   graphix's by a phase; `StateVector.isclose` compares up to a global phase.
 - **graphix's `Clifford.measure(P)` is $C^\dagger P C$**, the image under the inverse; qassian's
   `PAULI_IMAGE` is $C P C^\dagger$.
-- **Preparing a qubit again** traces it out on the density matrix; the state vector refuses it when the
+- **Preparing a qubit again** traces it out on the density matrix; the two others refuse it when the
   qubit is entangled with the others (the result would not be pure).
 - **Post-selection.** An outcome of probability zero (below $10^{-14}$) cannot be post-selected.
 
