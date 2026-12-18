@@ -43,7 +43,7 @@ with probability $\gamma$).
   the Pauli when the power is odd), `qKraus`, `qDepolarizing`, `qDephasing`, `qAmplitudeDamping`,
   `qMeasure(plane, angle)`). A program holds qubit operations or mode operations, never both. Every
   qubit starts in $|0\rangle$; a measurement consumes its qubit.
-- **Backends**: `"statevector"` (up to 20 qubits, no channels) and `"density_matrix"` (up to 10 qubits,
+- **Backends**: `"statevector"` (up to 20 qubits held at once, no channels) and `"density_matrix"` (up to 10 qubits,
   with channels). `backends.run` picks the state vector when it can, the density matrix otherwise.
   Feed-forward works as for modes: a measurement's label gives its bit, and rotation and measurement
   angles may depend on earlier bits.

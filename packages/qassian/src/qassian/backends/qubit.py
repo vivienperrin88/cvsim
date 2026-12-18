@@ -8,7 +8,9 @@ They run the IR operations whose names start with ``q`` (:data:`qassian.ir.SPECS
 * :class:`DensityMatrixBackend` (``"density_matrix"``): the same, plus the channels ``qKraus``,
   ``qDepolarizing``, ``qDephasing`` and ``qAmplitudeDamping``.
 
-Every qubit starts in ``|0⟩``. A measurement ``qMeasure(plane, angle)`` reports 0 for the eigenvalue
+Every qubit starts in ``|0⟩``. It joins the state when an operation first uses it (the qubits that no
+operation uses join at the end), so that the memory follows the number of qubits held at once and not
+the size of the register. A measurement ``qMeasure(plane, angle)`` reports 0 for the eigenvalue
 ``+1`` of ``cos α A + sin α B`` and 1 for ``−1`` (:mod:`qassian.qubit.gates`), with its probability as
 the density, and consumes its qubit; preparing a qubit again first removes it: the density matrix
 traces it out, the state vector requires it to be in a product state with the others (otherwise the
@@ -54,6 +56,7 @@ _FIXED = {
     "qCX": gates.CX,
     "qSWAP": gates.SWAP,
 }
+_ZERO = np.array([1, 0], dtype=complex)
 _ROTATIONS = {"qRX": gates.rx, "qRY": gates.ry, "qRZ": gates.rz}
 
 State = StateVector | DensityMatrix
@@ -107,7 +110,7 @@ def prepared_state(o: Op) -> np.ndarray:
         ``qZero``, ``qPlus`` or ``qPlanar``.
     """
     if o.name == "qZero":
-        return np.array([1, 0], dtype=complex)
+        return _ZERO
     if o.name == "qPlus":
         return gates.plane_state("XY", 0.0)
     return gates.plane_state(o.params["plane"], o.params["angle"])
@@ -122,7 +125,8 @@ class _QubitBackend:
 
     @property
     def capabilities(self) -> Capabilities:
-        """The qubit operations it runs; ``qMeasure`` can be sampled; feed-forward; at most ``max_qubits`` qubits."""
+        """The qubit operations it runs; ``qMeasure`` can be sampled; feed-forward; holds at most ``max_qubits``
+        qubits at once."""
         return Capabilities(frozenset(self._operations), sampled=frozenset(_MEASURE), max_modes=self.max_qubits)
 
     def check(self, program: Program, outcomes: OutcomePolicy = None) -> None:
@@ -144,9 +148,6 @@ class _QubitBackend:
                     channels.check_kraus(o.params["kraus"])
                 except InputError as err:
                     raise InputError(f"operation {k} (qKraus): {err}") from err
-
-    def _zero(self, n: int) -> State:  # pragma: no cover - overridden
-        raise NotImplementedError
 
     def _channel(self, state: State, o: Op, local: list[int]) -> State:  # pragma: no cover - overridden
         raise NotImplementedError
@@ -175,8 +176,9 @@ class _QubitBackend:
         program = with_outcomes(program, outcomes)
         self.check(program)
         require_rng(program, rng)
-        state: State | None = self._zero(program.num_modes)
-        live = list(range(program.num_modes))  # register qubits held by `state`, in its order (sorted)
+        state: State | None = None
+        live: list[int] = []  # register qubits held by `state`, in its order (sorted)
+        unused = set(range(program.num_modes))  # still in |0⟩, not in `state`
         records: list[Outcome] = []
         values: dict[Ref, float] = {}
         for k, o in enumerate(program.ops):
@@ -186,11 +188,12 @@ class _QubitBackend:
                 if q in live:
                     state = None if len(live) == 1 else self._remove(state, live.index(q), k)  # type: ignore[arg-type]
                     live.remove(q)
-                position = sum(x < q for x in live)
-                new = prepared_state(o)
-                state = self._single(new) if state is None else state.insert(position, new)
-                live.insert(position, q)
+                state = self._add(state, live, q, prepared_state(o))
+                unused.discard(q)
                 continue
+            for m in sorted(unused.intersection(o.modes)):
+                state = self._add(state, live, m, _ZERO)
+                unused.discard(m)
             assert state is not None  # a measured qubit is only used again after a preparation (IR check)
             local = [live.index(m) for m in o.modes]
             if o.kind == "gate":
@@ -203,9 +206,17 @@ class _QubitBackend:
                 records.append(Outcome(k, o.name, o.modes, bit, probability, given, o.label))
                 values.update(labelled_values(o, bit))
                 live.remove(q)
+        for m in sorted(unused):
+            state = self._add(state, live, m, _ZERO)
         if state is None:
             return Result(None, (), tuple(records), self.name)
         return Result(state, tuple(live), tuple(records), self.name)
+
+    def _add(self, state: State | None, live: list[int], q: int, vector: np.ndarray) -> State:
+        """``state`` with register qubit ``q`` in ``vector``; ``q`` joins ``live`` at its place."""
+        position = sum(x < q for x in live)
+        live.insert(position, q)
+        return self._single(vector) if state is None else state.insert(position, vector)
 
     def _single(self, vector: np.ndarray) -> State:  # pragma: no cover - overridden
         raise NotImplementedError
@@ -231,14 +242,11 @@ class _QubitBackend:
 
 
 class StateVectorBackend(_QubitBackend):
-    """Pure states of up to 20 qubits (``2^20`` amplitudes); no channels."""
+    """Pure states of up to 20 qubits held at once (``2^20`` amplitudes); no channels."""
 
     name = "statevector"
     max_qubits = 20
     _operations = _PREPARE + _GATES + _MEASURE
-
-    def _zero(self, n: int) -> StateVector:
-        return StateVector.zero(n)
 
     def _single(self, vector: np.ndarray) -> StateVector:
         return StateVector(vector)
@@ -261,14 +269,11 @@ class StateVectorBackend(_QubitBackend):
 
 
 class DensityMatrixBackend(_QubitBackend):
-    """Mixed states of up to 10 qubits (``2^20`` entries), with the qubit channels."""
+    """Mixed states of up to 10 qubits held at once (``2^20`` entries), with the qubit channels."""
 
     name = "density_matrix"
     max_qubits = 10
     _operations = _PREPARE + _GATES + _CHANNELS + _MEASURE
-
-    def _zero(self, n: int) -> DensityMatrix:
-        return DensityMatrix.zero(n)
 
     def _single(self, vector: np.ndarray) -> DensityMatrix:
         return StateVector(vector).density_matrix()

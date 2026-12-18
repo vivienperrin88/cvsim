@@ -165,7 +165,7 @@ class TestCapabilities:
         feed-forward, an operation, or a measurement to sample."""
         caps = Capabilities(frozenset({"S", "Homodyne"}), sampled=frozenset(), feedforward=False, max_modes=2)
         assert caps.missing(Program(2) >> op("S", 0, r=0.1) >> op("Homodyne", 1, outcome=0.0)) is None
-        assert caps.missing(Program(3)) == "run 3 modes (at most 2)"
+        assert caps.missing(Program(3)) == "hold 3 modes at once (at most 2)"
         assert caps.missing(Program(1) >> op("R", 0, theta=0.1)).startswith("run operation 0 (R)")
         assert caps.missing(Program(1) >> op("Homodyne", 0)) == "sample operation 0 (Homodyne): give its outcome"
         ff = Program(2) >> op("Homodyne", 0, outcome=0.0, label="m") >> op("S", 1, r=0.1 * ref("m"))

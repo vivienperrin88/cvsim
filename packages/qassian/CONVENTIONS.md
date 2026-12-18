@@ -246,7 +246,8 @@ decision D20:
   probability as the density; its label gives the bit to expressions. Preparing a live qubit again
   traces it out (density matrix) or requires it to be in a product state (state vector). A
   post-selected outcome of probability below `1e-14` raises `InputError`. Backends `statevector` (≤ 20
-  qubits, no channels, priority 40) and `density_matrix` (≤ 10 qubits, priority 50).
+  qubits, no channels, priority 40) and `density_matrix` (≤ 10 qubits, priority 50). The limits count the
+  qubits held at once: a qubit joins the state when first used and leaves it when measured.
 * **Conditional Paulis.** `qX`, `qY`, `qZ` take an integer `power` (default 1) that may depend on outcomes:
   the Pauli when it is odd, the identity when even, exactly (no global phase); the correction `X^s` is
   `qX(power=s)`, and a sum of bits needs no parity.

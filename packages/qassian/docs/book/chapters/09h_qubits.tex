@@ -180,7 +180,7 @@ operators), \code{qDepolarizing}, \code{qDephasing}, \code{qAmplitudeDamping}; a
 \code{qMeasure(plane, angle)}, whose angle may depend on outcomes. Each registry entry records the
 register it acts on, and a program holds qubit operations or mode operations, never both.
 
-Two backends run them, registered after the CV ones: \code{"statevector"} (at most 20 qubits, $2^{20}$
+Two backends run them, registered after the CV ones: \code{"statevector"} (at most 20 qubits held at once, $2^{20}$
 amplitudes, 16~MB; no channels) and \code{"density_matrix"} (at most 10 qubits, $2^{20}$ entries; with
 channels). \code{run} picks the state vector when it can. Every qubit starts in $|0\rangle$. A
 measurement reports 0 or 1 with its probability as the density and consumes its qubit; its label gives

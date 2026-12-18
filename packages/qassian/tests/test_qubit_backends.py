@@ -21,6 +21,7 @@ import numpy as np
 import pytest
 
 from qassian import backends, ir
+from qassian.backends.base import most_live_modes
 from qassian.errors import InputError, ShapeError
 from qassian.ir import op, ref
 from qassian.qubit import DensityMatrix, StateVector, clifford, gates
@@ -340,3 +341,33 @@ def test_selection_and_errors():
     assert done.state is None and done.modes == () and done.outcome("m").value == 0
     zero_branch = backends.run(ir.Program(2, [op("qPlus", 0), op("qMeasure", 0, label="a")]), outcomes="zero")
     assert zero_branch.outcome("a").postselected and abs(zero_branch.outcome("a").density - 1) < TOL
+
+
+# ----------------------------------------------------------------------------- memory
+def chain(n: int, outcomes: dict[int, int]) -> ir.Program:
+    """A cluster chain measured in X node by node, each node prepared just before it is needed."""
+    ops = [op("qPlus", 0)]
+    for k in range(n - 1):
+        ops += [op("qPlus", k + 1), op("qCZ", (k, k + 1)), op("qMeasure", k, outcome=outcomes.get(k, 0))]
+    return ir.Program(n, ops)
+
+
+def test_qubits_join_when_first_used():
+    """A chain of 60 qubits with two held at once runs. Each X measurement with outcome m applies X^m H to the
+    wire, so 59 of them with outcomes 0 give H|+⟩ = |0⟩, and one outcome 1 in the last gives X|0⟩ = |1⟩."""
+    assert most_live_modes(chain(60, {})) == 2
+    assert backends.run(chain(60, {}), "statevector").state.isclose(StateVector([1, 0]), atol=TOL)
+    assert backends.run(chain(60, {58: 1}), "statevector").state.isclose(StateVector([0, 1]), atol=TOL)
+    noisy = chain(60, {}) >> op("qDephasing", 59, p=0.2)
+    assert np.allclose(backends.run(noisy).state.matrix, np.diag([1.0, 0.0]), rtol=0, atol=TOL)
+
+
+def test_most_live_modes():
+    """A mode counts from its first use to its measurement, again after a new preparation, and at the end when
+    nothing used it."""
+    assert most_live_modes(ir.Program(3)) == 3
+    assert most_live_modes(ir.Program(3, [op("qMeasure", 0), op("qCZ", (1, 2))])) == 2
+    assert most_live_modes(ir.Program(2, [op("qMeasure", 0), op("qPlus", 0)])) == 2
+    unused = backends.run(ir.Program(3, [op("qX", 1)]), "statevector")
+    assert unused.modes == (0, 1, 2)
+    assert unused.state.isclose(StateVector(np.eye(8)[0b010]), atol=TOL)

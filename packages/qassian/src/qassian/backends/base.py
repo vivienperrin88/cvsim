@@ -64,7 +64,7 @@ class Capabilities:
     feedforward
         Whether it evaluates parameters that depend on earlier outcomes.
     max_modes
-        Largest register it accepts (``None``: no limit of its own).
+        The most modes it can hold at once (:func:`most_live_modes`; ``None``: no limit of its own).
     """
 
     operations: frozenset[str]
@@ -81,8 +81,8 @@ class Capabilities:
         program
             The program.
         """
-        if self.max_modes is not None and program.num_modes > self.max_modes:
-            return f"run {program.num_modes} modes (at most {self.max_modes})"
+        if self.max_modes is not None and (held := most_live_modes(program)) > self.max_modes:
+            return f"hold {held} modes at once (at most {self.max_modes})"
         if program.has_feedforward and not self.feedforward:
             return "run feed-forward"
         for k, o in enumerate(program.ops):
@@ -91,6 +91,30 @@ class Capabilities:
             if o.kind == "measure" and o.params.get("outcome") is None and o.name not in self.sampled:
                 return f"sample operation {k} ({o.name}): give its outcome"
         return None
+
+
+def most_live_modes(program: Program) -> int:
+    """The largest number of modes ``program`` holds at once.
+
+    A mode is held from the first operation that uses it until its measurement (and again from a new
+    preparation). The modes that no operation uses belong to the final state, so they are held at the
+    end.
+
+    Parameters
+    ----------
+    program
+        The program.
+    """
+    live: set[int] = set()
+    used: set[int] = set()
+    most = 0
+    for o in program.ops:
+        live |= set(o.modes)
+        used |= live
+        most = max(most, len(live))
+        if o.kind == "measure":
+            live -= set(o.modes)
+    return max(most, len(live) + program.num_modes - len(used))
 
 
 @dataclass(frozen=True)
