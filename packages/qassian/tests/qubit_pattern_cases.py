@@ -123,3 +123,36 @@ def random_pattern(rng: np.random.Generator, num_inputs: int, length: int, any_c
             index = int(rng.integers(24)) if any_clifford else int(rng.choice(KEEP_Z))
             commands.append(C(int(rng.choice(live)), index))
     return QubitPattern(commands, inputs)
+
+
+def random_pauli_pattern(rng: np.random.Generator, num_inputs: int, num_nodes: int, num_outputs: int) -> QubitPattern:
+    """A random standard pattern where about three measurements in four are Paulis: random graph, order, planes and
+    domains; one node in ten is not prepared in ``|+⟩``; corrections and a Clifford on every output."""
+    nodes = range(num_nodes)
+    commands: list = []
+    for n in nodes[num_inputs:]:
+        other = N(n, PLANES[rng.integers(3)], float(rng.uniform(-3, 3)))
+        commands.append(N(n) if rng.random() < 0.9 else other)
+    commands += [E(a, b) for a, b in itertools.combinations(nodes, 2) if rng.random() < 0.45]
+    order = [int(n) for n in rng.permutation(num_nodes)]
+    measured, outputs = order[:-num_outputs], sorted(order[-num_outputs:])
+
+    def domain(known: list[int]) -> frozenset[int]:
+        return frozenset(j for j in known if rng.random() < 0.3)
+
+    for k, n in enumerate(measured):
+        pauli = float(rng.integers(-3, 5)) * math.pi / 2
+        angle = pauli if rng.random() < 0.75 else float(rng.uniform(-3, 3))
+        commands.append(M(n, PLANES[rng.integers(3)], angle, domain(measured[:k]), domain(measured[:k])))
+    for n in outputs:
+        commands += [X(n, domain(measured)), Z(n, domain(measured)), C(n, int(rng.integers(24)))]
+    return QubitPattern(commands, nodes[:num_inputs])
+
+
+def random_inputs(rng: np.random.Generator, pattern: QubitPattern) -> dict[int, np.ndarray]:
+    """A random state on each input node."""
+    states = {}
+    for n in pattern.inputs:
+        v = rng.normal(size=2) + 1j * rng.normal(size=2)
+        states[n] = v / np.sqrt(np.vdot(v, v).real)
+    return states

@@ -171,7 +171,7 @@ def test_paulis_pass_a_clifford(index):
     """``X^s Z^t C = C X^{s'} Z^{t'}`` up to a phase, for the four ``(s, t)``."""
     C_ = oracle_clifford(index)
     for s, t in itertools.product((0, 1), repeat=2):
-        s_new, t_new = qp._through(index, frozenset({0}) if s else frozenset(), frozenset({0}) if t else frozenset())
+        s_new, t_new = qp.through(index, frozenset({0}) if s else frozenset(), frozenset({0}) if t else frozenset())
         left = np.linalg.matrix_power(dense.gate("X"), s) @ np.linalg.matrix_power(dense.gate("Z"), t) @ C_
         right = (
             C_

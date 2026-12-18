@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -307,52 +307,19 @@ class Pattern:
 
         A node is alive from its preparation (an input: from the start) until its measurement.
         """
-        live = len(self.inputs)
-        largest = live
-        for c in self.commands:
-            if isinstance(c, N):
-                live += 1
-                largest = max(largest, live)
-            elif isinstance(c, M):
-                live -= 1
-        return largest
+        return most_alive(self.commands, self.inputs, N, M)
 
     def minimize_space(self) -> Pattern:
-        """The same computation reordered to keep few nodes alive (a greedy heuristic).
-
-        From the standard form, the measurements are taken one at a time: among those whose settings
-        depend only on outcomes already known, the one that needs the fewest new preparations (itself
-        and its neighbours) comes next, ties broken by the standard order. Just before it, the nodes
-        it needs are prepared and its edges made. Commands on different nodes commute, so the result
-        computes the same thing; the remaining preparations, edges and the output corrections come
-        last. The result is not always the least ``max_space`` possible (the tests compare it with an
-        exhaustive search on small patterns).
-        """
+        """The same computation reordered to keep few nodes alive (:func:`greedy_order`), or this pattern when the
+        new order is not better."""
         std = self.standardize()
-        preparations = {c.node: c for c in std.commands if isinstance(c, N)}
-        edges = [c for c in std.commands if isinstance(c, E)]
-        waiting = [c for c in std.commands if isinstance(c, M)]
         corrections = [c for c in std.commands if isinstance(c, (X, Z))]
-        alive = set(std.inputs)
-        known: set[int] = set()
-        commands: list[Command] = []
 
-        def needs(m: M) -> list[int]:
-            around = {m.node} | {e.j if e.i == m.node else e.i for e in edges if m.node in (e.i, e.j)}
-            return sorted(n for n in around if n not in alive)
+        def depends_on(m: M) -> set[int | None]:
+            return {_measured_node(r) for v in _parameters(m) for r in _refs(v)}
 
-        while waiting:
-            ready = [m for m in waiting if all(_measured_node(r) in known for v in _parameters(m) for r in _refs(v))]
-            m = min(ready, key=lambda c: len(needs(c)))
-            for n in needs(m):
-                commands.append(preparations.pop(n))
-                alive.add(n)
-            commands += [e for e in edges if m.node in (e.i, e.j)]
-            edges = [e for e in edges if m.node not in (e.i, e.j)]
-            commands.append(m)
-            waiting.remove(m)
-            known.add(m.node)
-        return Pattern([*commands, *preparations.values(), *edges, *corrections], self.inputs)
+        reordered = Pattern([*greedy_order(std.commands, std.inputs, (N, E, M), depends_on), *corrections], self.inputs)
+        return reordered if reordered.max_space() < self.max_space() else self
 
     # ------------------------------------------------------------------------- JSON
     def to_dict(self) -> dict[str, Any]:
@@ -485,6 +452,64 @@ def check_commands(
             live.discard(c.node)
             measured.append(c.node)
     return tuple(measured), tuple(sorted(live))
+
+
+def most_alive(commands: Iterable[Any], inputs: Sequence[int], prepare: type[Any], measure: type[Any]) -> int:
+    """The largest number of nodes alive at once: one more at each ``prepare``, one less at each ``measure``."""
+    live = largest = len(inputs)
+    for c in commands:
+        live += isinstance(c, prepare) - isinstance(c, measure)
+        largest = max(largest, live)
+    return largest
+
+
+def greedy_order(
+    commands: Sequence[Any],
+    inputs: Sequence[int],
+    kinds: tuple[type[Any], type[Any], type[Any]],
+    depends_on: Callable[[Any], Collection[int | None]],
+) -> list[Any]:
+    """The preparations, edges and measurements of a standard pattern in an order that keeps few nodes alive.
+
+    The measurements are taken one at a time: among those that depend only on outcomes already known,
+    the one that needs the fewest new preparations (itself and its neighbours) comes next, ties broken
+    by the order given. Just before it, the nodes it needs are prepared and its edges made. Commands on
+    different nodes commute, so the pattern computes the same thing; the remaining preparations and
+    edges come last. A heuristic: the result does not always need the fewest nodes (the tests compare
+    it with an exhaustive search on small patterns). Shared by the CV and the qubit patterns.
+
+    Parameters
+    ----------
+    commands, inputs
+        The standard pattern.
+    kinds
+        Its classes of preparation, edge and measurement commands.
+    depends_on
+        The measured nodes whose outcomes a measurement needs.
+    """
+    prepare, entangle, measure = kinds
+    preparations = {c.node: c for c in commands if isinstance(c, prepare)}
+    edges = [c for c in commands if isinstance(c, entangle)]
+    waiting = [c for c in commands if isinstance(c, measure)]
+    alive = set(inputs)
+    known: set[int] = set()
+    ordered: list[Any] = []
+
+    def needs(m: Any) -> list[int]:
+        around = {m.node} | {e.j if e.i == m.node else e.i for e in edges if m.node in (e.i, e.j)}
+        return sorted(around - alive)
+
+    while waiting:
+        m = min((m for m in waiting if known.issuperset(depends_on(m))), key=lambda c: len(needs(c)))
+        for n in needs(m):
+            ordered.append(preparations.pop(n))
+            alive.add(n)
+        ordered += [e for e in edges if m.node in (e.i, e.j)]
+        edges = [e for e in edges if m.node not in (e.i, e.j)]
+        ordered.append(m)
+        waiting.remove(m)
+        known.add(m.node)
+    return [*ordered, *preparations.values(), *edges]
 
 
 def read_pattern[T](data: object, schema: str, decode: Callable[[Any], Any], make: Callable[..., T]) -> T:

@@ -101,6 +101,7 @@ _implemented: set[str] = {
     "qubit_patterns",
     "qubit_flows",
     "stabilizer",
+    "pauli_removal",
 }
 
 FEATURES: frozenset[str] = frozenset(_implemented)
