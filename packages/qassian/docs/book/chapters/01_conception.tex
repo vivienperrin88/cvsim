@@ -48,7 +48,7 @@ imports of every module, so the diagram cannot drift from the code.
   \node[todo,minimum width=\w,right=of hardware] (characterise) {\code{characterise}\\[-1pt]\footnotesize estimation, witnesses};
   % layer 2
   \node[done,minimum width=\w,below=7mm of hardware] (gaussian) {\code{gaussian}\\[-1pt]\footnotesize states, channels, ledger};
-  \node[done,minimum width=\w,right=of gaussian] (qubit) {\code{qubit}\\[-1pt]\footnotesize states, Cliffords (Q1)};
+  \node[done,minimum width=\w,right=of gaussian] (qubit) {\code{qubit}\\[-1pt]\footnotesize states, stabilisers (Q4)};
   \node[todo,minimum width=\w,right=of qubit] (fock) {\code{fock}, \code{lcg},\\[-1pt]\code{polygauss},\\[-1pt]\code{lindblad}};
   \node[done,minimum width=\w,right=of fock] (mbqc) {\code{mbqc}\\[-1pt]\footnotesize graph states, patterns};
   % layer 1
@@ -82,11 +82,11 @@ conversions of laboratory units. \code{ir} defines programs as data, with no phy
 \item[Layer 2, \code{gaussian}] States, gates, channels, the noise ledger, homodyne and
 heterodyne measurements, photon statistics of Gaussian states.
 \item[Layer 2, \code{qubit}] Pure and mixed states of qubits, gates, the bases of measurements in the
-three planes, the 24 single-qubit Cliffords and their tables, Kraus channels (\cref{ch:qubits}).
+three planes, the 24 single-qubit Cliffords and their tables, Kraus channels (\cref{ch:qubits}); stabiliser states as graphs with Cliffords (\cref{ch:stabilizer}).
 \item[Layer 2, \code{mbqc}] Weighted graphs, finitely squeezed cluster states, the Gaussian graph
 of a pure state, graph rules and entanglement witnesses (\cref{ch:graphs}); measurement patterns,
 their standard form and their ideal lowering to programs (\cref{ch:patterns}); qubit patterns, their standard form, signal shifting and lowering to qubit programs (\cref{ch:qubit-patterns}); CV and qubit flows, which derive
-the corrections and the measurement order from an open graph (\cref{ch:flows,ch:qubit-flows}); logical circuits,
+the corrections and the measurement order from an open graph (\cref{ch:flows,ch:qubit-flows}); the removal of the Pauli measurements of a qubit pattern (\cref{ch:stabilizer}); logical circuits,
 their transpilation, the exact map of a pattern and pre-contraction (\cref{ch:circuits}); the
 Gaussian graph after each measurement of a pattern (\cref{sec:steps}).
 \item[Layer 3, \code{hardware}] Component models that produce states and ledgers: the joint
@@ -96,7 +96,7 @@ figures (\cref{ch:drawings}); imported by no other subpackage.
 \item[Layer 4, \code{experiments}] Seeded samplers of settings and circuits, and reproducible parameter
 sweeps saved as JSON (\cref{ch:experiments}).
 \item[Layer 4, \code{backends}] Executors of programs: the Gaussian backend on \qa's engine or
-on \textsf{qttlind}'s, the dense Fock backend, the qubit state-vector and density-matrix backends, and the registry that chooses the first able to run a program; shots
+on \textsf{qttlind}'s, the dense Fock backend, the qubit state-vector, density-matrix and stabiliser backends, and the registry that chooses the first able to run a program; shots
 and outcomes chosen at run time.
 \end{description}
 

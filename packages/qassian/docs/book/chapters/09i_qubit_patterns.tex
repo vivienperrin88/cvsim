@@ -209,7 +209,7 @@ its domains ($X^{m_0}$ before $M_1$; $X^{m_1}$ and $Z^{m_0}$ before $M_2$), then
 \paragraph{Cost.} The state vector holds $2^w$ amplitudes, $w$ the number of live qubits. A standard
 pattern prepares every node before measuring any, so $w$ is the number of nodes. The same
 computation written wire by wire keeps only two qubits alive, so standardising can cost memory. Space
-minimisation, which reorders measurements to keep $w$ small, comes with Q4. Checking determinism
+minimisation (\cref{sec:stab-space}) reorders the measurements to keep $w$ small. Checking determinism
 runs one program per branch, $2^k$ runs for $k$ measurements.
 
 \begin{incode}
@@ -255,8 +255,7 @@ are renamed, $m_j = m'_j \oplus \text{parity of the signal}$.
 \end{pitfall}
 
 \begin{planned}
-The stabiliser simulator, the removal of Pauli measurements and space minimisation
-(Q4); qubit circuits and their transpilation (Q5); noise models of patterns and qubit patterns in the
+Qubit circuits and their transpilation (Q5); noise models of patterns and qubit patterns in the
 graph view (Q6); the GKP encoding (Q7).
 \end{planned}
 

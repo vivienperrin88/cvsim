@@ -64,6 +64,7 @@ from qassian.mbqc import (
     pattern_map,
     precontract,
     qubit_causal_flow,
+    remove_pauli_measurements,
     to_program,
     transpile,
     witnesses,
@@ -71,7 +72,7 @@ from qassian.mbqc import (
 from qassian.mbqc import qubit_patterns as qp
 from qassian.mbqc.qubit_flows import QubitFlow
 from qassian.mbqc.stepping import measurement_steps
-from qassian.qubit import DensityMatrix, StateVector, clifford, gates
+from qassian.qubit import DensityMatrix, StabilizerState, StateVector, clifford, gates
 from qassian.qubit import channels as qchannels
 from qassian.reference import qubit_dense
 
@@ -449,6 +450,53 @@ def chain_rounds() -> tuple[int, np.ndarray]:
             assert flow is not None
             rounds[general, k] = flow.depth
     return planes.depth, rounds
+
+
+LADDER_COLUMNS, LADDER_RUNGS, LADDER_DRAWS = 9, (1, 4, 6), 20
+LADDER_GENERAL = {6: 0.7, 11: -1.2}  # the two angles of the figure that are not multiples of π/2
+
+
+def ladder_graph() -> OpenGraph:
+    """Two wires of ``LADDER_COLUMNS`` nodes (wire ``w``, column ``c`` is node ``2c + w``) with CZ rungs."""
+    edges = [(2 * c + w, 2 * c + 2 + w) for w in (0, 1) for c in range(LADDER_COLUMNS - 1)]
+    edges += [(2 * c, 2 * c + 1) for c in LADDER_RUNGS]
+    n = 2 * LADDER_COLUMNS
+    return OpenGraph(graphs.Graph.from_edges(n, edges), inputs=[0, 1], outputs=[n - 2, n - 1])
+
+
+def ladder(rng: np.random.Generator, general: dict[int, float]) -> tuple[qp.QubitPattern, dict[int, float]]:
+    """The flow pattern of the ladder and its angles: those of ``general``, random multiples of ``π/2`` elsewhere."""
+    og = ladder_graph()
+    angles = {u: general.get(u, float(rng.integers(4)) * math.pi / 2) for u in og.measured}
+    flow = find_qubit_flow(og)
+    assert flow is not None
+    return flow.to_pattern({u: ("XY", a) for u, a in angles.items()}), angles
+
+
+def ladder_target(angles: dict[int, float], psi: np.ndarray) -> np.ndarray:
+    """The circuit of the ladder applied to ``psi``, as matrices: the rungs, then ``H RZ(−angle)`` on each wire."""
+    for c in range(LADDER_COLUMNS - 1):
+        if c in LADDER_RUNGS:
+            psi = gates.CZ @ psi
+        psi = np.kron(*(gates.H @ gates.rz(-angles[2 * c + w]) for w in (0, 1))) @ psi
+    return psi
+
+
+@cache
+def ladder_sizes() -> np.ndarray:
+    """``[general angles, draw, (nodes, space, nodes left, space left)]`` for random ladders, the general angles on
+    random nodes; space is after ``minimize_space``."""
+    rng = np.random.default_rng(417)
+    measured = ladder_graph().measured
+    rows = []
+    for general in range(0, len(measured) + 1, 2):
+        for _ in range(LADDER_DRAWS):
+            chosen = rng.choice(measured, size=general, replace=False)
+            full, _ = ladder(rng, {int(u): float(rng.uniform(0.2, 1.3)) for u in chosen})
+            left = remove_pauli_measurements(full).pattern
+            assert len(left.nodes) <= 4 + general
+            rows.append([f for p in (full, left) for f in (len(p.nodes), p.minimize_space().max_space())])
+    return np.array(rows).reshape(-1, LADDER_DRAWS, 4)
 
 
 def pattern_cells(pattern: qp.QubitPattern) -> str:
@@ -877,6 +925,34 @@ def compute_values() -> dict[str, str]:
     plane_rounds, rounds = chain_rounds()
     assert plane_rounds == CHAIN_LENGTH and (rounds[0] == 1).all() and (rounds[-1] == CHAIN_LENGTH).all()
     out["valQFlowChainLength"], out["valQFlowChainDraws"] = str(CHAIN_LENGTH), str(CHAIN_DRAWS)
+    # stabiliser states (Q4): local complementation on every graph of four nodes, the ladder without Pauli measurements
+    pairs = list(itertools.combinations(range(4), 2))
+    lc_worst, lc_cases = 0.0, 0
+    for bits in itertools.product((False, True), repeat=len(pairs)):
+        edges = [pair for pair, there in zip(pairs, bits, strict=True) if there]
+        vector = StateVector.plus(4)
+        for edge in edges:
+            vector = vector.apply(gates.CZ, edge)
+        for a in range(4):
+            other = StabilizerState(4, edges).local_complement(a).to_state_vector()
+            lc_worst, lc_cases = max(lc_worst, 1 - abs(np.vdot(vector.vector, other.vector))), lc_cases + 1
+    assert lc_worst < 1e-12 and lc_cases == 4 * 2**6
+    out["valStabLcWorst"], out["valStabLcCases"] = sci(max(lc_worst, 1e-16)), str(lc_cases)
+    full, angles = ladder(np.random.default_rng(418), LADDER_GENERAL)
+    left = remove_pauli_measurements(full).pattern
+    assert set(left.nodes) == {0, 1, 6, 11, 16, 17}
+    psi = np.kron(gates.ry(0.9) @ [1, 0], gates.ry(-0.5) @ [1, 0])
+    inputs = tuple(o for n, t in ((0, 0.9), (1, -0.5)) for o in (ir.op("qZero", n), ir.op("qRY", n, theta=t)))
+    ladder_worst = worst_branch(left, inputs, ladder_target(angles, psi))
+    assert ladder_worst < 1e-12
+    out["valStabLadderNodes"], out["valStabLadderLeft"] = str(len(full.nodes)), str(len(left.nodes))
+    out["valStabLadderBranches"] = str(2 ** len(left.measured))
+    out["valStabLadderWorst"] = sci(max(ladder_worst, 1e-16))
+    sizes = ladder_sizes()
+    assert (sizes[:, :, 1] == sizes[0, 0, 1]).all()
+    out["valStabLadderSpace"], out["valStabDraws"] = str(sizes[0, 0, 1]), str(LADDER_DRAWS)
+    out["valStabMoreSpace"] = str(int((sizes[:, :, 3] > sizes[:, :, 1]).sum()))
+    out["valStabDrawsTotal"] = str(sizes.shape[0] * sizes.shape[1])
     return out
 
 
@@ -951,6 +1027,23 @@ def drawings() -> dict[str, str]:
     arrows = sum(len(p - {u}) for u, p in seven.corrections.items())
     assert roles.count("node") == 7 and roles.count("edge") == 8 and roles.count("correction") == 2 * arrows
     out["tikz_qubit_flow_seven.tex"] = d.tikz()
+    star = StabilizerState(4, edges=[(0, 1), (0, 2), (0, 3)])
+    places = [(0.0, 0.0), (0.0, -1.5), (-1.3, 0.75), (1.3, 0.75)]
+    for name, state, count in (("star", star, 3), ("complete", star.local_complement(0), 6)):
+        d = viz.draw(graphs.Graph.from_edges(4, state.edges), positions=places)
+        assert [s.role for s in d.scene.shapes].count("edge") == count
+        out[f"tikz_stab_{name}.tex"] = d.tikz()
+    full, _ = ladder(np.random.default_rng(418), LADDER_GENERAL)
+    og = ladder_graph()
+    d = viz.draw(og.graph, positions=[(1.3 * (u // 2), 1.3 * (u % 2)) for u in og.nodes])
+    assert [s.role for s in d.scene.shapes].count("edge") == 2 * (LADDER_COLUMNS - 1) + len(LADDER_RUNGS)
+    out["tikz_stab_ladder.tex"] = d.tikz()
+    left = remove_pauli_measurements(full).pattern
+    kept = find_qubit_flow(left.open_graph(), {c.node: c.plane for c in left.commands if isinstance(c, qp.M)})
+    assert kept is not None
+    d = viz.draw(kept)
+    assert [s.role for s in d.scene.shapes].count("node") == len(left.nodes)
+    out["tikz_stab_removed.tex"] = d.tikz()
     shifted, _ = standard.shift_signals()
     rows = [("written", qubit_wires(QUBIT_THETAS)), ("standard form", standard), ("signals shifted", shifted)]
     body = "\n".join(f"{name} & {pattern_cells(p)} \\\\" for name, p in rows)
@@ -1430,6 +1523,28 @@ def fig_qubit_flows() -> None:
     plt.close(fig)
 
 
+def fig_stabilizer() -> None:
+    """Nodes of the ladder, and nodes alive at once, before and after the removal of its Pauli measurements."""
+    import matplotlib.pyplot as plt
+
+    sizes = ladder_sizes()
+    general = 2 * np.arange(len(sizes))
+    fig, axes = plt.subplots(1, 2, figsize=(5.9, 2.4), sharex=True)
+    for ax, before, title in ((axes[0], 0, "nodes"), (axes[1], 1, "nodes alive at once")):
+        after = sizes[:, :, before + 2]
+        ax.plot(general, sizes[:, 0, before], color=ORANGE, ls="--")
+        ax.fill_between(general, after.min(axis=1), after.max(axis=1), color=BLUE, alpha=0.15, lw=0)
+        ax.plot(general, after.mean(axis=1), "o-", color=BLUE, ms=3)
+        ax.set_xlabel("angles not multiples of $\\pi/2$")
+        ax.set_ylabel(title)
+        ax.set_ylim(0, None)
+    axes[0].text(0.3, 16.0, "original", color=ORANGE)
+    axes[0].text(7.0, 7.0, "Paulis removed", color=BLUE)
+    fig.tight_layout()
+    _save(fig, "stabilizer")
+    plt.close(fig)
+
+
 def make_figures() -> None:
     _style()
     (BOOK / "figures").mkdir(exist_ok=True)
@@ -1449,6 +1564,7 @@ def make_figures() -> None:
     fig_experiments()
     fig_qubits()
     fig_qubit_flows()
+    fig_stabilizer()
 
 
 # ------------------------------------------------------------------------------- listings and LaTeX
