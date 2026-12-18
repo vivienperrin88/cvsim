@@ -7,6 +7,10 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Changed
 
+- Qubit backends: a qubit joins the state when an operation first uses it, and the limits (20 and 10) count the qubits
+  held at once instead of those of the whole program.
+- `Pattern.minimize_space` returns the pattern itself when the new order does not keep fewer modes alive.
+- `tools/run_notebooks.py` starts a kernel a second time when it never answered.
 - `op_symplectic`, `op_channel` and `op_alpha` move from `qassian.backends.gaussian` to
   `qassian.gaussian.program_ops` (with `op_state`), so that layer 2 can use them; the backend imports
   them from there.
@@ -35,6 +39,15 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Q4 — stabiliser states and removal of Pauli measurements** (`qassian.qubit.StabilizerState`,
+  `qassian.mbqc.remove_pauli_measurements`, decision D16). `StabilizerState` holds a graph and a Clifford per qubit:
+  Clifford gates, Pauli projections, exact expectations, stabilisers, local complementation, conversion to a state
+  vector. The backend `"stabilizer"` runs Clifford programs with feed-forward on any number of qubits.
+  `remove_pauli_measurements(pattern, outcomes)` does the Pauli measurements of a qubit pattern in advance and
+  returns a `PauliRemoval` (the pattern left, the outcomes fixed, `original_outcomes`); an outcome that is certain is kept,
+  also when it is 1. `QubitPattern.max_space` and `minimize_space`. Features `stabilizer` and `pauli_removal`;
+  `qubit_mbqc` now names Q6. Contract tests against graphix 0.4.1 (four upstream issues); guide pages "stabiliser
+  states" and "removing Pauli measurements", tutorial 17, guide-book chapter (edition 1.17).
 - **Q3 — qubit flows** (`qassian.mbqc.qubit_flows`, `qassian.core.gf2`, decision D16). `find_qubit_flow(og, labels)`
   finds a generalised flow (planes) or a Pauli flow (planes and axes) with the fewest layers, with one elimination
   over GF(2) per layer, and `qubit_causal_flow(og)` a causal flow. `QubitFlow` holds the correction sets, checks every

@@ -580,7 +580,7 @@ Execution model (S13, decision D12): the backend registry, declared capabilities
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
-| `TestRegistry.test_built_in_backends_in_order_of_priority` | gaussian, then qttlind when installed, then fock, then the qubit backends; available() gives each one's capabilities. | — | — | 1 |
+| `TestRegistry.test_built_in_backends_in_order_of_priority` | gaussian, then qttlind when installed, then fock, then the three qubit backends; available() gives each one's capabilities. | — | — | 1 |
 | `TestRegistry.test_without_qttlind_it_is_not_registered` | In an interpreter where qttlind cannot be imported (a bare installation), the registry holds gaussian, fock and the qubit backends, and a Gaussian program still runs. | — | — | 1 |
 | `TestRegistry.test_choice_follows_priority_and_capabilities` | A Gaussian program goes to the Gaussian backend, one with a Kerr gate to the Fock backend (with its options), and one no backend can run is refused with each backend's reason. | — | — | 1 |
 | `TestRegistry.test_a_registered_backend_is_chosen_when_it_is_first_able` | A backend registered with a higher priority than the built-in ones takes the programs it can run and leaves the others to them; it satisfies the Backend protocol and disappears when unregistered. | — | — | 1 |
