@@ -52,7 +52,9 @@ KNOWN_FEATURES: frozenset[str] = frozenset(
         "qubit",  # Q1
         "qubit_patterns",  # Q2 (commands, standard form, signal shifting, lowering)
         "qubit_flows",  # Q3 (causal, generalised and Pauli flow, to a pattern and back)
-        "qubit_mbqc",  # Q4, Q6 (Pauli preprocessing, noise)
+        "stabilizer",  # Q4 (stabiliser states with local complementation, and their backend)
+        "pauli_removal",  # Q4 (patterns without their Pauli measurements, space minimisation)
+        "qubit_mbqc",  # Q6 (noise models, drawings of qubit patterns)
         "qubit_circuits",  # Q5
         "gkp_encoding",  # Q7
         "hardware",  # S19-S21 (mode bases, pulse shaper, phase matching, detectors)
@@ -98,6 +100,7 @@ _implemented: set[str] = {
     "qubit",
     "qubit_patterns",
     "qubit_flows",
+    "stabilizer",
 }
 
 FEATURES: frozenset[str] = frozenset(_implemented)

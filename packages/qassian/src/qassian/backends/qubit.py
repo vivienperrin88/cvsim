@@ -1,4 +1,4 @@
-"""Qubit backends (roadmap Q1): a state-vector and a density-matrix simulator of qubit programs.
+"""Qubit backends (roadmap Q1, Q4): state-vector, density-matrix and stabiliser simulators of qubit programs.
 
 They run the IR operations whose names start with ``q`` (:data:`qassian.ir.SPECS`, register
 ``"qubit"``) with the states of :mod:`qassian.qubit`:
@@ -6,14 +6,17 @@ They run the IR operations whose names start with ``q`` (:data:`qassian.ir.SPECS
 * :class:`StateVectorBackend` (registered as ``"statevector"``): preparations, gates and
   measurements, on pure states;
 * :class:`DensityMatrixBackend` (``"density_matrix"``): the same, plus the channels ``qKraus``,
-  ``qDepolarizing``, ``qDephasing`` and ``qAmplitudeDamping``.
+  ``qDepolarizing``, ``qDephasing`` and ``qAmplitudeDamping``;
+* :class:`StabilizerBackend` (``"stabilizer"``): Clifford programs on any number of qubits. The angles of
+  its rotations, preparations and measurements are multiples of ``π/2``; one that depends on outcomes
+  is checked when the program runs.
 
 Every qubit starts in ``|0⟩``. It joins the state when an operation first uses it (the qubits that no
 operation uses join at the end), so that the memory follows the number of qubits held at once and not
 the size of the register. A measurement ``qMeasure(plane, angle)`` reports 0 for the eigenvalue
 ``+1`` of ``cos α A + sin α B`` and 1 for ``−1`` (:mod:`qassian.qubit.gates`), with its probability as
 the density, and consumes its qubit; preparing a qubit again first removes it: the density matrix
-traces it out, the state vector requires it to be in a product state with the others (otherwise the
+traces it out, the two others require it to be in a product state with the others (otherwise the
 result would not be pure) and raises ``InputError`` if it is not. Feed-forward is evaluated as in every
 backend: a measurement's label gives its bit, and ``qRX``/``qRY``/``qRZ`` angles and ``qMeasure`` angles
 may depend on earlier bits, and so may the ``power`` of the Paulis ``qX``, ``qY``, ``qZ``: the
@@ -27,7 +30,7 @@ import numpy as np
 
 from ..errors import InputError
 from ..ir import Op, Program, Ref
-from ..qubit import DensityMatrix, StateVector, channels, clifford, gates
+from ..qubit import DensityMatrix, StabilizerState, StateVector, channels, clifford, gates
 from ..qubit.states import NORM_ATOL
 from .base import (
     Capabilities,
@@ -36,12 +39,13 @@ from .base import (
     Result,
     check_runnable,
     labelled_values,
+    non_clifford_angle,
     require_rng,
     resolve,
     with_outcomes,
 )
 
-__all__ = ["DensityMatrixBackend", "StateVectorBackend"]
+__all__ = ["DensityMatrixBackend", "StabilizerBackend", "StateVectorBackend"]
 
 _PREPARE = ("qZero", "qPlus", "qPlanar")
 _GATES = ("qX", "qY", "qZ", "qH", "qS", "qSDG", "qRX", "qRY", "qRZ", "qClifford", "qCZ", "qCX", "qSWAP")
@@ -59,7 +63,7 @@ _FIXED = {
 _ZERO = np.array([1, 0], dtype=complex)
 _ROTATIONS = {"qRX": gates.rx, "qRY": gates.ry, "qRZ": gates.rz}
 
-State = StateVector | DensityMatrix
+State = StateVector | DensityMatrix | StabilizerState
 
 #: A post-selected outcome less likely than this is impossible: an exact zero comes out of the
 #: projection as round-off of order 1e-32 to 1e-17 (products of entries such as cos(π/2) ~ 6e-17).
@@ -117,17 +121,23 @@ def prepared_state(o: Op) -> np.ndarray:
 
 
 class _QubitBackend:
-    """The run loop shared by the two qubit backends; a subclass fixes the state type and the operations."""
+    """The run loop shared by the qubit backends; a subclass fixes the state type and the operations."""
 
     name = ""
-    max_qubits = 0
+    max_qubits: int | None = None
+    clifford_only = False
     _operations: tuple[str, ...] = ()
 
     @property
     def capabilities(self) -> Capabilities:
         """The qubit operations it runs; ``qMeasure`` can be sampled; feed-forward; holds at most ``max_qubits``
         qubits at once."""
-        return Capabilities(frozenset(self._operations), sampled=frozenset(_MEASURE), max_modes=self.max_qubits)
+        return Capabilities(
+            frozenset(self._operations),
+            sampled=frozenset(_MEASURE),
+            max_modes=self.max_qubits,
+            clifford_only=self.clifford_only,
+        )
 
     def check(self, program: Program, outcomes: OutcomePolicy = None) -> None:
         """Raise ``InputError`` naming the first thing in ``program`` this backend cannot do, or the first Kraus set
@@ -170,7 +180,7 @@ class _QubitBackend:
         Raises
         ------
         InputError
-            The program cannot run here, a post-selected outcome has probability zero, or (state vector) a
+            The program cannot run here, a post-selected outcome has probability zero, or (pure states) a
             qubit entangled with others is prepared again.
         """
         program = with_outcomes(program, outcomes)
@@ -183,6 +193,8 @@ class _QubitBackend:
         values: dict[Ref, float] = {}
         for k, o in enumerate(program.ops):
             o = resolve(o, k, values)
+            if self.clifford_only and (angle := non_clifford_angle(o)) is not None:
+                raise InputError(f"operation {k} ({o.name}): its angle {angle:.6g} is not a multiple of π/2")
             q = o.modes[0]
             if o.kind == "prepare":
                 if q in live:
@@ -241,6 +253,22 @@ class _QubitBackend:
         return rest, bit, probability
 
 
+def _without_product_qubit(state: State, local: int, k: int) -> State:
+    """The other qubits of a pure state, when ``local`` is in a product state with them; ``InputError`` otherwise."""
+    p0, rest0 = state.project(local, [1, 0])
+    p1, rest1 = state.project(local, [0, 1])
+    if p0 > NORM_ATOL and p1 > NORM_ATOL:
+        assert rest0 is not None and rest1 is not None
+        if not rest0.isclose(rest1):  # type: ignore[arg-type]
+            raise InputError(
+                f"operation {k} prepares a qubit entangled with others: measure it first, or use the "
+                "density-matrix backend, which traces it out"
+            )
+    rest = rest0 if p0 >= p1 else rest1
+    assert rest is not None
+    return rest
+
+
 class StateVectorBackend(_QubitBackend):
     """Pure states of up to 20 qubits held at once (``2^20`` amplitudes); no channels."""
 
@@ -251,21 +279,22 @@ class StateVectorBackend(_QubitBackend):
     def _single(self, vector: np.ndarray) -> StateVector:
         return StateVector(vector)
 
-    def _remove(self, state: State, local: int, k: int) -> StateVector:
-        """The other qubits, when ``local`` is in a product state with them; ``InputError`` otherwise."""
-        assert isinstance(state, StateVector)
-        p0, rest0 = state.project(local, [1, 0])
-        p1, rest1 = state.project(local, [0, 1])
-        if p0 > NORM_ATOL and p1 > NORM_ATOL:
-            assert rest0 is not None and rest1 is not None
-            if not rest0.isclose(rest1):
-                raise InputError(
-                    f"operation {k} prepares a qubit entangled with others: measure it first, or use the "
-                    "density-matrix backend, which traces it out"
-                )
-        rest = rest0 if p0 >= p1 else rest1
-        assert rest is not None
-        return rest
+    def _remove(self, state: State, local: int, k: int) -> State:
+        return _without_product_qubit(state, local, k)
+
+
+class StabilizerBackend(_QubitBackend):
+    """Stabiliser states of any number of qubits: Clifford gates, Pauli measurements and feed-forward Paulis."""
+
+    name = "stabilizer"
+    clifford_only = True
+    _operations = _PREPARE + _GATES + _MEASURE
+
+    def _single(self, vector: np.ndarray) -> StabilizerState:
+        return StabilizerState.single(vector)
+
+    def _remove(self, state: State, local: int, k: int) -> State:
+        return _without_product_qubit(state, local, k)
 
 
 class DensityMatrixBackend(_QubitBackend):

@@ -45,6 +45,7 @@ FEATURE_TESTS: dict[str, tuple[str, ...]] = {
     "qubit": ("test_qubit.py", "test_qubit_backends.py", "contract/test_contract_qubit.py"),
     "qubit_patterns": ("test_qubit_patterns.py", "contract/test_contract_qubit_patterns.py"),
     "qubit_flows": ("test_gf2.py", "test_qubit_flows.py", "contract/test_contract_qubit_flows.py"),
+    "stabilizer": ("test_stabilizer.py", "contract/test_contract_stabilizer.py"),
 }
 
 #: Test modules about the package itself, not about a feature.
@@ -72,4 +73,5 @@ FEATURE_GUIDE: dict[str, str] = {
     "qubit": "qubits.md",
     "qubit_patterns": "qubit_patterns.md",
     "qubit_flows": "qubit_flows.md",
+    "stabilizer": "stabilizer.md",
 }
