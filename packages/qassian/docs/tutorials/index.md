@@ -25,6 +25,7 @@ notebooks/13_gate_noise_against_squeezing_a_sweep
 notebooks/14_any_single_qubit_gate_on_a_cluster_chain
 notebooks/15_the_measurement_calculus_a_chain_and_a_cnot
 notebooks/16_which_outcomes_can_be_corrected_qubit_flows
+notebooks/17_doing_the_clifford_part_first
 ```
 
 | Tutorial | Features | Guide page |
@@ -45,6 +46,7 @@ notebooks/16_which_outcomes_can_be_corrected_qubit_flows
 | Any single-qubit gate on a cluster chain | qubit programs, measurements in the XY plane with adapted angles, byproducts and corrections, every outcome branch, shots, the Clifford table, depolarising noise on the density-matrix backend | [qubits](../guide/qubits.md) |
 | The measurement calculus: a chain and a CNOT as qubit patterns | qubit patterns, corrections at once, standard form, signal shifting recovering tutorial 14's byproducts, the CNOT pattern on every branch and shot by shot, a pattern with no standard form, JSON | [qubit patterns](../guide/qubit_patterns.md) |
 | Which outcomes can be corrected? Qubit flows | the effect of uncorrected outcomes, causal flow, generalised flow and Pauli flow from the search, the CNOT in one round, rounds of a chain against its Clifford angles, the flow read back from a pattern, g-flow against CV flow | [qubit flows](../guide/qubit_flows.md), [CV flow](../guide/flows.md) |
+| Doing the Clifford part first | local complementation, Pauli measurements as graph operations, removal of the Pauli measurements of a two-qubit computation, the branch it keeps, an outcome that must be 1, nodes alive at once before and after, 301 nodes on the stabiliser backend | [stabiliser states](../guide/stabilizer.md), [Pauli measurements](../guide/pauli_removal.md) |
 
 Reproductions of published experiments arrive with the hardware layer; they will run in quick mode
 by default and at full size with `QASSIAN_PAPER_SIZE=1`.

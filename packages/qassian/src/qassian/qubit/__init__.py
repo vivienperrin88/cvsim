@@ -10,15 +10,21 @@ Implemented (Q1):
   the check of any Kraus set;
 * :mod:`~qassian.qubit.states` -- :class:`StateVector` and :class:`DensityMatrix`.
 
-The backends that run qubit programs (``ir`` operations ``q…``) are
-:class:`qassian.backends.StateVectorBackend` and :class:`qassian.backends.DensityMatrixBackend`.
+Implemented (Q4):
 
-Planned: the stabiliser simulator with local complementation (Q4).
+* :mod:`~qassian.qubit.stabilizer` -- :class:`StabilizerState`, any number of qubits under Clifford gates and
+  Pauli measurements, stored as a graph with a Clifford per qubit (:mod:`~qassian.qubit.graph_form`:
+  local complementation and the rules for ``CZ`` and measurements).
+
+The backends that run qubit programs (``ir`` operations ``q…``) are
+:class:`qassian.backends.StateVectorBackend`, :class:`qassian.backends.DensityMatrixBackend` and
+:class:`qassian.backends.StabilizerBackend`.
 """
 
 from __future__ import annotations
 
 from . import channels, clifford, gates
+from .stabilizer import StabilizerState
 from .states import DensityMatrix, StateVector
 
-__all__ = ["DensityMatrix", "StateVector", "channels", "clifford", "gates"]
+__all__ = ["DensityMatrix", "StabilizerState", "StateVector", "channels", "clifford", "gates"]

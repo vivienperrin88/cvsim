@@ -45,7 +45,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -57,7 +57,7 @@ from ..qubit.gates import PLANES
 from .graphs import Graph
 from .lowering import mode_name
 from .open_graphs import OpenGraph
-from .patterns import outcome, read_json, read_pattern, split_command
+from .patterns import check_commands, greedy_order, most_alive, outcome, read_json, read_pattern, split_command
 
 __all__ = ["SCHEMA", "C", "E", "M", "N", "QubitPattern", "X", "Z", "to_program"]
 
@@ -210,34 +210,15 @@ class QubitPattern:
         self._validate()
 
     def _validate(self) -> None:
-        if len(set(self.inputs)) != len(self.inputs):
-            raise InputError(f"inputs must be distinct, got {list(self.inputs)}")
-        live = set(self.inputs)
-        prepared = set(self.inputs)
-        measured: list[int] = []
-        for k, c in enumerate(self.commands):
-            if not isinstance(c, (N, E, M, X, Z, C)):
-                raise InputError(f"command {k} is not N, E, M, X, Z or C: {c!r}")
-            where = f"command {k} ({type(c).__name__})"
-            if isinstance(c, N):
-                if c.node in prepared:
-                    raise InputError(f"{where}: node {c.node} is an input or already prepared")
-                prepared.add(c.node)
-                live.add(c.node)
-                continue
-            for n in (c.i, c.j) if isinstance(c, E) else (c.node,):
-                if n not in live:
-                    state = "measured" if n in measured else "not prepared"
-                    raise InputError(f"{where} acts on node {n}, which is {state}")
+        def unknown_source(c: Command, measured: Sequence[int]) -> str | None:
             for domain in _domains(c):
-                missing = sorted(domain - set(measured))
-                if missing:
-                    raise InputError(f"{where} depends on node(s) {missing}, which no earlier measurement gives")
-            if isinstance(c, M):
-                live.discard(c.node)
-                measured.append(c.node)
-        object.__setattr__(self, "measured", tuple(measured))
-        object.__setattr__(self, "outputs", tuple(sorted(live)))
+                if missing := sorted(domain - set(measured)):
+                    return f"depends on node(s) {missing}, which no earlier measurement gives"
+            return None
+
+        measured, outputs = check_commands(self.commands, self.inputs, _COMMANDS, unknown_source)
+        object.__setattr__(self, "measured", measured)
+        object.__setattr__(self, "outputs", outputs)
 
     # ------------------------------------------------------------------------- views
     @property
@@ -312,13 +293,13 @@ class QubitPattern:
                     edges.append(pair)
             elif isinstance(c, M):
                 measurements.append(
-                    _absorb(c, cliffords.pop(c.node, 0), x.pop(c.node, frozenset()), z.pop(c.node, frozenset()))
+                    absorb(c, cliffords.pop(c.node, 0), x.pop(c.node, frozenset()), z.pop(c.node, frozenset()))
                 )
             elif isinstance(c, C):
                 cliffords[c.node] = clifford.MULTIPLY[c.index][cliffords.get(c.node, 0)]
             else:
                 s, t = (c.domain, frozenset()) if isinstance(c, X) else (frozenset(), c.domain)
-                s, t = _through(cliffords.get(c.node, 0), s, t)
+                s, t = through(cliffords.get(c.node, 0), s, t)
                 x[c.node] = x.get(c.node, frozenset()) ^ s
                 z[c.node] = z.get(c.node, frozenset()) ^ t
         corrections: list[Command] = [Z(n, d) for n, d in sorted(z.items()) if d]
@@ -345,15 +326,10 @@ class QubitPattern:
         """
         signals: dict[int, Domain] = {}
 
-        def expanded(domain: Domain) -> Domain:
-            for j in domain & signals.keys():
-                domain = domain ^ signals[j]
-            return domain
-
         commands: list[Command] = []
         for c in self.commands:
             if isinstance(c, M):
-                s, t = expanded(c.s_domain), expanded(c.t_domain)
+                s, t = expand(c.s_domain, signals), expand(c.t_domain, signals)
                 if c.plane == "XY" and t:
                     signals[c.node], t = t, frozenset()
                 elif c.plane == "XZ" and s:
@@ -362,9 +338,36 @@ class QubitPattern:
                     signals[c.node], s = s, frozenset()
                 c = replace(c, s_domain=s, t_domain=t)
             elif isinstance(c, (X, Z)):
-                c = replace(c, domain=expanded(c.domain))
+                c = replace(c, domain=expand(c.domain, signals))
             commands.append(c)
         return QubitPattern(commands, self.inputs), signals
+
+    # ------------------------------------------------------------------------- space
+    def max_space(self) -> int:
+        """The largest number of nodes alive at once, which is what a simulation or a device must hold.
+
+        A node is alive from its preparation (an input: from the start) until its measurement.
+        """
+        return most_alive(self.commands, self.inputs, N, M)
+
+    def minimize_space(self) -> QubitPattern:
+        """The same computation reordered to keep few nodes alive (:func:`~qassian.mbqc.patterns.greedy_order`), or
+        this pattern when the new order is not better.
+
+        Raises
+        ------
+        InputError
+            The pattern has no standard form (:meth:`standardize`).
+        """
+        std = self.standardize()
+        corrections = [c for c in std.commands if isinstance(c, (X, Z, C))]
+
+        def depends_on(m: M) -> Domain:
+            return m.s_domain | m.t_domain
+
+        order = greedy_order(std.commands, std.inputs, (N, E, M), depends_on)
+        reordered = QubitPattern([*order, *corrections], self.inputs)
+        return reordered if reordered.max_space() < self.max_space() else self
 
     # ------------------------------------------------------------------------- JSON
     def to_dict(self) -> dict[str, Any]:
@@ -392,7 +395,14 @@ class QubitPattern:
         return read_json(text, cls.from_dict)
 
 
-# ----------------------------------------------------------------------------- Clifford rules
+# ----------------------------------------------------------------------------- rewriting rules
+def expand(domain: Domain, signals: Mapping[int, Domain]) -> Domain:
+    """``domain`` after the outcome of each ``j`` is replaced by itself plus the parity of ``signals[j]``."""
+    for j in domain & signals.keys():
+        domain = domain ^ signals[j]
+    return domain
+
+
 _Z_INDEX = clifford.NAMES.index("Z")
 #: The Paulis ``(A, B)`` of each plane: the observable is ``cos α A + sin α B``.
 PLANE_AXES = {"XY": ("X", "Y"), "YZ": ("Z", "Y"), "XZ": ("Z", "X")}
@@ -404,7 +414,7 @@ def _pauli_part(index: int, pauli: str) -> tuple[bool, bool]:
     return image in ("X", "Y"), image in ("Z", "Y")
 
 
-def _through(index: int, s: Domain, t: Domain) -> tuple[Domain, Domain]:
+def through(index: int, s: Domain, t: Domain) -> tuple[Domain, Domain]:
     """``(s', t')`` with ``X^s Z^t C = C X^{s'} Z^{t'}`` up to a phase: ``C† X^s Z^t C = (C†XC)^s (C†ZC)^t``."""
     xs, zs = _pauli_part(index, "X")
     xt, zt = _pauli_part(index, "Z")
@@ -449,12 +459,12 @@ def _signed(angle: float, cos_sign: int, sin_sign: int) -> float:
     return -angle if cos_sign > 0 else angle + math.pi
 
 
-def _absorb(m: M, index: int, x: Domain, z: Domain) -> M:
+def absorb(m: M, index: int, x: Domain, z: Domain) -> M:
     """``m`` after the pending ``C X^x Z^z`` of its node (the Paulis act first): ``M_O X^s Z^t C X^x Z^z``."""
     if index == 0 and not x and not z:
         return m
     plane, angle = _plane_angle(m.plane, m.angle, index)
-    s, t = _through(index, m.s_domain, m.t_domain)
+    s, t = through(index, m.s_domain, m.t_domain)
     return M(m.node, plane, angle, s ^ x, t ^ z)
 
 

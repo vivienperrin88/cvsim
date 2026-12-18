@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -199,36 +199,15 @@ class Pattern:
         self._validate()
 
     def _validate(self) -> None:
-        if len(set(self.inputs)) != len(self.inputs):
-            raise InputError(f"inputs must be distinct, got {list(self.inputs)}")
-        live = set(self.inputs)
-        prepared = set(self.inputs)
-        measured: list[int] = []
-        for k, c in enumerate(self.commands):
-            if not isinstance(c, (N, E, M, X, Z)):
-                raise InputError(f"command {k} is not N, E, M, X or Z: {c!r}")
-            where = f"command {k} ({type(c).__name__})"
-            if isinstance(c, N):
-                if c.node in prepared:
-                    raise InputError(f"{where}: node {c.node} is an input or already prepared")
-                prepared.add(c.node)
-                live.add(c.node)
-                continue
-            nodes = (c.i, c.j) if isinstance(c, E) else (c.node,)
-            for n in nodes:
-                if n not in live:
-                    state = "measured" if n in measured else "not prepared"
-                    raise InputError(f"{where} acts on node {n}, which is {state}")
-            for v in _parameters(c):
-                for r in _refs(v):
-                    source = _measured_node(r)
-                    if source is None or source not in measured:
-                        raise InputError(f"{where} refers to outcome {r}, which no earlier measurement gives")
-            if isinstance(c, M):
-                live.discard(c.node)
-                measured.append(c.node)
-        object.__setattr__(self, "measured", tuple(measured))
-        object.__setattr__(self, "outputs", tuple(sorted(live)))
+        def unknown_source(c: Command, measured: Sequence[int]) -> str | None:
+            for r in (r for v in _parameters(c) for r in _refs(v)):
+                if _measured_node(r) not in measured:
+                    return f"refers to outcome {r}, which no earlier measurement gives"
+            return None
+
+        measured, outputs = check_commands(self.commands, self.inputs, _COMMANDS, unknown_source)
+        object.__setattr__(self, "measured", measured)
+        object.__setattr__(self, "outputs", outputs)
 
     # ------------------------------------------------------------------------- views
     @property
@@ -328,52 +307,19 @@ class Pattern:
 
         A node is alive from its preparation (an input: from the start) until its measurement.
         """
-        live = len(self.inputs)
-        largest = live
-        for c in self.commands:
-            if isinstance(c, N):
-                live += 1
-                largest = max(largest, live)
-            elif isinstance(c, M):
-                live -= 1
-        return largest
+        return most_alive(self.commands, self.inputs, N, M)
 
     def minimize_space(self) -> Pattern:
-        """The same computation reordered to keep few nodes alive (a greedy heuristic).
-
-        From the standard form, the measurements are taken one at a time: among those whose settings
-        depend only on outcomes already known, the one that needs the fewest new preparations (itself
-        and its neighbours) comes next, ties broken by the standard order. Just before it, the nodes
-        it needs are prepared and its edges made. Commands on different nodes commute, so the result
-        computes the same thing; the remaining preparations, edges and the output corrections come
-        last. The result is not always the least ``max_space`` possible (the tests compare it with an
-        exhaustive search on small patterns).
-        """
+        """The same computation reordered to keep few nodes alive (:func:`greedy_order`), or this pattern when the
+        new order is not better."""
         std = self.standardize()
-        preparations = {c.node: c for c in std.commands if isinstance(c, N)}
-        edges = [c for c in std.commands if isinstance(c, E)]
-        waiting = [c for c in std.commands if isinstance(c, M)]
         corrections = [c for c in std.commands if isinstance(c, (X, Z))]
-        alive = set(std.inputs)
-        known: set[int] = set()
-        commands: list[Command] = []
 
-        def needs(m: M) -> list[int]:
-            around = {m.node} | {e.j if e.i == m.node else e.i for e in edges if m.node in (e.i, e.j)}
-            return sorted(n for n in around if n not in alive)
+        def depends_on(m: M) -> set[int | None]:
+            return {_measured_node(r) for v in _parameters(m) for r in _refs(v)}
 
-        while waiting:
-            ready = [m for m in waiting if all(_measured_node(r) in known for v in _parameters(m) for r in _refs(v))]
-            m = min(ready, key=lambda c: len(needs(c)))
-            for n in needs(m):
-                commands.append(preparations.pop(n))
-                alive.add(n)
-            commands += [e for e in edges if m.node in (e.i, e.j)]
-            edges = [e for e in edges if m.node not in (e.i, e.j)]
-            commands.append(m)
-            waiting.remove(m)
-            known.add(m.node)
-        return Pattern([*commands, *preparations.values(), *edges, *corrections], self.inputs)
+        reordered = Pattern([*greedy_order(std.commands, std.inputs, (N, E, M), depends_on), *corrections], self.inputs)
+        return reordered if reordered.max_space() < self.max_space() else self
 
     # ------------------------------------------------------------------------- JSON
     def to_dict(self) -> dict[str, Any]:
@@ -454,6 +400,118 @@ def _decode(data: dict[str, Any]) -> Command:
 
 
 # ----------------------------------------------------------------------------- reading JSON (also for qubit patterns)
+def check_commands(
+    commands: Sequence[Any],
+    inputs: Sequence[int],
+    known: Mapping[str, Any],
+    unknown_source: Callable[[Any, Sequence[int]], str | None],
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """The measured nodes in time order and the sorted outputs of a pattern that can run.
+
+    Shared by the CV and the qubit patterns.
+
+    Parameters
+    ----------
+    commands, inputs
+        The pattern.
+    known
+        ``{name: class}`` of its commands; ``N`` prepares, ``E`` has nodes ``i`` and ``j``, ``M`` measures.
+    unknown_source
+        ``unknown_source(command, measured)``: what is wrong with the outcomes ``command`` depends on when
+        only the nodes ``measured`` are known, or ``None``.
+
+    Raises
+    ------
+    InputError
+        An input is repeated, a node is prepared twice or used before its preparation or after its
+        measurement, or a command depends on an outcome not known yet.
+    """
+    if len(set(inputs)) != len(inputs):
+        raise InputError(f"inputs must be distinct, got {list(inputs)}")
+    live = set(inputs)
+    prepared = set(inputs)
+    measured: list[int] = []
+    for k, c in enumerate(commands):
+        if type(c) not in known.values():
+            *names, last = known
+            raise InputError(f"command {k} is not {', '.join(names)} or {last}: {c!r}")
+        where = f"command {k} ({type(c).__name__})"
+        if isinstance(c, known["N"]):
+            if c.node in prepared:
+                raise InputError(f"{where}: node {c.node} is an input or already prepared")
+            prepared.add(c.node)
+            live.add(c.node)
+            continue
+        for n in (c.i, c.j) if isinstance(c, known["E"]) else (c.node,):
+            if n not in live:
+                state = "measured" if n in measured else "not prepared"
+                raise InputError(f"{where} acts on node {n}, which is {state}")
+        if problem := unknown_source(c, measured):
+            raise InputError(f"{where} {problem}")
+        if isinstance(c, known["M"]):
+            live.discard(c.node)
+            measured.append(c.node)
+    return tuple(measured), tuple(sorted(live))
+
+
+def most_alive(commands: Iterable[Any], inputs: Sequence[int], prepare: type[Any], measure: type[Any]) -> int:
+    """The largest number of nodes alive at once: one more at each ``prepare``, one less at each ``measure``."""
+    live = largest = len(inputs)
+    for c in commands:
+        live += isinstance(c, prepare) - isinstance(c, measure)
+        largest = max(largest, live)
+    return largest
+
+
+def greedy_order(
+    commands: Sequence[Any],
+    inputs: Sequence[int],
+    kinds: tuple[type[Any], type[Any], type[Any]],
+    depends_on: Callable[[Any], Collection[int | None]],
+) -> list[Any]:
+    """The preparations, edges and measurements of a standard pattern in an order that keeps few nodes alive.
+
+    The measurements are taken one at a time: among those that depend only on outcomes already known,
+    the one that needs the fewest new preparations (itself and its neighbours) comes next, ties broken
+    by the order given. Just before it, the nodes it needs are prepared and its edges made. Commands on
+    different nodes commute, so the pattern computes the same thing; the remaining preparations and
+    edges come last. A heuristic: the result does not always need the fewest nodes (the tests compare
+    it with an exhaustive search on small patterns). Shared by the CV and the qubit patterns.
+
+    Parameters
+    ----------
+    commands, inputs
+        The standard pattern.
+    kinds
+        Its classes of preparation, edge and measurement commands.
+    depends_on
+        The measured nodes whose outcomes a measurement needs.
+    """
+    prepare, entangle, measure = kinds
+    preparations = {c.node: c for c in commands if isinstance(c, prepare)}
+    edges = [c for c in commands if isinstance(c, entangle)]
+    waiting = [c for c in commands if isinstance(c, measure)]
+    alive = set(inputs)
+    known: set[int] = set()
+    ordered: list[Any] = []
+
+    def needs(m: Any) -> list[int]:
+        around = {m.node} | {e.j if e.i == m.node else e.i for e in edges if m.node in (e.i, e.j)}
+        return sorted(around - alive)
+
+    while waiting:
+        m = min((m for m in waiting if known.issuperset(depends_on(m))), key=lambda c: len(needs(c)))
+        for n in needs(m):
+            ordered.append(preparations.pop(n))
+            alive.add(n)
+        ordered += [e for e in edges if m.node in (e.i, e.j)]
+        edges = [e for e in edges if m.node not in (e.i, e.j)]
+        ordered.append(m)
+        waiting.remove(m)
+        known.add(m.node)
+    return [*ordered, *preparations.values(), *edges]
+
+
 def read_pattern[T](data: object, schema: str, decode: Callable[[Any], Any], make: Callable[..., T]) -> T:
     """``make(commands, inputs)`` from pattern data of ``schema``, each command read by ``decode``.
 

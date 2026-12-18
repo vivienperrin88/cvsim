@@ -12,7 +12,7 @@ from collections.abc import Collection
 
 import numpy as np
 
-from qassian.mbqc import Graph, OpenGraph, QubitPattern
+from qassian.mbqc import Graph, OpenGraph, QubitPattern, find_qubit_flow
 from qassian.mbqc.qubit_patterns import E, M, N, X
 
 PLANES = ("XY", "YZ", "XZ")
@@ -98,4 +98,34 @@ def brute_force(og: OpenGraph, labels: dict[int, str]) -> bool:
             for k, u in enumerate(order)
         )
         for order in itertools.permutations(og.measured)
+    )
+
+
+def circuit_pattern(rng: np.random.Generator, wires: int, length: int, gadgets: int) -> QubitPattern:
+    """A pattern shaped like a circuit, with a flow by construction and half of its angles Paulis.
+
+    ``wires`` chains of ``length`` nodes run from an input to an output (the first wire starts in ``|+⟩``
+    instead), with edges between wires at equal steps, and ``gadgets`` nodes measured in ``YZ``, each joined to
+    one or two nodes of one step: such a node corrects itself (``p(u) = {u}``), after the nodes of the step before
+    and before the nodes it is joined to.
+    """
+
+    def node(w: int, t: int) -> int:
+        return w + wires * t
+
+    edges = [(node(w, t), node(w, t + 1)) for w in range(wires) for t in range(length - 1)]
+    for t in range(length):
+        edges += [(node(a, t), node(b, t)) for a in range(wires) for b in range(a) if rng.random() < 0.5]
+    chain_nodes = wires * length
+    for g in range(chain_nodes, chain_nodes + gadgets):
+        t, joined = int(rng.integers(length)), int(rng.integers(1, min(wires, 2) + 1))
+        edges += [(node(int(w), t), g) for w in rng.choice(wires, joined, replace=False)]
+    outputs = [node(w, length - 1) for w in range(wires)]
+    og = OpenGraph(Graph.from_edges(chain_nodes + gadgets, edges), range(1, wires), outputs)
+    labels = {u: "XY" if u < chain_nodes else "YZ" for u in og.measured}
+    flow = find_qubit_flow(og, labels)
+    assert flow is not None
+    quarters = {u: float(rng.integers(4)) * math.pi / 2 for u in labels}
+    return flow.to_pattern(
+        {u: (p, quarters[u] if rng.random() < 0.5 else float(rng.uniform(0.1, 1.4))) for u, p in labels.items()}
     )

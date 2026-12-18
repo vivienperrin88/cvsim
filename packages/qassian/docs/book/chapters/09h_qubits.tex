@@ -180,7 +180,7 @@ operators), \code{qDepolarizing}, \code{qDephasing}, \code{qAmplitudeDamping}; a
 \code{qMeasure(plane, angle)}, whose angle may depend on outcomes. Each registry entry records the
 register it acts on, and a program holds qubit operations or mode operations, never both.
 
-Two backends run them, registered after the CV ones: \code{"statevector"} (at most 20 qubits, $2^{20}$
+Two backends run them, registered after the CV ones (a third, for Clifford programs, is in \cref{ch:stabilizer}): \code{"statevector"} (at most 20 qubits held at once, $2^{20}$
 amplitudes, 16~MB; no channels) and \code{"density_matrix"} (at most 10 qubits, $2^{20}$ entries; with
 channels). \code{run} picks the state vector when it can. Every qubit starts in $|0\rangle$. A
 measurement reports 0 or 1 with its probability as the density and consumes its qubit; its label gives
@@ -194,7 +194,7 @@ likely than $10^{-14}$ (round-off of an exact zero is $10^{-32}$ to $10^{-17}$) 
 \label{alg:qubit-run}
 \begin{algorithmic}[1]
 \Require bound qubit program; outcomes policy; generator if an outcome is sampled
-\State state $\gets |0\dots0\rangle$; live $\gets$ all qubits (sorted)
+\State state and live $\gets$ empty \Comment{a qubit joins in $|0\rangle$ when first used}
 \For{each operation, its expressions evaluated with the bits so far}
   \If{preparation}
     \State remove the qubit if live (trace out, or product check); insert the new state at its sorted place
@@ -245,8 +245,7 @@ $\lambda = 4p/3$.
 \end{pitfall}
 
 \begin{planned}
-Flows over GF(2) shared with the CV code (Q3); the stabiliser simulator and the removal of Pauli measurements (Q4); qubit circuits
-(Q5); noise models of patterns (Q6); the GKP encoding (Q7).
+Qubit circuits (Q5); noise models of patterns (Q6); the GKP encoding (Q7).
 \end{planned}
 
 \booklisting{17_qubits.py}{Plane bases, the Clifford table, a measurement with feed-forward, and a channel on

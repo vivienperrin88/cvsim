@@ -26,7 +26,8 @@ from ..errors import InputError
 from ..gaussian import GaussianState, NoiseLedger
 from ..gaussian import symplectic as sy
 from ..ir import Op, Program, Ref
-from ..qubit import DensityMatrix, StateVector
+from ..qubit import DensityMatrix, StabilizerState, StateVector
+from ..qubit.gates import quarter_turns
 
 if TYPE_CHECKING:  # the Fock backend imports this module
     from .fock import FockState
@@ -64,13 +65,16 @@ class Capabilities:
     feedforward
         Whether it evaluates parameters that depend on earlier outcomes.
     max_modes
-        Largest register it accepts (``None``: no limit of its own).
+        The most modes it can hold at once (:func:`most_live_modes`; ``None``: no limit of its own).
+    clifford_only
+        Whether the angles of rotations, preparations and measurements must be multiples of ``π/2``.
     """
 
     operations: frozenset[str]
     sampled: frozenset[str]
     feedforward: bool = True
     max_modes: int | None = None
+    clifford_only: bool = False
 
     def missing(self, program: Program) -> str | None:
         """The first thing ``program`` needs and this backend lacks, as a phrase completing "cannot …",
@@ -81,8 +85,8 @@ class Capabilities:
         program
             The program.
         """
-        if self.max_modes is not None and program.num_modes > self.max_modes:
-            return f"run {program.num_modes} modes (at most {self.max_modes})"
+        if self.max_modes is not None and (held := most_live_modes(program)) > self.max_modes:
+            return f"hold {held} modes at once (at most {self.max_modes})"
         if program.has_feedforward and not self.feedforward:
             return "run feed-forward"
         for k, o in enumerate(program.ops):
@@ -90,7 +94,47 @@ class Capabilities:
                 return f"run operation {k} ({o.name}); it supports {sorted(self.operations)}"
             if o.kind == "measure" and o.params.get("outcome") is None and o.name not in self.sampled:
                 return f"sample operation {k} ({o.name}): give its outcome"
+            if self.clifford_only and (angle := non_clifford_angle(o)) is not None:
+                return f"run operation {k} ({o.name}): its angle {angle:.6g} is not a multiple of π/2"
         return None
+
+
+def non_clifford_angle(o: Op) -> float | None:
+    """The angle of a qubit operation when it is a number but not a multiple of ``π/2``, else ``None``.
+
+    Parameters
+    ----------
+    o
+        A qubit operation; an angle that is still an expression of outcomes gives ``None``.
+    """
+    angle = o.params.get("theta", o.params.get("angle"))
+    if isinstance(angle, (int, float)) and quarter_turns(angle) is None:
+        return float(angle)
+    return None
+
+
+def most_live_modes(program: Program) -> int:
+    """The largest number of modes ``program`` holds at once.
+
+    A mode is held from the first operation that uses it until its measurement (and again from a new
+    preparation). The modes that no operation uses belong to the final state, so they are held at the
+    end.
+
+    Parameters
+    ----------
+    program
+        The program.
+    """
+    live: set[int] = set()
+    used: set[int] = set()
+    most = 0
+    for o in program.ops:
+        live |= set(o.modes)
+        used |= live
+        most = max(most, len(live))
+        if o.kind == "measure":
+            live -= set(o.modes)
+    return max(most, len(live) + program.num_modes - len(used))
 
 
 @dataclass(frozen=True)
@@ -111,13 +155,14 @@ class Result:
     """What a run produces.
 
     ``state`` is a :class:`~qassian.gaussian.GaussianState` (Gaussian backends), a
-    :class:`~qassian.backends.fock.FockState`, or a qubit :class:`~qassian.qubit.StateVector` or
-    :class:`~qassian.qubit.DensityMatrix`, on the program modes (or qubits) listed in ``modes``, or
-    ``None`` when every mode was measured. ``ledger`` is the noise ledger when the backend keeps one.
-    ``log_density`` is the sum of the log densities of all outcomes (``0`` without measurements).
+    :class:`~qassian.backends.fock.FockState`, or a qubit :class:`~qassian.qubit.StateVector`,
+    :class:`~qassian.qubit.DensityMatrix` or :class:`~qassian.qubit.StabilizerState`, on the program
+    modes (or qubits) listed in ``modes``, or ``None`` when every mode was measured. ``ledger`` is the
+    noise ledger when the backend keeps one. ``log_density`` is the sum of the log densities of all
+    outcomes (``0`` without measurements).
     """
 
-    state: GaussianState | FockState | StateVector | DensityMatrix | None
+    state: GaussianState | FockState | StateVector | DensityMatrix | StabilizerState | None
     modes: tuple[int, ...]
     outcomes: tuple[Outcome, ...] = ()
     backend: str = ""
@@ -166,7 +211,7 @@ class Shots:
 
     records: tuple[tuple[Outcome, ...], ...]
     backend: str = ""
-    states: tuple[GaussianState | FockState | StateVector | DensityMatrix | None, ...] | None = None
+    states: tuple[GaussianState | FockState | StateVector | DensityMatrix | StabilizerState | None, ...] | None = None
 
     def __len__(self) -> int:
         return len(self.records)

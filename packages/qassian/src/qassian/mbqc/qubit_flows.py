@@ -75,7 +75,7 @@ import numpy as np
 
 from ..core import gf2
 from ..errors import InputError
-from ..qubit.gates import PLANES
+from ..qubit.gates import PLANES, quarter_turns
 from ._layers import Layers, causal_corrections, search_by_layers
 from .open_graphs import OpenGraph
 from .qubit_patterns import PLANE_AXES, Command, E, M, N, QubitPattern, X, Z
@@ -95,7 +95,6 @@ _DEFAULT = {
     "Z": ("YZ", 0.0),
 }
 # An angle this close to a multiple of π/2 is a Pauli axis: the round-off of angles computed from π.
-_PAULI_ATOL = 1e-12
 
 
 def pauli_label(plane: str, angle: float) -> str:
@@ -115,10 +114,8 @@ def pauli_label(plane: str, angle: float) -> str:
     """
     if plane not in PLANES:
         raise InputError(f"plane must be one of {list(PLANES)}, got {plane!r}")
-    quarter = round(angle / (math.pi / 2))
-    if abs(angle - quarter * math.pi / 2) > _PAULI_ATOL:
-        return plane
-    return PLANE_AXES[plane][quarter % 2]
+    quarter = quarter_turns(angle)
+    return plane if quarter is None else PLANE_AXES[plane][quarter % 2]
 
 
 # ----------------------------------------------------------------------------- checks

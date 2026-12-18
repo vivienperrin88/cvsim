@@ -48,7 +48,12 @@ Implemented (Q3):
 * :mod:`~qassian.mbqc.qubit_flows` -- causal flow, generalised flow and Pauli flow of qubit open graphs
   (one linear system over GF(2) per layer), the pattern of a flow and the flow of a pattern.
 
-Planned: Pauli preprocessing (Q4), qubit noise models (Q6) and the GKP encoding (Q7).
+Implemented (Q4):
+
+* :mod:`~qassian.mbqc.pauli_removal` -- the Pauli measurements of a qubit pattern done in advance on its
+  graph, which leaves a smaller pattern; :meth:`QubitPattern.minimize_space` reorders the rest.
+
+Planned: qubit noise models (Q6) and the GKP encoding (Q7).
 """
 
 from __future__ import annotations
@@ -63,6 +68,7 @@ from . import (
     lowering,
     open_graphs,
     patterns,
+    pauli_removal,
     precontraction,
     qubit_flows,
     qubit_patterns,
@@ -76,6 +82,7 @@ from .graphs import Graph
 from .lowering import pattern_map, to_program
 from .open_graphs import OpenGraph
 from .patterns import E, M, N, Pattern, X, Z, outcome
+from .pauli_removal import PauliRemoval, remove_pauli_measurements
 from .precontraction import Precontracted, precontract, removable
 from .qubit_flows import QubitFlow, find_qubit_flow, flow_of_pattern, qubit_causal_flow
 from .qubit_patterns import QubitPattern
@@ -90,6 +97,7 @@ __all__ = [
     "N",
     "OpenGraph",
     "Pattern",
+    "PauliRemoval",
     "Precontracted",
     "QubitFlow",
     "QubitPattern",
@@ -112,12 +120,14 @@ __all__ = [
     "outcome",
     "pattern_map",
     "patterns",
+    "pauli_removal",
     "precontract",
     "precontraction",
     "qubit_causal_flow",
     "qubit_flows",
     "qubit_patterns",
     "removable",
+    "remove_pauli_measurements",
     "stepping",
     "to_program",
     "transpilation",

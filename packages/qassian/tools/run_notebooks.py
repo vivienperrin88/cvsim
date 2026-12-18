@@ -57,22 +57,37 @@ def merge_adjacent_streams(nb: nbformat.NotebookNode) -> None:
         cell.outputs = merged
 
 
+def execute(nb: nbformat.NotebookNode, timeout: int) -> None:
+    """Run ``nb`` in a fresh kernel, its outputs saved in place; start the kernel a second time if it never answered.
+
+    A clock correction on the machine (a resumed laptop, WSL) can end nbclient's 60 s wait for the
+    kernel after a few seconds. No cell has run at that point, so a second start hides no failure.
+    """
+    for attempt in (1, 2):
+        # record_timing=False: no execution timestamps in the saved file, so a rerun leaves it unchanged
+        client = NotebookClient(
+            nb,
+            timeout=timeout,
+            kernel_name="python3",
+            resources={"metadata": {"path": str(NB_DIR)}},
+            record_timing=False,
+        )
+        try:
+            client.execute()
+            return
+        except RuntimeError as exc:
+            if attempt == 2 or "Kernel didn't respond" not in str(exc):
+                raise
+
+
 def run(path: Path, timeout: int, write: bool) -> tuple[bool, float, str]:
     committed = path.read_text(encoding="utf-8")
     nb = nbformat.read(path, as_version=4)
     probe = nbformat.v4.new_code_cell(CHECK_CELL)
     nb.cells.append(probe)
-    # record_timing=False: no execution timestamps in the saved file, so a rerun leaves it unchanged
-    client = NotebookClient(
-        nb,
-        timeout=timeout,
-        kernel_name="python3",
-        resources={"metadata": {"path": str(NB_DIR)}},
-        record_timing=False,
-    )
     t0 = time.perf_counter()
     try:
-        client.execute()
+        execute(nb, timeout)
         ok, msg = True, ""
     except Exception as exc:
         ok, msg = False, str(exc).splitlines()[-1] if str(exc) else type(exc).__name__

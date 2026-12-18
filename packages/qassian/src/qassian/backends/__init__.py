@@ -4,12 +4,13 @@
   decision D2, same programs and same :class:`Result` on either engine;
 * :class:`FockBackend` — dense density matrices with a photon cutoff: every operation, Gaussian or
   not;
-* :class:`StateVectorBackend` and :class:`DensityMatrixBackend` — qubit programs (operations ``q…``,
-  roadmap Q1), on pure states, or on mixed states with channels;
+* :class:`StateVectorBackend`, :class:`DensityMatrixBackend` and :class:`StabilizerBackend` — qubit
+  programs (operations ``q…``, roadmap Q1 and Q4), on pure states, on mixed states with channels, or
+  on stabiliser states of any size for Clifford programs;
 * :mod:`.registry` — the backends by name, with the :class:`Capabilities` each declares
   (decision D12); :func:`select_backend` / :func:`run` choose the first, in order of priority, that
   can run a program: the Gaussian backend when possible, the Fock backend otherwise; for a qubit
-  program, the state vector when possible, the density matrix otherwise.
+  program, the state vector when possible, then the density matrix, then the stabiliser state.
 * :func:`run` — one run (a :class:`Result`) or ``shots`` runs (:class:`Shots`), with outcomes chosen at
   run time (``outcomes={label: value}`` or ``"zero"``, :func:`with_outcomes`).
 * :func:`labelled_values` / :func:`resolve` — feed-forward: the values expressions see for each
@@ -44,7 +45,7 @@ from .base import (
 )
 from .fock import FockBackend, FockState
 from .gaussian import GaussianBackend
-from .qubit import DensityMatrixBackend, StateVectorBackend
+from .qubit import DensityMatrixBackend, StabilizerBackend, StateVectorBackend
 from .registry import available, register, registered, unregister
 
 __all__ = [
@@ -58,6 +59,7 @@ __all__ = [
     "OutcomePolicy",
     "Result",
     "Shots",
+    "StabilizerBackend",
     "StateVectorBackend",
     "available",
     "check_runnable",
@@ -81,6 +83,7 @@ if (
 register("fock", FockBackend, priority=30, options=("cutoff", "cutoff_tol"))
 register("statevector", StateVectorBackend, priority=40)
 register("density_matrix", DensityMatrixBackend, priority=50)
+register("stabilizer", StabilizerBackend, priority=60)
 
 
 def select_backend(program: Program, outcomes: OutcomePolicy = None, **options: Any) -> Backend:
@@ -110,7 +113,7 @@ def run(
     **options: Any,
 ) -> Result | Shots:
     """Run ``program`` on ``backend``: an instance, a registered name (``"gaussian"``, ``"qttlind"``,
-    ``"fock"``, ``"statevector"``, ``"density_matrix"``), or ``None`` to choose automatically.
+    ``"fock"``, ``"statevector"``, ``"density_matrix"``, ``"stabilizer"``), or ``None`` to choose automatically.
 
     Parameters
     ----------

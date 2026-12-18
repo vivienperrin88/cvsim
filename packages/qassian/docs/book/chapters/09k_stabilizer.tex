@@ -1,0 +1,306 @@
+\chapter{Stabiliser states and Pauli measurements}
+\label{ch:stabilizer}
+
+The state vector of \cref{ch:qubits} doubles with every qubit. Clifford gates and Pauli measurements do not need
+it: they keep a state in a family described by a graph. Session Q4 adds these states
+(\code{qassian.qubit.StabilizerState}), a backend that runs Clifford programs on any number of qubits, and the main
+use of both in measurement-based computing: the Pauli measurements of a pattern are done in advance, on the
+graph, and leave a smaller pattern (\code{qassian.mbqc.remove_pauli_measurements}). It also brings space minimisation
+to qubit patterns. The sources read for this session are Anders and Briegel (Phys.\ Rev.\ A 73, 022334, 2006,
+arXiv:quant-ph/0504117, below AB) and Backens, Miller-Bakewell, de Felice, Lobski and van de Wetering
+(Quantum 5, 421, 2021, arXiv:2003.01664, below BMFLW). Others are cited from memory and marked so. The rules used
+by the code are derived here.
+
+\section{The graph form}
+\label{sec:stab-form}
+
+A state of $n$ qubits is a \emph{stabiliser state} when it is the only common $+1$ eigenstate of $n$ independent,
+commuting products of Paulis. Every such state can be written
+\begin{equation}
+|\psi\rangle = \bigotimes_k C_k\, |G\rangle , \qquad |G\rangle = \prod_{(i,j)\in G} CZ_{ij}\,|{+}\cdots{+}\rangle ,
+\label{eq:stab-form}
+\end{equation}
+up to a global phase, with one of the 24 Cliffords of \cref{sec:qubit-clifford} on each qubit. This is quoted (Van den
+Nest, Dehaene and De Moor, Phys.\ Rev.\ A 69, 022316, 2004, from memory), but the code does not rely on it: every
+operation below starts from this form and ends in it. The graph state is fixed by the stabilisers of
+\cref{eq:qflow-stabiliser}, $K_a = X_a\prod_{b\in N(a)}Z_b$, with $N(a)$ the neighbours of $a$. On the state $|\psi\rangle$ a
+Pauli $P$ of qubit $a$ acts on the graph state as $C_a^\dagger P C_a$, again a Pauli up to a sign.
+
+\section{Local complementation}
+\label{sec:stab-lc}
+
+The form is not unique. Let $G*a$ be $G$ with every edge between two neighbours of $a$ complemented: added if absent,
+removed if present. Then, up to a global phase,
+\begin{equation}
+|G\rangle = R_X(-\tfrac{\pi}{2})_a \prod_{b\in N(a)} S_b \; |G*a\rangle .
+\label{eq:stab-lc}
+\end{equation}
+
+\paragraph{Derivation.} Since $K_a|G\rangle = |G\rangle$, the operators $X_a$ and $\prod_b Z_b$ act alike on $|G\rangle$, and so do
+their exponentials:
+\[
+R_X(-\tfrac{\pi}{2})_a|G\rangle = e^{i\frac{\pi}{4}X_a}|G\rangle = e^{i\frac{\pi}{4}\prod_b Z_b}|G\rangle .
+\]
+The right-hand side is diagonal. On a bit string with $w$ ones among the neighbours of $a$ it is the phase
+$e^{i\frac{\pi}{4}(-1)^w}$, and for $w = 0, 1, 2, 3$ modulo 4
+\[
+e^{i\frac{\pi}{4}(-1)^w} = e^{i\frac{\pi}{4}}\,(-i)^w\,(-1)^{w(w-1)/2} .
+\]
+The factor $(-i)^w$ is an $S^\dagger$ on each neighbour. The factor $(-1)^{w(w-1)/2}$ is a $CZ$ on each pair of
+neighbours, since $w(w-1)/2$ pairs have both bits at 1; these $CZ$ complement the edges. Hence
+$R_X(-\frac{\pi}{2})_a|G\rangle = \prod_b S^\dagger_b|G*a\rangle$ up to a phase. The same statement for $G*a$, whose complement at
+$a$ is $G$ with the same neighbours of $a$, reads $|G\rangle = \prod_b S_b R_X(-\frac{\pi}{2})_a|G*a\rangle$, which is
+\cref{eq:stab-lc} (AB, Theorem~3). The build checks it on the $\valStabLcCases$ pairs of a graph on four nodes and a node: the
+overlap is 1 to $\valStabLcWorst$. \Cref{fig:stab-lc} shows the star and the complete graph.
+
+\paragraph{What was used.} Only $K_a$. The rule therefore holds when the other nodes do not start in $|+\rangle$, or are
+entangled with something else. An input of a pattern, whose state is arbitrary, may be a neighbour of $a$ but not $a$
+itself. The code calls such nodes \emph{free}.
+
+\begin{figure}[ht]
+\centering
+\input{generated/tikz_stab_star.tex}\hspace{15mm}
+\input{generated/tikz_stab_complete.tex}
+\caption{Left: a star. Right: its local complement at node 0. The two graph states differ by $R_X(-\pi/2)$ on node 0 and
+$S$ on the others. Drawn by \code{viz.draw}.}
+\label{fig:stab-lc}
+\end{figure}
+
+\section{Measuring a Pauli}
+\label{sec:stab-measure}
+
+\paragraph{Along $Z$.} If the Pauli acts on the graph state as $+Z_a$, write $|G\rangle$ by the value $z$ of qubit $a$:
+\[
+|G\rangle = \tfrac{1}{\sqrt2}\sum_z |z\rangle_a \prod_{b\in N(a)} Z_b^z\,|G-a\rangle .
+\]
+Outcome $z$ has probability $\frac12$ and leaves the graph without $a$, with a $Z$ on each neighbour if $z = 1$. If it acts as
+$-Z_a$, outcomes 0 and 1 are exchanged.
+
+\paragraph{Along $X$ or $Y$.} By \cref{eq:stab-lc} a complementation at $a$ multiplies $C_a$ on the right by
+$R_X(-\frac{\pi}{2})$, whose conjugation exchanges $Y$ and $Z$ up to signs. A complementation at a neighbour multiplies it
+by $S$, which exchanges $X$ and $Y$. So $Y$ needs one complementation and $X$ two (\cref{alg:stab-turn}), and the
+measurement becomes one along $\pm Z$.
+
+\paragraph{Certain outcomes.} $X$ on a node without neighbours has no partner. The node is then in $|+\rangle$, an eigenstate:
+the outcome is certain, 0 for $+X$ and 1 for $-X$. If all the neighbours are free no rule applies: the measurement projects
+them on an eigenspace of $\prod_b Z_b$, which cannot be done without knowing their state. For a stabiliser state no node is
+free, and every Pauli outcome has probability $0$, $\frac12$ or 1.
+
+\begin{algorithm}[ht]
+\caption{\code{GraphForm.turn_to_z} and \code{GraphForm.measure}}
+\label{alg:stab-turn}
+\begin{algorithmic}[1]
+\Require a graph form, a node $a$ that is not free, a Pauli $P$, the wanted outcome $m$
+\State $\pm Q \gets C_a^\dagger P C_a$ \Comment{table \code{PAULI_IMAGE}}
+\If{$Q = X$ and $N(a) = \emptyset$} the outcome is certain; remove $a$ and stop \EndIf
+\If{$Q = X$}
+  \State $b \gets$ the neighbour of $a$, not free, with the fewest neighbours; \textbf{if} none \Return false
+  \State complement at $b$ \Comment{$X \to Y$}
+\EndIf
+\If{$Q$ was $X$ or $Y$} complement at $a$ \Comment{$Y \to Z$} \EndIf
+\State $\pm Z \gets C_a^\dagger P C_a$; $z \gets m$, or $m \oplus 1$ if the sign is $-$
+\State if $z = 1$: $C_b \gets C_b Z$ for each neighbour $b$ of $a$
+\State remove $a$ and its edges
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Cost.} A complementation at a node with $d$ neighbours changes up to $d(d-1)/2$ edges. The choice of $b$ keeps $d$
+small where possible. All the Cliffords are table look-ups, so the arithmetic is exact and no tolerance appears. Memory
+follows the number of edges, at most $n(n-1)/2$.
+
+\section{Clifford gates and expectations}
+\label{sec:stab-gates}
+
+\paragraph{One qubit.} $C_a \gets C C_a$.
+
+\paragraph{CZ.} If $C_a$ keeps $Z$ up to a sign it is diagonal, or diagonal times $X$, and it passes a $CZ$: since
+$CZ\,X_a = X_a Z_b\,CZ$, an $X$ leaves a $Z$ on the other qubit. When both Cliffords keep $Z$, the $CZ$ reaches the graph and
+toggles the edge. Otherwise the procedure of \cref{alg:stab-turn} with $P = Z$ makes $C_a^\dagger Z C_a = \pm Z$, without
+complementing at $b$, which would undo the other Clifford. It fails for a qubit whose only neighbour is the other one, or
+that has none. The pair is then one of $2\times24\times24$ forms, and the new form is searched among them by comparing the
+four amplitudes, once per form. One of the two may have other neighbours. Its Clifford then keeps $Z$, and only
+replacements that keep $Z$ with the same sign are tried: both sides of the identity are then equal for each value of that
+qubit, and stay equal after the diagonal $CZ$ of its other edges. $CX$ and $SWAP$ are products of $CZ$ and $H$.
+
+\paragraph{Expectation of a product of Paulis.} Moving the product through the Cliffords gives a sign and a product $Q$ of
+Paulis on the graph state. Let $p$ be the nodes where $Q$ has $X$ or $Y$. The only product of stabilisers with these $X$
+factors is $K_p$. Moving its $X$ factors to the left, each edge inside $p$ gives one sign, and $XZ = -iY$ on each of the
+$y$ nodes of $p$ that are also in $\mathrm{Odd}(p)$:
+\begin{equation}
+K_p = (-1)^{e(p)}\,(-i)^{y} \bigotimes_{k} Q_k ,
+\label{eq:stab-expectation}
+\end{equation}
+with $e(p)$ the number of edges inside $p$. If $Q$ has $Z$ or $Y$ exactly on $\mathrm{Odd}(p)$ its expectation is
+$(-1)^{e(p) + y/2}$ ($y$ is even, since $K_p$ is Hermitian). Otherwise $Q$ anticommutes with some $K_a$ and its expectation
+is 0.
+
+\paragraph{The backend.} \code{"stabilizer"} runs the loop of \cref{alg:qubit-run} on this state. It accepts preparations,
+gates and measurements whose angles are multiples of $\pi/2$, with feed-forward and any number of qubits, and refuses
+channels. An angle that depends on an outcome is checked when it is known. It has the lowest priority of the three qubit
+backends, so \code{run} chooses it when a Clifford program holds more than 20 qubits at once.
+
+\section{Removing the Pauli measurements of a pattern}
+\label{sec:stab-removal}
+
+A measurement in the plane $(A, B)$ at an angle $\alpha$ measures $A$, $B$, $-A$, $-B$ for $\alpha = 0, \frac{\pi}{2},
+\pi, \frac{3\pi}{2}$. The graph rules apply to it whatever the rest of the pattern does. That the Clifford part of a
+measurement-based computation can be done in advance is due to Raussendorf, Browne and Briegel (Phys.\ Rev.\ A 68, 022312,
+2003, from memory). \Cref{alg:stab-removal} works on the standard form (\cref{sec:qpat-standard}) in three steps.
+
+\paragraph{1. Signals.} Before the measurement of $P$ the pattern applies $X^sZ^t$. It maps $P$ to $\pm P$, with the sign $-$ when
+$s = 1$ and $P$ anticommutes with $X$, or $t = 1$ and $P$ anticommutes with $Z$. So the domains only flip the outcome,
+\begin{equation}
+m = m' \oplus
+\begin{cases}
+t & P = \pm X\\ s \oplus t & P = \pm Y\\ s & P = \pm Z ,
+\end{cases}
+\label{eq:stab-signal}
+\end{equation}
+with $m'$ the outcome of the measurement without domains. They are dropped, and the flip is added to each later domain that
+contains $m$, as in signal shifting (\cref{sec:qpat-signals}) but in every plane. Now no Pauli measurement waits for an
+outcome. Measurements on different nodes commute, so all of them can be done first.
+
+\paragraph{2. Graph.} Each one is done with \cref{alg:stab-turn}. The inputs and the nodes not prepared in $|+\rangle$ are free.
+A node without a usable neighbour is tried again after the others, since its neighbours may have changed.
+
+\paragraph{3. Cliffords.} Let $W$ be the Clifford that the graph leaves on a node. On a measured node the pattern applies
+$X^sZ^tW$ before measuring. The outcomes already fixed make a part of $s$ and $t$ known; that part joins $W$. The rest passes
+through it, $X^sZ^tW = W X^{s'}Z^{t'}$, and $W$ is absorbed by the measurement as in \cref{sec:qpat-standard}: a new plane and a new
+angle. On an output $W$ passes the corrections in the same way and joins the final Clifford.
+
+\begin{algorithm}[ht]
+\caption{\code{remove_pauli_measurements}}
+\label{alg:stab-removal}
+\begin{algorithmic}[1]
+\Require a qubit pattern with a standard form; optionally outcomes chosen for some nodes
+\State standardise
+\For{each measurement in time order} \Comment{\code{_without_pauli_domains}}
+  \State replace every earlier $m_j$ in its domains by $m'_j$ plus its signal
+  \State if it measures a Pauli: record its signal (\cref{eq:stab-signal}) and empty its domains
+\EndFor
+\State waiting $\gets$ the Pauli-measured nodes that are not free, those with a chosen outcome first
+\Repeat \Comment{\code{_measure_on_graph}}
+  \For{each $a$ in waiting}
+    \State $m_a \gets$ the chosen outcome, else the certain one, else 0
+    \State refuse a chosen outcome that has probability 0
+    \State measure $a$ on the graph (\cref{alg:stab-turn}); if it was possible, drop $a$ from waiting
+  \EndFor
+\Until{nothing was removed in this round}
+\State write $N$, $E$, $M$ and the corrections of the nodes left; absorb the Cliffords \Comment{\code{_pattern_left}}
+\Ensure the new pattern, the fixed outcomes $m'$, the signals
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Which outcome.} Either value of a random outcome gives the output of the original pattern on the branches with that
+value; if the pattern is deterministic, all branches give the same. The code takes 0 (owner's decision), but an outcome
+can be certain and equal to 1. On the triangle
+\begin{equation}
+K_0K_1K_2 = -X_0X_1X_2 ,
+\label{eq:stab-triangle}
+\end{equation}
+from \cref{eq:stab-expectation} with $e = 3$ and $y = 0$: the three $X$ outcomes add up to 1 modulo 2, so after two zeros
+the third is 1. Taking 0 there would give the output of a branch that never happens. \code{PauliRemoval.outcomes} reports the
+values, and \code{original_outcomes} gives the outcomes of the original pattern for a run of the new one.
+
+\paragraph{What is left.} Every node measured at another angle, every output, the inputs, and the Pauli-measured nodes that never
+have a usable neighbour. BMFLW, Theorem~4.12 (quoted; read for this session) says that this last kind does not occur when
+the pattern has a generalised flow: all the Pauli measurements except those on inputs can be removed, and the new pattern has
+a g-flow again. The tests check both statements on random patterns with a flow.
+
+\paragraph{Example.} Two wires of nine nodes joined by three rungs (\cref{fig:stab-ladder}), all angles multiples of
+$\frac{\pi}{2}$ but two. Of its $\valStabLadderNodes$ nodes $\valStabLadderLeft$ are left: two inputs, two outputs and the two
+general angles. On its $\valStabLadderBranches$ branches the new pattern gives the output of the circuit multiplied as
+matrices, to $\valStabLadderWorst$.
+
+\begin{figure}[ht]
+\centering
+\scalebox{1.25}{\input{generated/tikz_stab_ladder.tex}}
+
+\vspace{3mm}
+\scalebox{1.25}{\input{generated/tikz_stab_removed.tex}}
+\caption{Top: the graph of a computation on two qubits, inputs 0 and 1, outputs 16 and 17; only nodes 6 and 11 have an angle that
+is not a multiple of $\pi/2$. Bottom: the pattern left when the Pauli measurements are removed, drawn with its g-flow as in
+\cref{fig:qflow-seven}.}
+\label{fig:stab-ladder}
+\end{figure}
+
+\section{Space}
+\label{sec:stab-space}
+
+A node is alive from its preparation (an input: from the start) to its measurement. \code{QubitPattern.max_space()} counts the
+most nodes alive at once, $w$: the state vector needs $2^w$ amplitudes. \code{minimize_space()} reorders the
+standard form with \cref{alg:space}, whose code now serves the CV and the qubit patterns: among the measurements whose domains are
+known, take the one that needs the fewest new preparations, then prepare and join what it needs. It returns the
+pattern itself when this is not better.
+
+\paragraph{Fewer nodes can need more space.} Removing a node joins others, so the graph left is denser and each node waits for more
+neighbours. \Cref{fig:stabilizer} counts both on the ladder of \cref{fig:stab-ladder} with random angles. The original needs
+$\valStabLadderSpace$ nodes at once for any angles. After the removal $\valStabMoreSpace$ of the $\valStabDrawsTotal$ ladders drawn need
+more. With few general angles the removal pays on a device that prepares its whole graph; for a state vector, compare
+\code{minimize_space().max_space()} on both patterns.
+
+\begin{figure}[ht]
+\centering
+\includegraphics{figures/stabilizer.pdf}
+\caption{Nodes (left) and nodes alive at once after \code{minimize_space} (right) of the ladder of \cref{fig:stab-ladder}, against the
+number of angles that are not multiples of $\pi/2$. Orange: the original pattern. Blue: after the removal, mean, least and
+most over $\valStabDraws$ random placements and angles. Generated by \code{tools/build_book.py}.}
+\label{fig:stabilizer}
+\end{figure}
+
+\begin{incode}
+\code{qassian.qubit.graph_form.GraphForm}: the graph, the Cliffords and the rules of this chapter, changed in place.
+\code{qassian.qubit.StabilizerState}: the immutable state (\code{zero}, \code{plus}, \code{single}, \code{apply}, \code{project},
+\code{insert}, \code{expectation}, \code{stabilizers}, \code{local_complement}, \code{isclose}, \code{to_state_vector}).
+\code{qassian.backends.StabilizerBackend}. \code{qassian.mbqc.pauli_removal}: \code{remove_pauli_measurements},
+\code{PauliRemoval} (\code{pattern}, \code{outcomes}, \code{signals}, \code{original_outcomes}).
+\code{QubitPattern.max_space}, \code{minimize_space}; \code{mbqc.patterns.greedy_order}.
+\end{incode}
+
+\section{Verification}
+\label{sec:stab-verification}
+
+\paragraph{Independent checks} (\code{tests/test_stabilizer.py}, \code{tests/test_pauli_removal.py}). Random Clifford circuits, projections and
+expectations are compared with state vectors on up to six qubits, and $CZ$ on every form of a pair. On 40 to 80 qubits the reference is
+a tableau of stabiliser generators (\code{reference.pauli_tableau}, after Aaronson and Gottesman, Phys.\ Rev.\ A 70, 052328, 2004,
+from memory), which has no graph and is exact. The removal is checked on the dense pattern oracle of
+\cref{sec:qpat-verification}: random patterns in the three planes, with domains, Cliffords and inputs in random states. Each
+branch of the new pattern has the state of the original on the branch that \code{original_outcomes} names, and its probability
+multiplied by $2^k$ when $k$ random outcomes were fixed. Every choice of the fixed outcomes is tried on small patterns. Space is
+compared with an exhaustive search over the orders.
+
+\paragraph{Against graphix 0.4.1} (in \code{tests/contract}, \code{test_contract_stabilizer.py} and
+\code{test_contract_pauli_removal.py}). graphix stores a graph and three flags per node. The states after random gates and measurements on 30 qubits are equal, and the removal
+leaves the same numbers of nodes and the same output, except that graphix drops a measured node left without edges, where \qa{} keeps
+its random outcome. Four upstream issues are pinned as expected failures:
+\begin{enumerate}
+\item \code{GraphState.s} puts $S$ on the neighbours where \cref{eq:stab-lc} requires $S^\dagger$, for nodes that carry $HS$;
+\item \code{GraphState} refuses an identity among the Cliffords it is given, even those it wrote itself;
+\item \code{measure_z} ignores the outcome asked for on an isolated node in $|\pm\rangle$;
+\item \code{remove_pauli_measurements} takes 0 where 1 is certain, and \code{Pattern.simulate} calls it by default.
+\end{enumerate}
+
+\section{Pitfalls}
+\label{sec:stab-pitfalls}
+
+\begin{pitfall}[Stabiliser states and Pauli measurements]
+\begin{itemize}
+\item The graph of a state is not unique: compare states with \code{isclose}, not their edges.
+\item Global phases are not kept.
+\item A pattern that depends on its outcomes keeps only the branch of the fixed ones; choose them with \code{outcomes}.
+\item \code{PauliRemoval.outcomes} are the outcomes without domains, $m'$ in \cref{eq:stab-signal}; use \code{original_outcomes} for $m$.
+\item An outcome is not always free: 1 can be certain.
+\item An angle counts as a multiple of $\pi/2$ within $10^{-12}$; beyond, the measurement stays.
+\item Fewer nodes can need more space.
+\item Inputs stay, even when measured along a Pauli: prepare a node in $|+\rangle$ instead of declaring it an input when its state is
+known.
+\end{itemize}
+\end{pitfall}
+
+\begin{planned}
+Qubit circuits, their transpilation and the circuit of a flow (Q5); noise models and drawings of qubit patterns (Q6); the GKP
+encoding (Q7).
+\end{planned}
+
+\booklisting{20_stabilizer.py}{Local complementation, a GHZ state of 500 qubits, the triangle's certain outcome, and a wire without its Pauli
+measurements.}{ex:stabilizer}

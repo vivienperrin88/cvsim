@@ -34,6 +34,8 @@ FILES = [
     "docs/guide/qubits.md",
     "docs/guide/qubit_patterns.md",
     "docs/guide/qubit_flows.md",
+    "docs/guide/stabilizer.md",
+    "docs/guide/pauli_removal.md",
     "docs/guide/visualisation.md",
     "docs/guide/photon_counting.md",
     "docs/guide/sources.md",

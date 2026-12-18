@@ -246,7 +246,8 @@ decision D20:
   probability as the density; its label gives the bit to expressions. Preparing a live qubit again
   traces it out (density matrix) or requires it to be in a product state (state vector). A
   post-selected outcome of probability below `1e-14` raises `InputError`. Backends `statevector` (≤ 20
-  qubits, no channels, priority 40) and `density_matrix` (≤ 10 qubits, priority 50).
+  qubits, no channels, priority 40), `density_matrix` (≤ 10 qubits, priority 50) and `stabilizer` (below, priority 60). The limits count the
+  qubits held at once: a qubit joins the state when first used and leaves it when measured.
 * **Conditional Paulis.** `qX`, `qY`, `qZ` take an integer `power` (default 1) that may depend on outcomes:
   the Pauli when it is odd, the identity when even, exactly (no global phase); the correction `X^s` is
   `qX(power=s)`, and a sum of bits needs no parity.
@@ -308,6 +309,26 @@ decision D20:
   seven nodes only a g-flow.
 * **Drawings**: as a CV flow, without labels on the arrows, every other layer lowered by a quarter of a row;
   the nodes of each label and those in their own correction set are listed below the graph.
+
+## Stabiliser states and Pauli measurements **[tested]**
+
+`qassian.qubit.StabilizerState`, `qassian.mbqc.remove_pauli_measurements`, roadmap Q4, decision D16:
+
+* **Graph form.** `⊗_k C_k |G⟩`, with `|G⟩ = Π CZ |+…+⟩` and `C_k = CLIFFORDS[k]` ("Qubits"); up to a global phase.
+  It is not unique: `isclose` compares the states, `edges` and `cliffords` only one way to write them.
+* **Local complementation.** `|G⟩ = RX(−π/2)_a Π_{b ∈ N(a)} S_b |G*a⟩`, with `G*a` the graph whose edges between neighbours
+  of `a` are complemented.
+* **Stabilisers** are written as a sign and one letter per qubit, qubit 0 first (`"+XZI"`).
+* **Backend** `stabilizer` (priority 60, no limit on the number of qubits): angles within `1e-12` of a multiple of `π/2`,
+  no channels. An angle that depends on outcomes is checked during the run.
+* **Removed measurements.** Every Pauli measurement of a node prepared in `|+⟩`, except an `X` (after the
+  Cliffords of the graph) whose neighbours are all inputs or prepared otherwise. Nodes keep their numbers.
+* **Outcomes.** Owner's decision for Q4: 0 when it is possible, the certain value otherwise, both reported in
+  `PauliRemoval.outcomes`; the caller may choose others, and a choice of probability zero is an `InputError`. They
+  are the outcomes without domains: the original outcome adds the parity of `PauliRemoval.signals`
+  (`original_outcomes`). A measured node left without edges stays (graphix drops it).
+* **Space.** `max_space()` is the largest number of nodes alive at once, inputs alive from the start;
+  `minimize_space()` returns the pattern itself when its greedy order is not better (CV and qubit patterns).
 
 ## Experiments: samplers and sweeps **[tested]**
 
@@ -567,6 +588,8 @@ fail with the printed version.
 | Squeezers and one interferometer give a cluster state | P. van Loock, C. Weedbrook, M. Gu, Phys. Rev. A 76, 032321 (2007) (reference [14] of MFvL) | `L = exp(i arctan A) O`; the closed form `Z = (A + iε)(I − iεA)⁻¹` is derived here from MFvL Eq. 2.24 | derived; Bloch–Messiah spectrum, The Walrus; the 2007 paper not re-read |
 
 | Qubit flows: causal flow, g-flow, Pauli flow, their patterns | D. E. Browne, E. Kashefi, M. Mhalla, S. Perdrix, New J. Phys. 9, 250 (2007), arXiv:quant-ph/0702212, Defs. 2, 3, 5, Theorems 1, 2, 4; W. Simmons, EPTCS 343, 50 (2021), arXiv:2109.05654, Defs. 2.6, 4.1, Lemma B.1, Appendix A; search by layers: M. Mhalla, S. Perdrix, ICALP 2008, arXiv:0709.2670 | planes and axes as in "Qubits"; angles in radians. **Errata** of Browne et al.: (1) Def. 5 (P3) asks that a `Y` node of the past in `p(i)` be in `Odd(p(i))` but not the converse, so a bare `Z` may be left on it; with the printed condition the pattern of Theorem 4 is not deterministic on three nodes; Simmons' Def. 4.1 has the equivalence; (2) Theorem 2 writes `Z` on `Odd(g(i))`, which holds `i` itself in the planes `XY` and `XZ`: `i`, already measured, must be left out; (3) the comment after Def. 3 places the nodes with odd connection in the past where the future is meant. Simmons: (4) Algorithm 1 adds the `Z` nodes to `LY`; (5) Appendix A says that one elimination per round is not possible for Pauli flow: with the past's equations as rows the matrix does not depend on the node, and one is enough | definitions read and re-derived from the stabilisers; search against a brute force over orders and sets; determinism on the dense oracle; erratum (1) and the claim against (5) tested (`tests/test_qubit_flows.py`), (2) by the pattern's own validation |
+| Stabiliser states in graph form, local complementation, Pauli measurements and `CZ` in this form | S. Anders, H. J. Briegel, Phys. Rev. A 73, 022334 (2006), arXiv:quant-ph/0504117, Theorem 3; existence of the form: M. Van den Nest, J. Dehaene, B. De Moor, Phys. Rev. A 69, 022316 (2004); Pauli measurements of graph states: M. Hein, J. Eisert, H. J. Briegel, Phys. Rev. A 69, 062311 (2004) | graphix's Clifford order instead of the paper's table; one rule (local complementation) used for measurements and for `CZ` | rule derived in `qassian.qubit.graph_form`; state vectors, tableau oracle; Anders and Briegel read, the two others cited from memory |
+| Removal of Pauli measurements from a pattern | M. Backens, H. Miller-Bakewell, G. de Felice, L. Lobski, J. van de Wetering, Quantum 5, 421 (2021), arXiv:2003.01664, Lemmas 4.3–4.11, Theorem 4.12; R. Raussendorf, D. E. Browne, H. J. Briegel, Phys. Rev. A 68, 022312 (2003) | planes as in "Qubits"; the paper fixes outcomes at 0, qassian follows certain outcomes | the rules derived, every branch against the dense oracle; Theorem 4.12 read and quoted, tested on 40 patterns with a flow; the 2003 paper cited from memory |
 
 Three cited papers have errors: Booth and Markham (2023), Browne et al. (2007) and Simmons (2021), listed above.
 

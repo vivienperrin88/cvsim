@@ -37,6 +37,7 @@ __all__ = [
     "measurement_basis",
     "observable",
     "plane_state",
+    "quarter_turns",
     "rx",
     "ry",
     "rz",
@@ -50,6 +51,7 @@ def _frozen(rows: list[list[complex]]) -> ComplexArray:
 
 
 _R = 1 / math.sqrt(2)
+_QUARTER_ATOL = 1e-12  # round-off of an angle computed as a multiple of π/2
 I = _frozen([[1, 0], [0, 1]])
 X = _frozen([[0, 1], [1, 0]])
 Y = _frozen([[0, -1j], [1j, 0]])
@@ -108,6 +110,21 @@ def _plane(plane: str) -> tuple[ComplexArray, ComplexArray]:
     if plane not in PLANES:
         raise InputError(f"plane must be one of {list(PLANES)}, got {plane!r}")
     return PLANES[plane]
+
+
+def quarter_turns(angle: float) -> int | None:
+    """``k`` when ``angle`` is ``k π/2`` within 1e-12, else ``None``.
+
+    A rotation by such an angle is a Clifford gate, and a measurement at it, in any plane, measures a
+    Pauli: ``A``, ``B``, ``−A``, ``−B`` for ``k`` = 0, 1, 2, 3 modulo 4.
+
+    Parameters
+    ----------
+    angle
+        Angle in radians.
+    """
+    k = round(angle / (math.pi / 2))
+    return k if abs(angle - k * math.pi / 2) <= _QUARTER_ATOL else None
 
 
 def observable(plane: str, angle: float) -> ComplexArray:

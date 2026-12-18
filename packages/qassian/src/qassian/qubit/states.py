@@ -36,11 +36,18 @@ def _num_qubits(size: int, what: str) -> int:
     return n
 
 
-def _qubits(qubits: Sequence[int], n: int) -> list[int]:
+def checked_qubits(qubits: Sequence[int], n: int) -> list[int]:
+    """``qubits`` as a list of distinct indices in ``[0, n)``, or ``InputError``."""
     qs = [int(q) for q in qubits]
     if not qs or len(set(qs)) != len(qs) or any(q < 0 or q >= n for q in qs):
         raise InputError(f"qubits must be distinct indices in [0, {n}), got {list(qubits)}")
     return qs
+
+
+def checked_position(position: int, n: int) -> None:
+    """``InputError`` unless a new qubit can take index ``position`` among ``n`` others."""
+    if not 0 <= position <= n:
+        raise InputError(f"position must be in [0, {n}], got {position}")
 
 
 def _gate(matrix: npt.ArrayLike, k: int) -> ComplexArray:
@@ -57,7 +64,8 @@ def _apply(tensor: np.ndarray, gate: np.ndarray, axes: list[int]) -> np.ndarray:
     return np.moveaxis(out, list(range(k)), axes)
 
 
-def _one_qubit_state(vector: npt.ArrayLike) -> ComplexArray:
+def one_qubit_state(vector: npt.ArrayLike) -> ComplexArray:
+    """``vector`` as a normalised state of one qubit, or ``ShapeError`` or ``InputError``."""
     v = np.asarray(vector, dtype=complex)
     if v.shape != (2,):
         raise ShapeError(f"a single-qubit state is a vector of 2 entries, got shape {v.shape}")
@@ -132,7 +140,7 @@ class StateVector:
         qubits
             The ``k`` qubits it acts on.
         """
-        qs = _qubits(qubits, self.num_qubits)
+        qs = checked_qubits(qubits, self.num_qubits)
         return StateVector._from_tensor(_apply(self._tensor, _gate(gate, len(qs)), qs))
 
     def project(self, qubit: int, outcome_state: npt.ArrayLike) -> tuple[float, StateVector | None]:
@@ -150,8 +158,8 @@ class StateVector:
         tuple
             ``(probability, rest)``; ``rest`` is ``None`` when no qubit is left or the probability is 0.
         """
-        (q,) = _qubits([qubit], self.num_qubits)
-        bra = _one_qubit_state(outcome_state).conj()
+        (q,) = checked_qubits([qubit], self.num_qubits)
+        bra = one_qubit_state(outcome_state).conj()
         rest = np.tensordot(bra, self._tensor, axes=([0], [q]))
         probability = float(np.vdot(rest, rest).real)
         if self.num_qubits == 1 or probability == 0.0:
@@ -168,9 +176,8 @@ class StateVector:
         state
             Its single-qubit state.
         """
-        if not 0 <= position <= self.num_qubits:
-            raise InputError(f"position must be in [0, {self.num_qubits}], got {position}")
-        product = np.multiply.outer(self._tensor, _one_qubit_state(state))
+        checked_position(position, self.num_qubits)
+        product = np.multiply.outer(self._tensor, one_qubit_state(state))
         return StateVector._from_tensor(np.moveaxis(product, -1, position))
 
     def expectation(self, observable: npt.ArrayLike, qubits: Sequence[int]) -> float:
@@ -183,7 +190,7 @@ class StateVector:
         qubits
             The ``k`` qubits it acts on.
         """
-        qs = _qubits(qubits, self.num_qubits)
+        qs = checked_qubits(qubits, self.num_qubits)
         image = _apply(self._tensor, _gate(observable, len(qs)), qs)
         return float(np.vdot(self._tensor, image).real)
 
@@ -290,7 +297,7 @@ class DensityMatrix:
         qubits
             The ``k`` qubits it acts on.
         """
-        qs = _qubits(qubits, self.num_qubits)
+        qs = checked_qubits(qubits, self.num_qubits)
         return DensityMatrix._from_tensor(self._sandwich(_gate(gate, len(qs)), qs))
 
     def apply_kraus(self, kraus: Sequence[npt.ArrayLike] | npt.ArrayLike, qubits: Sequence[int]) -> DensityMatrix:
@@ -303,7 +310,7 @@ class DensityMatrix:
         qubits
             The ``k`` qubits they act on.
         """
-        qs = _qubits(qubits, self.num_qubits)
+        qs = checked_qubits(qubits, self.num_qubits)
         ks = check_kraus(kraus)
         total = sum(self._sandwich(_gate(k, len(qs)), qs) for k in ks)
         return DensityMatrix._from_tensor(np.asarray(total))
@@ -324,8 +331,8 @@ class DensityMatrix:
             ``(probability, rest)``; ``rest`` is ``None`` when no qubit is left or the probability is 0.
         """
         n = self.num_qubits
-        (q,) = _qubits([qubit], n)
-        v = _one_qubit_state(outcome_state)
+        (q,) = checked_qubits([qubit], n)
+        v = one_qubit_state(outcome_state)
         rest = np.tensordot(v.conj(), self._tensor, axes=([0], [q]))  # ket axis of q removed
         rest = np.tensordot(rest, v, axes=([n - 1 + q], [0]))  # bra axis of q (now at n − 1 + q)
         d = 2 ** (n - 1)
@@ -345,9 +352,8 @@ class DensityMatrix:
             Its single-qubit state vector.
         """
         n = self.num_qubits
-        if not 0 <= position <= n:
-            raise InputError(f"position must be in [0, {n}], got {position}")
-        v = _one_qubit_state(state)
+        checked_position(position, n)
+        v = one_qubit_state(state)
         product = np.multiply.outer(self._tensor, np.outer(v, v.conj()))  # new ket axis 2n, bra axis 2n + 1
         axes = list(range(2 * n))
         order = [*axes[:position], 2 * n, *axes[position:n], *axes[n : n + position], 2 * n + 1, *axes[n + position :]]
@@ -363,7 +369,7 @@ class DensityMatrix:
         qubits
             The ``k`` qubits it acts on.
         """
-        qs = _qubits(qubits, self.num_qubits)
+        qs = checked_qubits(qubits, self.num_qubits)
         image = _apply(self._tensor, _gate(observable, len(qs)), qs)
         d = 2**self.num_qubits
         return float(np.real(np.trace(image.reshape(d, d))))

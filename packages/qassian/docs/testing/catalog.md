@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **826 test functions** in 50 modules,
-**2355 cases** with their parametrisations (Hypothesis tests count
+The suite has **867 test functions** in 54 modules,
+**2533 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -42,10 +42,12 @@ Columns of the tables:
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
 | `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 27 (67) | 2 (16) |
 | `experiments` | [experiments.md](../guide/experiments.md) | [`test_experiments.py`](#test-experiments) | 9 (9) | 0 (0) |
-| `qubit` | [qubits.md](../guide/qubits.md) | [`test_qubit.py`](#test-qubit), [`test_qubit_backends.py`](#test-qubit-backends), [`contract/test_contract_qubit.py`](#contract-test-contract-qubit) | 23 (34) | 4 (9) |
+| `qubit` | [qubits.md](../guide/qubits.md) | [`test_qubit.py`](#test-qubit), [`test_qubit_backends.py`](#test-qubit-backends), [`contract/test_contract_qubit.py`](#contract-test-contract-qubit) | 25 (36) | 4 (9) |
 | `qubit_patterns` | [qubit_patterns.md](../guide/qubit_patterns.md) | [`test_qubit_patterns.py`](#test-qubit-patterns), [`contract/test_contract_qubit_patterns.py`](#contract-test-contract-qubit-patterns) | 27 (152) | 4 (33) |
 | `qubit_flows` | [qubit_flows.md](../guide/qubit_flows.md) | [`test_gf2.py`](#test-gf2), [`test_qubit_flows.py`](#test-qubit-flows), [`contract/test_contract_qubit_flows.py`](#contract-test-contract-qubit-flows) | 25 (280) | 9 (373) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 52 (118) | 0 (0) |
+| `stabilizer` | [stabilizer.md](../guide/stabilizer.md) | [`test_stabilizer.py`](#test-stabilizer), [`contract/test_contract_stabilizer.py`](#contract-test-contract-stabilizer) | 16 (82) | 5 (15) |
+| `pauli_removal` | [pauli_removal.md](../guide/pauli_removal.md) | [`test_pauli_removal.py`](#test-pauli-removal), [`contract/test_contract_pauli_removal.py`](#contract-test-contract-pauli-removal) | 14 (75) | 3 (3) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 53 (119) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -251,6 +253,19 @@ Contract: S15 patterns against qlustrix (main commit 11fac38, its MrMustard 1.0 
 | `test_measurement_beta` | `M(0, 0, β)` applies `e^{iβq²}` (`p → p + 2βq`) before the measurement. | xfail | `TOL` | 1 |
 | `test_measurement_beta_is_applied_twice_by_qlustrix` | The diagnosis of the `β` issue: qlustrix's output for `β` is qassian's for `2β`. | — | `TOL` | 1 |
 
+(contract-test-contract-pauli-removal)=
+## `contract/test_contract_pauli_removal.py`
+
+Contract tests: removal of Pauli measurements and space of qubit patterns against graphix 0.4.1 (marker `graphix`, Q4).
+
+3 test functions, 3 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_removal_leaves_the_same_number_of_nodes_and_the_same_state` | 36 patterns with a flow: both packages leave the same numbers of prepared nodes and of measurements, and the same output state on the branch of zeros. graphix also drops a measured node that has lost all its edges; qassian keeps it, as its outcome is random. | — | `atol=1e-10` | 1 |
+| `test_space_is_never_larger_than_graphix` | 36 patterns with a flow: `max_space` counts the same nodes, and the greedy order needs no more of them than the best of graphix's heuristics. | — | — | 1 |
+| `test_graphix_removal_keeps_a_certain_outcome` | `−X` on an isolated `\|+⟩` gives 1, so `Z(1, {0})` acts and the output is `\|−⟩` on every run. | xfail | — | 1 |
+
 (contract-test-contract-photon)=
 ## `contract/test_contract_photon.py`
 
@@ -337,6 +352,21 @@ Contract: the S11 sources against qttlind, The Walrus 0.22 and MrMustard 0.7.3.
 | `test_spopo_pixel_state_matches_mrmustard` | SPOPO output in the pixel basis equals the same circuit (squeezed vacua, attenuators, interferometer) run by MrMustard. | MrMustard | `tol=1e-11`, `tol=1e-11 * max(1.0, float(np.abs(ours.cov).max()))` | 1 |
 | `test_waveguide_converges_to_mrmustard_slices` | The closed-form lossy waveguide is the limit of N slices of attenuator, squeezer, attenuator run by MrMustard: error below 1e-3 at N = 40, falling as 1/N². | MrMustard | `rel=0.05` | 1 |
 | `test_spopo_pixel_state_matches_qttlind` | SPOPO output in the pixel basis equals squeezing, loss and interferometer applied with qttlind's Gaussian operations. | qttlind | `tol=ROUNDOFF`, `tol=ROUNDOFF * max(1.0, float(np.abs(ours.cov).max()))` | 1 |
+
+(contract-test-contract-stabilizer)=
+## `contract/test_contract_stabilizer.py`
+
+Contract tests: qassian's stabiliser states against graphix 0.4.1's `GraphState` (marker `graphix`, Q4).
+
+5 test functions, 15 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_graphix_phase_gate_on_a_hollow_node_with_a_loop` | `S` on a node of one edge that carries `H S`: graphix's state after it against `S` applied to graphix's state vector before it. | xfail | `atol=1e-10` | 1 |
+| `test_graphix_choice_on_an_isolated_node` | `\|+⟩` measured in `Z` with the choice 1, which has probability 1/2. | xfail | — | 1 |
+| `test_graphix_reads_its_own_cliffords` | A graphix graph state built from the Cliffords that graphix extracted from another one. | xfail | — | 1 |
+| `test_gates_match_graphix` | Random graphs of 30 qubits with random flags, then 100 gates among `H`, `S`, `Z`: the same state. | — | — | 6 |
+| `test_measurements_match_graphix` | Random states of 30 qubits measured in random Paulis until 5 are left, with a wanted outcome each time: the outcome graphix returns is possible here, it is the wanted one when that is certain, and the states stay equal. | — | — | 6 |
 
 (contract-test-contract-states)=
 ## `contract/test_contract_states.py`
@@ -550,7 +580,7 @@ Execution model (S13, decision D12): the backend registry, declared capabilities
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
-| `TestRegistry.test_built_in_backends_in_order_of_priority` | gaussian, then qttlind when installed, then fock, then the qubit backends; available() gives each one's capabilities. | — | — | 1 |
+| `TestRegistry.test_built_in_backends_in_order_of_priority` | gaussian, then qttlind when installed, then fock, then the three qubit backends; available() gives each one's capabilities. | — | — | 1 |
 | `TestRegistry.test_without_qttlind_it_is_not_registered` | In an interpreter where qttlind cannot be imported (a bare installation), the registry holds gaussian, fock and the qubit backends, and a Gaussian program still runs. | — | — | 1 |
 | `TestRegistry.test_choice_follows_priority_and_capabilities` | A Gaussian program goes to the Gaussian backend, one with a Kerr gate to the Fock backend (with its options), and one no backend can run is refused with each backend's reason. | — | — | 1 |
 | `TestRegistry.test_a_registered_backend_is_chosen_when_it_is_first_able` | A backend registered with a higher priority than the built-in ones takes the programs it can run and leaves the others to them; it satisfies the Backend protocol and disappears when unregistered. | — | — | 1 |
@@ -1057,6 +1087,30 @@ qassian.mbqc (S15): patterns, open graphs, the standard form, the ideal lowering
 | `test_lowering_measures_p_and_reports_it` | `M` of a node in a known state: the outcomes have the mean `⟨p⟩ + α` and the variance of `p`. | — | — | 1 |
 | `test_lowering_refuses_cubic_measurements_and_bad_inputs` | `γ ≠ 0` has no Gaussian lowering (S32); inputs act on input nodes only, without measuring. | — | — | 1 |
 
+(test-pauli-removal)=
+## `test_pauli_removal.py`
+
+qassian.mbqc.pauli_removal and the space of qubit patterns (Q4).
+
+14 test functions, 75 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_every_branch_is_kept` | Random patterns of 4 to 7 nodes, up to 2 inputs in random states, adaptive Pauli and other measurements: each branch of the new pattern gives the state of the original pattern on the branch `original_outcomes` names, and its probability is the original's divided by that of the fixed outcomes, `2^{−k}`, the same on all branches. | — | `ATOL`, `atol=0`, `rtol=1e-09` | 40 |
+| `test_chosen_outcomes` | All the choices of the removed outcomes: each one either gives the original state on its branch, or is refused because the branch has probability zero. The probabilities of the accepted ones add up to 1. | — | `ATOL` | 10 |
+| `test_a_chain_of_pauli_measurements_is_a_clifford` | The input 0 of a chain is measured at an angle; nodes 1 to 4 are measured in `X` or `Y` and corrected (`M(α)` applies `X^m H RZ(−α)`). What is left has two nodes and applies the same gate. | — | `ATOL` | 1 |
+| `test_a_certain_outcome_of_one_is_kept` | `−X` on an isolated `\|+⟩` gives 1 with certainty, so `Z(1, {0})` acts and node 1 ends in `\|−⟩`. On the chain 0-1-2, `X_0 X_2` is a stabiliser: after the outcome 0 of `X_0`, `−X_2` must give 1; choosing 1 for the first leaves 0 for the second, and asking for both at 0 is refused. | — | `ATOL` | 1 |
+| `test_what_cannot_be_removed_stays` | An input measured in a Pauli stays, and so does an `X`-measured node whose neighbours are all inputs (it projects the inputs on `Z_0 Z_1 = ±1`, which no graph rule can do in advance); so does a node not prepared in `\|+⟩`. | — | — | 1 |
+| `test_a_pattern_of_pauli_measurements_only` | Nothing is measured any more: the new pattern prepares the output state with edges and Cliffords only, and the old outcomes are read from no outcome at all. | — | `ATOL` | 1 |
+| `test_patterns_with_a_flow_lose_every_pauli_measurement` | 40 circuit-like patterns of 9 to 24 nodes with a g-flow (wires, edges between them, nodes measured in `YZ`), half of the angles Paulis: every Pauli measurement off the inputs is removed, 0 is always possible, and what is left has a g-flow. | — | — | 1 |
+| `test_a_clifford_wire_of_60_nodes_leaves_one_edge` | A wire of 60 nodes with one angle that is not a Pauli, in the middle: 3 nodes are left, and the state vector backend gives the output of the gates it stands for, whatever it samples. | — | `atol=ATOL` | 1 |
+| `test_invalid_outcomes` | An outcome for a node that is not a Pauli measurement, for no node at all, or that is not a bit. | — | — | 3 |
+| `test_original_outcomes_needs_every_measurement` | `original_outcomes` names the nodes it expects when one is missing. | — | — | 1 |
+| `test_minimize_space_is_the_same_computation` | Random patterns: the reordered pattern has the state and probability of the original on every branch, needs no more nodes than it, and not fewer than the exhaustive minimum. | — | `ATOL` | 12 |
+| `test_minimize_space_of_flow_patterns_is_least` | Patterns of the flows of 40 random open graphs of up to 8 nodes: the greedy order is never more than one node above the exhaustive minimum, and reaches it on at least nine in ten. | — | — | 1 |
+| `test_space_of_a_chain` | A chain needs all its nodes in standard form and two once reordered; a pattern already at its best is returned as it is. | — | — | 1 |
+| `test_minimize_space_needs_a_standard_form` | A Clifford that does not keep `Z` before an edge is refused, as by `standardize`. | — | — | 1 |
+
 (test-photon)=
 ## `test_photon.py`
 
@@ -1126,7 +1180,7 @@ qassian.qubit (Q1): gates, measurement planes, Cliffords, channels and states.
 
 Qubit operations of the IR and the qubit backends (Q1): `statevector` and `density_matrix`.
 
-10 test functions, 21 cases.
+12 test functions, 23 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -1140,6 +1194,8 @@ Qubit operations of the IR and the qubit backends (Q1): `statevector` and `densi
 | `test_preparing_a_qubit_again` | The density matrix traces a qubit of a Bell pair out (the other is left in `I/2`) before preparing it again; the state vector refuses an entangled qubit and accepts one in a product state. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_preparing_a_qubit_in_a_basis_state_and_measuring_the_last_one` | A qubit in `\|1⟩` (or `\|0⟩`) next to others is removed exactly when prepared again, on both backends (one of its projections has probability 0); the density matrix measures its last qubit like the state vector. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_selection_and_errors` | The registry picks the state vector without channels and the density matrix with them; CV backends refuse qubit operations; size limits, an impossible post-selection, a sampled outcome without a generator and a Kraus set that is not trace preserving raise InputError; measuring every qubit leaves no state. | — | `TOL` | 1 |
+| `test_qubits_join_when_first_used` | A chain of 60 qubits with two held at once runs. Each X measurement with outcome m applies X^m H to the wire, so 59 of them with outcomes 0 give H\|+⟩ = \|0⟩, and one outcome 1 in the last gives X\|0⟩ = \|1⟩. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_most_live_modes` | A mode counts from its first use to its measurement, again after a new preparation, and at the end when nothing used it. | — | `atol=TOL` | 1 |
 
 (test-qubit-flows)=
 ## `test_qubit_flows.py`
@@ -1257,6 +1313,32 @@ SPOPO, single-pass waveguide and excess antisqueezing (S11).
 | `TestValidation.test_numpy_integers_are_integers` | Review of the fix: 0-d NumPy arrays and NumPy floats of integral value are accepted sizes. | — | — | 1 |
 | `test_opo_oracle_refuses_parameters_outside_its_model` | The oracle is valid below threshold only (`0 <= σ < 1`, `0 < η <= 1`). | oracle | — | 1 |
 
+(test-stabilizer)=
+## `test_stabilizer.py`
+
+qassian.qubit.stabilizer and the `stabilizer` backend (Q4): stabiliser states in graph form.
+
+16 test functions, 82 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_random_clifford_circuits_match_the_state_vector` | After 60 random Clifford gates on 1 to 6 qubits, the graph form expands to the state vector. | — | `atol=ATOL` | 20 |
+| `test_projections_match_the_state_vector` | Every qubit projected on the six Pauli eigenstates: same probability, same state of the others. | — | `atol=ATOL` | 10 |
+| `test_pair_rule_for_cz_is_complete` | `CZ` on every two-qubit stabiliser state form, 2 x 24 x 24 of them, alone and with a third qubit joined to each end whose Clifford keeps `Z`: the result expands to `CZ` of the state vector. | — | `ATOL` | 1 |
+| `test_expectations_of_pauli_products` | All `4^n` products of Paulis on random states of 3 qubits: exactly −1, 0 or 1, equal to the state vector's expectation; the `2^n` products with value ±1 are the stabiliser group. | — | `ATOL` | 8 |
+| `test_large_circuits_match_the_tableau` | 40 to 80 qubits, 600 random gates and 60 Pauli measurements with random outcomes: the probability of each is the tableau's, and at the end every generator of one description stabilises the other. | — | — | 6 |
+| `test_stabilizers_of_a_graph_state` | The graph state of the chain 0-1-2 is fixed by `XZI`, `ZXZ`, `IZX`; `S` on qubit 1 turns its `X` into `Y`, and `Z` on qubit 0 changes one sign. | — | — | 1 |
+| `test_local_complementation` | Complementing the star at its centre gives the complete graph, twice gives the star again, and the state never changes (here and on random graphs of 6 qubits with random Cliffords, checked on the state vector). | — | `atol=ATOL` | 1 |
+| `test_ghz_state_of_200_qubits` | `H` and a line of `CX` give `(\|0…0⟩ + \|1…1⟩)/√2`: `X⊗…⊗X` and every `Z_a Z_b` have expectation 1, one `Z` alone 0; after one `Z` measurement every other qubit has the same value with certainty. | — | — | 1 |
+| `test_isclose` | States with one different sign, or a different size, are not the same; `\|+⟩` with `X` applied is `\|+⟩`. | — | — | 1 |
+| `test_insert_every_eigenstate` | A qubit inserted at each place in each of the six Pauli eigenstates, against the state vector. | — | `atol=ATOL` | 1 |
+| `test_states_do_not_change` | Every operation returns a new state and leaves the old one as it was. | — | — | 1 |
+| `test_invalid_input` | Each invalid input raises the error that names what was expected. | — | — | 16 |
+| `test_backend_matches_the_state_vector` | Random Clifford programs with feed-forward: with the outcomes the stabiliser backend sampled, the state vector gives the same probabilities and the same final state. | — | `atol=ATOL` | 12 |
+| `test_teleportation_along_a_chain_of_300_qubits` | `\|0⟩` teleported through 299 `X` measurements, all 300 qubits entangled first, with the correction of each step applied to the next qubit (`X^m`) and carried (`Z^m` is the next `X` outcome): the last qubit is `H^{299}\|0⟩ = \|+⟩` for the sampled outcomes. | — | — | 1 |
+| `test_backend_refuses_what_is_not_clifford` | An angle that is not a multiple of π/2 is refused before the run, or during it when it depends on an outcome; so are channels, an impossible outcome and the preparation of an entangled qubit. | — | — | 1 |
+| `test_quarter_turns` | Multiples of π/2 are recognised within round-off and nothing else is. | — | — | 1 |
+
 (test-stepping)=
 ## `test_stepping.py`
 
@@ -1313,7 +1395,7 @@ qassian.gaussian.symplectic and qassian.gaussian.ops.
 
 The project's own tooling: version, licence, workspace wiring, test documentation.
 
-11 test functions, 11 cases.
+12 test functions, 12 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -1328,6 +1410,7 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 | `test_every_test_has_a_docstring` | Each test says what it verifies and against what: the docstring is its entry in the catalogue. | — | — | 1 |
 | `test_catalogue_is_up_to_date` | `docs/testing/catalog.md` is what `tools/build_test_catalog.py` generates from this suite. | — | — | 1 |
 | `test_every_tolerance_is_explicit` | No comparison relies on a default tolerance: NumPy's allclose and isclose add rtol=1e-5 to the atol a test states, and pytest.approx uses rel=1e-6 when given none, so a tolerance written in a test could be much looser than it reads. Every such call in the package, the tests, the tools, the book listings and the examples of the guide states its tolerance. The check is first shown to flag both kinds and to accept explicit ones. | — | — | 1 |
+| `test_notebook_runner_starts_a_silent_kernel_twice` | When the kernel never answers, run_notebooks.py starts it a second time and no more; the failure of a cell is raised at once. | — | — | 1 |
 
 (test-viz)=
 ## `test_viz.py`

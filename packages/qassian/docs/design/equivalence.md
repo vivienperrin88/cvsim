@@ -83,6 +83,10 @@ Each is reproduced by a test; qassian's value is confirmed by the Fock oracle or
 | qlustrix `11fac38` | `find_cvflow` (both methods) can label a correction with an input measured in an earlier layer, with the value that belongs to another node | on a 6-node graph the correction of node 4 is `{0: 1/A₄₅}` where qassian finds `{5: 1/A₄₅}`; the flow equation gives `(A c)₄ = −0.82` instead of 1 | `test_qlustrix_flow_satisfies_the_flow_equations_when_an_input_is_measured_first` (xfail), `test_qlustrix_labels_a_correction_with_an_input` |
 | graphix 0.4.1 | `OpenGraph.to_gflow`, `to_pauliflow` document a maximally delayed flow; some nodes are in an earlier layer than the correction function requires (the number of layers is the least) | on the line 3-0-1 and the pair 2-4 with outputs 3 and 4, node 2 is measured in the first round instead of the last; 214 of 12 000 random open graphs | `test_graphix_layers_are_maximally_delayed` (xfail) |
 | graphix 0.4.1 | `Pattern.to_gflow` builds the g-flow from the `X` corrections and never compares the `Z` corrections (`to_pauliflow` does) | a g-flow is returned for a pattern whose `Z` corrections are missing, which is not deterministic; with one random correction removed, 91 of 150 random patterns | `test_graphix_refuses_a_g_flow_when_z_corrections_are_missing` (xfail) |
+| graphix 0.4.1 | `GraphState.s` on a node flagged hollow and loop with a positive sign puts `S` on the neighbours instead of `S†`; `measure_y` and the `vops` argument call it | wrong state, also against graphix's own state vector; on the pair 0-1 with `H S` on node 0, `S` on node 0 gives another state | `test_graphix_phase_gate_on_a_hollow_node_with_a_loop` (xfail) |
+| graphix 0.4.1 | `GraphState` refuses an identity among its `vops`, also those that `extract_vops` returned | `RuntimeError` when a state is rebuilt from its own description | `test_graphix_reads_its_own_cliffords` (xfail) |
+| graphix 0.4.1 | `GraphState.measure_z` ignores `choice` on an isolated node in `\|±⟩`, where both outcomes have probability ½ | the choice 1 on `\|+⟩` returns 0 | `test_graphix_choice_on_an_isolated_node` (xfail) |
+| graphix 0.4.1 | `remove_pauli_measurements` takes the outcome 0 also where 1 is certain; `Pattern.simulate` calls it by default | `−X` on an isolated `\|+⟩` followed by `Z(1, {0})` gives `\|+⟩` instead of `\|−⟩` | `test_graphix_removal_keeps_a_certain_outcome` (xfail) |
 | Booth and Markham 2023 (paper) | Prop. 25 says the cube without a vertex has a g-flow; it has none (Def. 9 and Prop. 10: brute force over GF(2), and graphix 0.4.1); the proof corrects the third outer node onto one output whose neighbourhood holds an earlier node | the paper's example of "a g-flow but no CV flow" is an example of neither | `test_the_papers_examples_of_g_flow_and_cv_flow`; other errata of the paper in CONVENTIONS.md |
 | The Walrus 0.22 | `reduced_gaussian` returns the state unchanged when every mode is listed | `reduced_gaussian(…, [1, 0])` does not reorder; qassian's `reduce([1, 0])` does | `test_reduced_gaussian_ignores_the_order_of_a_full_mode_list` |
 | The Walrus 0.22, Strawberry Fields 0.23 | decomposition ordering and gauge left to LAPACK | see CONVENTIONS.md, "Comparison with other libraries" | `test_contract_thewalrus.py` |
@@ -424,6 +428,34 @@ random search over graphs of 6 to 12 nodes. One exhaustive run, not part of the 
 with at most as many inputs as outputs on the connected graphs of 2 to 6 nodes, found 111 792 with a g-flow, all with
 a CV flow.
 
+## Q4: stabiliser states and Pauli measurements
+
+graphix 0.4.1 is the reference (marker `graphix`, `tests/contract/test_contract_stabilizer.py` and
+`test_contract_pauli_removal.py`). It also stores a graph and Cliffords, as three flags per node, with other rules (Elliott,
+Eastin and Caves), so the graphs differ and the states are compared: graphix's graph is read as a qassian state, and the
+stabiliser groups must be equal, exactly. Patterns are compared with `optimized=False`, since graphix's `simulate`
+removes Pauli measurements by default.
+
+| Comparison | Test | Agreement |
+| --- | --- | --- |
+| 100 gates on random graph states of 30 qubits, 6 seeds | `test_gates_match_graphix` | same state, exact |
+| Pauli measurements of 30 qubits down to 5, with a wanted outcome, 6 seeds | `test_measurements_match_graphix` | same possible outcomes, same state, exact |
+| Removal on 36 patterns with a flow, 4 to 18 nodes | `test_removal_leaves_the_same_number_of_nodes_and_the_same_state` | same number of nodes and measurements (but for isolated measured nodes, which graphix drops); same state on the branch of zeros, 1e-10 |
+| `max_space`, `minimize_space` on 36 patterns with a flow | `test_space_is_never_larger_than_graphix` | same count; qassian's order never needs more nodes than the best of graphix's heuristics |
+| Four graphix issues | xfails above | upstream issues |
+
+Checked otherwise (`tests/test_stabilizer.py`, `tests/test_pauli_removal.py`):
+
+| Feature | Check | Agreement |
+| --- | --- | --- |
+| Clifford gates, projections, insertions, expectations | state vectors on 1 to 6 qubits | 1e-10; expectations exactly −1, 0 or 1 |
+| `CZ` of two qubits | all 1152 forms of a pair, alone and with a third qubit on each side | 1e-10 |
+| Larger states | `reference.pauli_tableau` (Aaronson and Gottesman's tableau, no shared code); GHZ state of 200 qubits; teleportation through 299 measurements | exact |
+| Backend | state vector with the outcomes sampled, random programs with feed-forward | same probabilities and state, 1e-10 |
+| Removal | dense pattern oracle on every branch, 40 random patterns with inputs in random states; every choice of the outcomes | same state, probabilities in the ratio `2^{−k}`, 1e-10 |
+| Theorem 4.12 of Backens et al. | 40 patterns with a flow on 9 to 24 nodes | no Pauli measurement left but on inputs, a flow is kept |
+| Space | exhaustive search over the orders, 40 flow patterns | never more than one node above the least, equal on at least nine in ten |
+
 ## Only in qassian, and how it is checked
 
 | Feature | Check |
@@ -445,6 +477,7 @@ a CV flow.
 | Signal shifting, space minimisation, flow drawings (S16) | same states for the same (shifted) outcomes, exhaustive search, structure, see "S16: CV flow" |
 | Qubit patterns run as qubit programs, determinism over every branch (Q2) | dense pattern oracle on every branch, closed forms, see "Q2: qubit patterns" |
 | Way back from a signal-shifted pattern, determinism of flow patterns, flow drawings (Q3) | dense pattern oracle on every branch, structure and reference files, see "Q3: qubit flows" |
+| Removal that follows certain outcomes, chosen outcomes, the branch of the original pattern (Q4) | dense pattern oracle on every branch, see "Q4: stabiliser states and Pauli measurements" |
 
 ## Only in the references (for now)
 
