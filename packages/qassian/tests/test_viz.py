@@ -314,6 +314,7 @@ class TestCircuit:
             (op("Squeezed", 0, r=0.5), "sq(0.5)"),
             (op("S", 0, r=0.5, phi=0.1), "S(0.5, 0.1)"),
             (op("R", 0, theta=ir.Parameter("θ")), "R(θ)"),
+            (op("R", 0, theta=ir.Parameter("θ") / 3 - 0.12345), "R(0.333*θ - 0.123)"),
             (op("X", 0, s=2 * ir.ref("m")), "X(2*m)"),
             (op("BS", (0, 1), theta=math.pi / 4), "BS(0.785)"),
             (op("Interferometer", (0, 1), U=np.eye(2)), "U"),

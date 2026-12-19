@@ -1,7 +1,7 @@
 """Operations of the intermediate representation: what to do, not how (no physics here).
 
 An :class:`Op` is a frozen value: a registered ``name``, its ``params`` (numbers, complex numbers,
-arrays, free :class:`Parameter` placeholders, or polynomials of earlier outcomes,
+arrays, free parameters and expressions of them (:mod:`~qassian.ir.parameters`), or polynomials of earlier outcomes,
 :class:`~qassian.ir.expr.Poly`), the ``modes`` it acts on, provenance used by the noise ledger
 (``component``, ``noise_kind``) and, for a measurement, a ``label`` by which later operations refer to
 its outcome. The registry :data:`SPECS` fixes, for every name,
@@ -21,35 +21,15 @@ import numpy as np
 
 from ..errors import InputError, ShapeError
 from .expr import Poly, Ref
+from .parameters import Free
 
-__all__ = ["KINDS", "PLANES", "SPECS", "Op", "OpSpec", "Parameter", "op"]
+__all__ = ["KINDS", "PLANES", "SPECS", "Op", "OpSpec", "op"]
 
 #: Kinds of operation, in the order a backend usually meets them.
 KINDS = ("prepare", "gate", "channel", "measure")
 
 #: Planes of a qubit measurement (``qMeasure``), as in :mod:`qassian.qubit.gates`.
 PLANES = ("XY", "YZ", "XZ")
-
-
-@dataclass(frozen=True)
-class Parameter:
-    """A free, named parameter, bound later with :meth:`qassian.ir.Program.bind`.
-
-    Parameters
-    ----------
-    name
-        A Python identifier (letters, digits and ``_``, not starting with a digit; non-ASCII letters
-        such as ``θ`` are allowed).
-    """
-
-    name: str
-
-    def __post_init__(self) -> None:
-        if not isinstance(self.name, str) or not self.name.isidentifier():
-            raise InputError(f"parameter name must be a Python identifier, got {self.name!r}")
-
-    def __repr__(self) -> str:
-        return f"Parameter({self.name!r})"
 
 
 Check = Callable[[Any], str | None]  # returns an error message or None
@@ -335,7 +315,7 @@ _ARRAY_MODES = {
 def _freeze(v: Any) -> Any:
     if isinstance(v, Poly) and not v.refs:  # a constant expression is just its value
         return v.constant
-    if isinstance(v, (Parameter, Poly)) or v is None:
+    if isinstance(v, (Free, Poly)) or v is None:
         return v
     if isinstance(v, (np.ndarray, list, tuple)):
         a = np.array(v)
@@ -361,8 +341,8 @@ class Op:
     name
         Registered operation name.
     params
-        Parameter values (missing ones take the spec's defaults); a :class:`Parameter` leaves one
-        free.
+        Parameter values (missing ones take the spec's defaults); a :class:`~qassian.ir.Parameter`,
+        or an expression of some, leaves one free.
     modes
         Modes it acts on, in the order of the operation.
     component
@@ -400,7 +380,7 @@ class Op:
                 if key not in spec.controlled:
                     allowed = f"; those of {self.name} that may: {list(spec.controlled)}" if spec.controlled else ""
                     raise InputError(f"{self.name}: parameter {key!r} cannot depend on measurement outcomes{allowed}")
-            elif not isinstance(v, Parameter):
+            elif not isinstance(v, Free):
                 msg = spec.checks[key](v)
                 if msg:
                     raise InputError(f"{self.name}: parameter {key!r} {msg}")
@@ -455,8 +435,8 @@ class Op:
 
     @property
     def free_parameters(self) -> frozenset[str]:
-        """Names of the :class:`Parameter` placeholders still unbound."""
-        return frozenset(v.name for v in self.params.values() if isinstance(v, Parameter))
+        """Names of the :class:`~qassian.ir.Parameter` placeholders still unbound."""
+        return frozenset().union(*(v.names for v in self.params.values() if isinstance(v, Free)))
 
     def bind(self, values: Mapping[str, Any]) -> Op:
         """A copy with the placeholders listed in ``values`` replaced (and validated).
@@ -466,9 +446,7 @@ class Op:
         values
             ``{parameter name: value}``; names this op does not use are ignored.
         """
-        params = {
-            k: values[v.name] if isinstance(v, Parameter) and v.name in values else v for k, v in self.params.items()
-        }
+        params = {k: v.bind(values) if isinstance(v, Free) else v for k, v in self.params.items()}
         return Op(self.name, params, self.modes, self.component, self.noise_kind, self.label)
 
     def __eq__(self, other: object) -> bool:

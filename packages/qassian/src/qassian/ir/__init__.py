@@ -4,7 +4,8 @@
   measurements), with parameters, modes and noise-ledger provenance; :func:`op` builds one. The
   operations named ``q…`` act on qubits (roadmap Q1, measurement planes :data:`PLANES`); a program
   holds qubit operations or mode operations, not both;
-* :class:`Parameter` — a free parameter, bound later;
+* :class:`Parameter` — a free parameter, bound later; arithmetic on parameters gives an :class:`Affine`
+  expression (:data:`Free` is either);
 * :func:`ref`, :class:`Poly`, :class:`Ref` — outcomes of labelled measurements and polynomials of
   them, the classical control (feed-forward) of decisions D10 and D18;
 * :class:`Program` — an immutable mode register and operation sequence, composed with ``>>``,
@@ -17,7 +18,8 @@ What the operations *do* is decided by the backends (``qassian.backends``, S09).
 from __future__ import annotations
 
 from .expr import QUADRATURES, Poly, Ref, ref
-from .ops import KINDS, PLANES, SPECS, Op, OpSpec, Parameter, op
+from .ops import KINDS, PLANES, SPECS, Op, OpSpec, op
+from .parameters import Affine, Free, Parameter, free_from_json
 from .program import READABLE_SCHEMAS, SCHEMA, Mode, Program
 
 __all__ = [
@@ -27,6 +29,8 @@ __all__ = [
     "READABLE_SCHEMAS",
     "SCHEMA",
     "SPECS",
+    "Affine",
+    "Free",
     "Mode",
     "Op",
     "OpSpec",
@@ -34,6 +38,7 @@ __all__ = [
     "Poly",
     "Program",
     "Ref",
+    "free_from_json",
     "op",
     "ref",
 ]
