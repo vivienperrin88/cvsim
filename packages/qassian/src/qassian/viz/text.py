@@ -1,10 +1,10 @@
 """Text renderer: a scene as plain text, for terminals, logs and doctests.
 
 A circuit becomes one line per mode: the mode's name, then the label of each operation in its
-column, joined by ``─`` where the wire is live; an operation is written on every wire it covers, a
-measurement's outcome label after an arrow. A graph becomes its list of neighbours, then the weights
-of its edges and self-loops when they are not all 1; a flow adds its corrections, ``j → k: c``, or
-``j → k`` for a qubit flow.
+column, joined by ``─`` where the wire is live; an operation is written on every wire it covers, the
+control of a CX marked ``●`` and its target ``⊕``, a measurement's outcome label after an arrow. A
+graph becomes its list of neighbours, then the weights of its edges and self-loops when they are not
+all 1; a flow adds its corrections, ``j → k: c``, or ``j → k`` for a qubit flow.
 """
 
 from __future__ import annotations
@@ -28,10 +28,13 @@ def _circuit(scene: Scene) -> str:
         outcome = next((s.text for s in own if isinstance(s, Text) and s.role == "classical"), "")
         text = main.text + (f" → {outcome}" if outcome else "")
         ys = [y for s in own if not isinstance(s, Text) and s.role != "classical" for y in _ys(s)]
+        marks = {s.cy: " ●" if s.filled else " ⊕" for s in own if isinstance(s, Circle)}
+        if len(set(marks.values())) < 2:  # only CX tells its control (dot) from its target (ring)
+            marks = {}
         low, high = min(ys, default=main.y), max(ys, default=main.y)
         for r, y in enumerate(rows):
             if low - 1e-9 <= y <= high + 1e-9:
-                cells[main.x][r] = text
+                cells[main.x][r] = text + marks.get(y, "")
     columns = sorted(cells)
     widths = [max(len(t) for t in cells[x].values()) for x in columns]
     wires = [s for s in scene.with_role("wire") if isinstance(s, Line)]

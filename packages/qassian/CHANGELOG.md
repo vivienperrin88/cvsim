@@ -342,6 +342,8 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Fixed
 
+- Drawings show which mode of a CX is the control: `CX(1, 0)` was drawn as `CX(0, 1)`. The dot is now on the control
+  and the ring on the target in both styles, marked `●` and `⊕` in text.
 - The docstring example of `mbqc.graphs` (S14) was never run: its module is now doctested.
 - `core.conventions.cz` reported a complex or non-symmetric matrix as "got shape (2, 2)"; each
   problem now has its own message.

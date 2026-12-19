@@ -361,9 +361,10 @@ circuit column or one layout unit), `y` pointing down; renderers map each shape'
 * **Labels.** Short name and the parameters that differ from their defaults, three significant
   digits (coefficients of expressions included), complex numbers as `a+bi`, expressions and free parameters as written; a homodyne shows
   `x`, `p` or `x(φ)`; matrices and mode functions are not printed.
-* **Styles.** `"gates"` (default): boxes, CZ and CX as dots and a line, channels dashed. `"optics"`:
+* **Styles.** `"gates"` (default): boxes, CZ as two dots and a line, channels dashed. `"optics"`:
   beam splitters as crossing paths, phase shifts as circles, loss as a mirror and a leak, detectors as
-  D shapes.
+  D shapes. In both, CX is a dot on its control (first mode) and a ring on its target, `●` and `⊕` in
+  text **[tested]**.
 * **Graph.** Numbered nodes, straight edges, weights written unless all are 1 (three significant
   digits, imaginary parts as `i0.135`), self-loops into the widest free angle. Layouts `grid` (row
   by row), `circle` (node 0 at the top, clockwise), `line`, `spectral` (eigenvectors 2 and 3 of

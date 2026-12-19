@@ -160,6 +160,20 @@ class TestCircuit:
             dots = [s for s in scene.owned_by(k) if isinstance(s, Circle)]
             assert [d.filled for d in dots] == filled and not any(isinstance(s, Rect) for s in scene.owned_by(k))
 
+    @pytest.mark.parametrize("style", viz.STYLES)
+    @pytest.mark.parametrize("name", ["CX", "qCX"])
+    @pytest.mark.parametrize("modes", [(0, 2), (2, 0)])
+    def test_cx_shows_its_control_and_its_target(self, modes, name, style):
+        """The dot of a CX is on its first mode, the control, and the ring on the second, whichever is above, in both
+        styles; the text marks them too, and leaves the wire in between unmarked."""
+        params = {"g": 0.5} if name == "CX" else {}
+        drawing = viz.draw(ir.Program(3, [op(name, modes, **params)]), style=style)
+        names = {s.y: int(s.text[1]) for s in drawing.scene.with_role("mode")}
+        dots = {s.filled: names[s.cy] for s in drawing.scene.owned_by(0) if isinstance(s, Circle)}
+        assert dots == {True: modes[0], False: modes[1]}
+        lines = drawing.text().splitlines()
+        assert [("●" in line, "⊕" in line) for line in lines] == [(k == modes[0], k == modes[1]) for k in range(3)]
+
     @pytest.mark.parametrize("name", PROGRAMS)
     @pytest.mark.parametrize("style", viz.STYLES)
     def test_every_operation_is_drawn_once_with_its_label(self, name, style):

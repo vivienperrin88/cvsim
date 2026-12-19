@@ -12,8 +12,8 @@ Numbers, including the coefficients of expressions, have three significant digit
 **Styles.** ``"gates"`` (default): a box per operation labelled with its name and parameters, CZ
 and CX as dots joined by a line, channels dashed. ``"optics"``: the optical-table look of photonic
 libraries (Perceval's physical skin, read 2026-11-20): a beam splitter as crossing paths, a phase
-shift as a small circle, loss as a mirror leaking light, detectors as D shapes; the other operations
-keep their box.
+shift as a small circle, loss as a mirror leaking light, detectors as D shapes; CX keeps its dot and
+ring, which tell the control from the target; the other operations keep their box.
 """
 
 from __future__ import annotations
@@ -233,10 +233,12 @@ def _operation(k: int, o: Op, x: float, w: float, ys: list[float], text: str, st
     top, bottom = ys[0] - BOX_H / 2, ys[-1] + BOX_H / 2
     role = "gate" if o.kind == "gate" else o.kind
     label_above = Text(x, top - 0.12, text, "label", owner=k)
-    if o.name in ("CZ", "CX", "qCZ", "qCX") and style == "gates":
+    if o.name in ("CX", "qCX"):  # in both styles: a box would not say which mode is the control
+        control, target = ys if o.modes[0] < o.modes[1] else reversed(ys)
+        dot, ring = Circle(x, control, 0.08, "gate", owner=k, filled=True), Circle(x, target, 0.16, "gate", owner=k)
+        return [Line(x, ys[0], x, ys[-1], "gate", owner=k), dot, ring, label_above]
+    if o.name in ("CZ", "qCZ") and style == "gates":
         dots = [Circle(x, y, 0.08, "gate", owner=k, filled=True) for y in ys]
-        if o.name in ("CX", "qCX"):
-            dots[1] = Circle(x, ys[1], 0.16, "gate", owner=k)
         return [Line(x, ys[0], x, ys[-1], "gate", owner=k), *dots, label_above]
     if style == "optics":
         if o.name == "BS":
