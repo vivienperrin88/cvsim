@@ -32,6 +32,7 @@ from qassian.mbqc import (
     N,
     OpenGraph,
     Pattern,
+    QubitCircuit,
     find_cv_flow,
     find_qubit_flow,
     gadgets,
@@ -488,6 +489,9 @@ class TestLogicalCircuit:
         assert viz.draw(c).text().splitlines()[0].startswith("c0 ")
         with pytest.raises(InputError, match="positions apply"):
             viz.draw(c, positions=[[0, 0], [1, 0]])
+        q = QubitCircuit(2, [op("qH", 1), op("qCX", (1, 0)), op("qRZ", 0, theta=ir.Parameter("t") / 2)])
+        assert viz.draw(q).svg() == viz.draw(q.to_program()).svg()
+        assert viz.draw(q).text().splitlines() == ["c0 ─────CX ⊕──RZ(0.5*t)", "c1 ──H──CX ●───────────"]
 
 
 class TestSteps:

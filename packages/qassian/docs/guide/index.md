@@ -29,6 +29,7 @@ qubit_patterns
 qubit_flows
 stabilizer
 pauli_removal
+qubit_circuits
 visualisation
 photon_counting
 sources

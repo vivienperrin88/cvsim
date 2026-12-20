@@ -53,6 +53,11 @@ Implemented (Q4):
 * :mod:`~qassian.mbqc.pauli_removal` -- the Pauli measurements of a qubit pattern done in advance on its
   graph, which leaves a smaller pattern; :meth:`QubitPattern.minimize_space` reorders the rest.
 
+Implemented (Q5):
+
+* :mod:`~qassian.mbqc.qubit_circuits` -- logical circuits of qubit gates with free angles, their transpilation
+  to patterns, and the circuit of a causal flow; :mod:`~qassian.mbqc.qasm` -- their OpenQASM 3 text.
+
 Planned: qubit noise models (Q6) and the GKP encoding (Q7).
 """
 
@@ -70,6 +75,8 @@ from . import (
     patterns,
     pauli_removal,
     precontraction,
+    qasm,
+    qubit_circuits,
     qubit_flows,
     qubit_patterns,
     stepping,
@@ -84,6 +91,8 @@ from .open_graphs import OpenGraph
 from .patterns import E, M, N, Pattern, X, Z, outcome
 from .pauli_removal import PauliRemoval, remove_pauli_measurements
 from .precontraction import Precontracted, precontract, removable
+from .qasm import to_qasm3
+from .qubit_circuits import FlowCircuit, QubitCircuit, TranspiledQubits, circuit_of_flow, transpile_qubits
 from .qubit_flows import QubitFlow, find_qubit_flow, flow_of_pattern, qubit_causal_flow
 from .qubit_patterns import QubitPattern
 from .transpilation import Transpiled, transpile
@@ -92,6 +101,7 @@ __all__ = [
     "CVFlow",
     "Circuit",
     "E",
+    "FlowCircuit",
     "Graph",
     "M",
     "N",
@@ -99,13 +109,16 @@ __all__ = [
     "Pattern",
     "PauliRemoval",
     "Precontracted",
+    "QubitCircuit",
     "QubitFlow",
     "QubitPattern",
     "Transpiled",
+    "TranspiledQubits",
     "X",
     "Z",
     "causal_flow",
     "check_order",
+    "circuit_of_flow",
     "circuits",
     "find_cv_flow",
     "find_qubit_flow",
@@ -123,14 +136,18 @@ __all__ = [
     "pauli_removal",
     "precontract",
     "precontraction",
+    "qasm",
     "qubit_causal_flow",
+    "qubit_circuits",
     "qubit_flows",
     "qubit_patterns",
     "removable",
     "remove_pauli_measurements",
     "stepping",
     "to_program",
+    "to_qasm3",
     "transpilation",
     "transpile",
+    "transpile_qubits",
     "witnesses",
 ]
