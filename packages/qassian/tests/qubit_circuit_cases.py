@@ -5,12 +5,12 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from qubit_pattern_cases import oracle_clifford
 
 from qassian import backends, ir
 from qassian.ir import op
 from qassian.mbqc.qubit_circuits import GATES, QubitCircuit
 from qassian.mbqc.qubit_patterns import QubitPattern, to_program
-from qassian.qubit import clifford
 from qassian.reference import qubit_dense as dense
 
 ROTATIONS = ("qRX", "qRY", "qRZ", "qRZZ")
@@ -18,14 +18,11 @@ WIRES = {"qCZ": 2, "qCX": 2, "qSWAP": 2, "qRZZ": 2, "qCCX": 3}
 
 
 def oracle_matrix(g: ir.Op) -> np.ndarray:
-    """The matrix of a gate from the oracle's definitions, a Clifford from its word."""
+    """The matrix of a gate from the oracle's definitions; a Clifford from its word, a Pauli power by multiplying."""
     if g.name == "qClifford":
-        m = np.eye(2, dtype=complex)
-        for letter in clifford.WORDS[g.params["index"]]:
-            m = m @ dense.gate(letter)
-        return m
-    if g.name in ("qX", "qY", "qZ") and g.params["power"] % 2 == 0:
-        return dense.gate("I")
+        return oracle_clifford(g.params["index"])
+    if g.name in ("qX", "qY", "qZ"):  # P⁻¹ = P
+        return np.linalg.matrix_power(dense.gate(g.name[1]), abs(int(g.params["power"])))
     return dense.gate(g.name[1:], **({"theta": g.params["theta"]} if g.name in ROTATIONS else {}))
 
 

@@ -19,17 +19,16 @@ import math
 
 import numpy as np
 import pytest
+from qubit_circuit_cases import oracle_matrix
 
 from qassian import backends, ir
 from qassian.backends.base import most_live_modes
 from qassian.errors import InputError, ShapeError
 from qassian.ir import op, ref
-from qassian.qubit import DensityMatrix, StateVector, clifford, gates
+from qassian.qubit import DensityMatrix, StateVector, gates
 from qassian.reference import qubit_dense as dense
 
 TOL = 1e-11
-_ORACLE_GATES = {"qH": "H", "qS": "S", "qSDG": "SDG", "qCZ": "CZ", "qCX": "CX"}
-_ORACLE_GATES |= {"qSWAP": "SWAP", "qCCX": "CCX"}
 
 
 def oracle_kraus(o: ir.Op) -> list[np.ndarray]:
@@ -44,19 +43,6 @@ def oracle_kraus(o: ir.Op) -> list[np.ndarray]:
         g = p["gamma"]
         return [np.array([[1, 0], [0, math.sqrt(1 - g)]]), np.array([[0, math.sqrt(g)], [0, 0]])]
     return list(np.atleast_3d(p["kraus"]).reshape(-1, *np.shape(p["kraus"])[-2:]))
-
-
-def oracle_gate(o: ir.Op) -> np.ndarray:
-    if o.name in ("qX", "qY", "qZ"):  # the Pauli multiplied by itself |power| times (P⁻¹ = P)
-        return np.linalg.matrix_power(dense.gate(o.name[1]), abs(int(o.params["power"])))
-    if o.name in _ORACLE_GATES:
-        return dense.gate(_ORACLE_GATES[o.name])
-    if o.name in ("qRX", "qRY", "qRZ", "qRZZ"):
-        return dense.gate(o.name[1:], theta=o.params["theta"])
-    matrix = np.eye(2, dtype=complex)  # qClifford: the product of its word, with the oracle's letters
-    for letter in clifford.WORDS[o.params["index"]]:
-        matrix = matrix @ dense.gate(letter)
-    return matrix
 
 
 def oracle_run(program: ir.Program, mixed: bool) -> tuple[np.ndarray | None, list[int], list[float]]:
@@ -95,7 +81,7 @@ def oracle_run(program: ir.Program, mixed: bool) -> tuple[np.ndarray | None, lis
             continue
         local = [live.index(m) for m in o.modes]
         if o.kind == "gate":
-            state = dense.apply(state, oracle_gate(o), local)
+            state = dense.apply(state, oracle_matrix(o), local)
         elif o.kind == "channel":
             state = dense.kraus(state, oracle_kraus(o), local)
         else:
