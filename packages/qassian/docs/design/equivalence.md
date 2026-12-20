@@ -491,5 +491,5 @@ engine stay in qttlind (decision D1).
 packages/qassian/tools/setup_reference_envs.sh   # once: the MrMustard and qlustrix environments (graphix: extra `compare`)
 cd packages/qassian
 uv run pytest tests/contract -m qttlind -v
-uv run pytest tests/contract -m "thewalrus or mrmustard or qlustrix or graphix" -v -rs
+uv run pytest tests/contract -m "thewalrus or mrmustard or qlustrix or graphix or qiskit" -v -rs
 ```
