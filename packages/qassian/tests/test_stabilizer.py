@@ -323,6 +323,8 @@ def test_backend_refuses_what_is_not_clifford():
         backends.run(ir.Program(2, adaptive), "stabilizer")
     with pytest.raises(InputError, match="qDephasing"):
         backends.run(ir.Program(1, [op("qDephasing", 0, p=0.1)]), "stabilizer")
+    with pytest.raises(InputError, match="qRZZ"):
+        backends.run(ir.Program(2, [op("qRZZ", (0, 1), theta=math.pi / 2)]), "stabilizer")
     with pytest.raises(InputError, match="probability 0"):
         backends.run(ir.Program(1, [op("qMeasure", 0, plane="XZ", outcome=1)]), "stabilizer")
     bell = [op("qPlus", 0), op("qCX", (0, 1)), op("qZero", 0)]

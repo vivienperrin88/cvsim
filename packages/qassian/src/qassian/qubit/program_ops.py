@@ -22,11 +22,12 @@ _FIXED = {
     "qCZ": gates.CZ,
     "qCX": gates.CX,
     "qSWAP": gates.SWAP,
+    "qCCX": gates.CCX,
 }
 #: ``|0⟩``, the state every qubit starts in.
 ZERO = np.array([1, 0], dtype=complex)
 ZERO.setflags(write=False)
-_ROTATIONS = {"qRX": gates.rx, "qRY": gates.ry, "qRZ": gates.rz}
+_ROTATIONS = {"qRX": gates.rx, "qRY": gates.ry, "qRZ": gates.rz, "qRZZ": gates.rzz}
 
 
 def op_matrix(o: Op) -> np.ndarray:

@@ -9,7 +9,8 @@ They run the IR operations whose names start with ``q`` (:data:`qassian.ir.SPECS
   ``qDepolarizing``, ``qDephasing`` and ``qAmplitudeDamping``;
 * :class:`StabilizerBackend` (``"stabilizer"``): Clifford programs on any number of qubits. The angles of
   its rotations, preparations and measurements are multiples of ``π/2``; one that depends on outcomes
-  is checked when the program runs.
+  is checked when the program runs. ``qRZZ`` and ``qCCX`` are not among its gates: write ``qRZZ(θ)`` as
+  ``qCX``, ``qRZ(θ)`` on the second qubit, ``qCX``.
 
 Every qubit starts in ``|0⟩``. It joins the state when an operation first uses it (the qubits that no
 operation uses join at the end), so that the memory follows the number of qubits held at once and not
@@ -50,6 +51,7 @@ __all__ = ["DensityMatrixBackend", "StabilizerBackend", "StateVectorBackend"]
 
 _PREPARE = ("qZero", "qPlus", "qPlanar")
 _GATES = ("qX", "qY", "qZ", "qH", "qS", "qSDG", "qRX", "qRY", "qRZ", "qClifford", "qCZ", "qCX", "qSWAP")
+_BEYOND_STABILIZER = ("qRZZ", "qCCX")  # gates that StabilizerState.apply does not take
 _CHANNELS = ("qKraus", "qDepolarizing", "qDephasing", "qAmplitudeDamping")
 _MEASURE = ("qMeasure",)
 State = StateVector | DensityMatrix | StabilizerState
@@ -213,7 +215,7 @@ class StateVectorBackend(_QubitBackend):
 
     name = "statevector"
     max_qubits = 20
-    _operations = _PREPARE + _GATES + _MEASURE
+    _operations = _PREPARE + _GATES + _BEYOND_STABILIZER + _MEASURE
 
     def _single(self, vector: np.ndarray) -> StateVector:
         return StateVector(vector)
@@ -241,7 +243,7 @@ class DensityMatrixBackend(_QubitBackend):
 
     name = "density_matrix"
     max_qubits = 10
-    _operations = _PREPARE + _GATES + _CHANNELS + _MEASURE
+    _operations = _PREPARE + _GATES + _BEYOND_STABILIZER + _CHANNELS + _MEASURE
 
     def _single(self, vector: np.ndarray) -> DensityMatrix:
         return StateVector(vector).density_matrix()

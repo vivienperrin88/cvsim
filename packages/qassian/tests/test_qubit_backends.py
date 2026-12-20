@@ -29,7 +29,7 @@ from qassian.reference import qubit_dense as dense
 
 TOL = 1e-11
 _ORACLE_GATES = {"qH": "H", "qS": "S", "qSDG": "SDG", "qCZ": "CZ", "qCX": "CX"}
-_ORACLE_GATES |= {"qSWAP": "SWAP"}
+_ORACLE_GATES |= {"qSWAP": "SWAP", "qCCX": "CCX"}
 
 
 def oracle_kraus(o: ir.Op) -> list[np.ndarray]:
@@ -51,7 +51,7 @@ def oracle_gate(o: ir.Op) -> np.ndarray:
         return np.linalg.matrix_power(dense.gate(o.name[1]), abs(int(o.params["power"])))
     if o.name in _ORACLE_GATES:
         return dense.gate(_ORACLE_GATES[o.name])
-    if o.name in ("qRX", "qRY", "qRZ"):
+    if o.name in ("qRX", "qRY", "qRZ", "qRZZ"):
         return dense.gate(o.name[1:], theta=o.params["theta"])
     matrix = np.eye(2, dtype=complex)  # qClifford: the product of its word, with the oracle's letters
     for letter in clifford.WORDS[o.params["index"]]:
@@ -116,7 +116,9 @@ def random_program(rng: np.random.Generator, n: int, length: int, mixed: bool) -
     singles = ["qX", "qY", "qZ", "qH", "qS", "qSDG", "qRX", "qRY", "qRZ", "qClifford"]
     channels = ["qDepolarizing", "qDephasing", "qAmplitudeDamping", "qKraus"] if mixed else []
     for _ in range(length):
-        kind = rng.choice(["one", "two", "channel", "measure", "prepare"], p=[0.4, 0.25, 0.1, 0.15, 0.1])
+        kind = rng.choice(
+            ["one", "two", "three", "channel", "measure", "prepare"], p=[0.35, 0.25, 0.05, 0.1, 0.15, 0.1]
+        )
         if kind == "prepare":
             q = int(rng.integers(n))
             if q in live and not mixed:
@@ -125,7 +127,11 @@ def random_program(rng: np.random.Generator, n: int, length: int, mixed: bool) -
             live = sorted(set(live) | {q})
         elif kind == "two" and len(live) >= 2:
             a, b = (int(x) for x in rng.choice(live, size=2, replace=False))
-            ops.append(op(str(rng.choice(["qCZ", "qCX", "qSWAP"])), (a, b)))
+            name = str(rng.choice(["qCZ", "qCX", "qSWAP", "qRZZ"]))
+            angle = float(rng.uniform(-3, 3)) + (math.pi * ref(labels[-1]) if labels else 0.0)
+            ops.append(op(name, (a, b), **({"theta": angle} if name == "qRZZ" else {})))
+        elif kind == "three" and len(live) >= 3:
+            ops.append(op("qCCX", [int(x) for x in rng.choice(live, size=3, replace=False)]))
         elif kind == "channel" and channels and live:
             q, name = int(rng.choice(live)), str(rng.choice(channels))
             if name == "qKraus":

@@ -98,6 +98,7 @@ def every_qubit_operation() -> ir.Program:
         >> [op(name, 1) for name in ("qX", "qY", "qZ", "qH", "qS", "qSDG")]
         >> [op("qRX", 0, theta=0.2), op("qRY", 1, theta=0.4), op("qClifford", 2, index=7)]
         >> [op("qCZ", (0, 2)), op("qCX", (1, 0)), op("qSWAP", (1, 2))]
+        >> [op("qRZZ", (2, 0), theta=0.3), op("qCCX", (2, 0, 1))]
         >> [op("qDepolarizing", 0, p=0.1), op("qDephasing", 1, p=0.1), op("qAmplitudeDamping", 2, gamma=0.2)]
         >> op("qKraus", (0, 2), kraus=[np.eye(4)])
         >> op("qMeasure", 0, plane="XZ", angle=0.5, label="m")
@@ -173,6 +174,15 @@ class TestCircuit:
         assert dots == {True: modes[0], False: modes[1]}
         lines = drawing.text().splitlines()
         assert [("●" in line, "⊕" in line) for line in lines] == [(k == modes[0], k == modes[1]) for k in range(3)]
+
+    def test_ccx_shows_its_controls_and_its_target(self):
+        """The ring of a CCX is on its third mode, here the middle wire, and the dots are on the two others."""
+        drawing = viz.draw(ir.Program(3, [op("qCCX", (2, 0, 1))]))
+        dots = sorted((s.cy, s.filled) for s in drawing.scene.owned_by(0) if isinstance(s, Circle))
+        assert [filled for _, filled in dots] == [True, False, True]
+        assert [("●" in line, "⊕" in line) for line in drawing.text().splitlines()] == [
+            (True, False), (False, True), (True, False),
+        ]  # fmt: skip
 
     @pytest.mark.parametrize("name", PROGRAMS)
     @pytest.mark.parametrize("style", viz.STYLES)

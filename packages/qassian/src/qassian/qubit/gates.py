@@ -6,7 +6,8 @@ Conventions (CONVENTIONS.md, "Qubits"):
   ``S = diag(1, i)``, ``S† = diag(1, −i)``;
 * rotations ``RX(θ) = exp(−iθX/2)``, ``RY(θ) = exp(−iθY/2)``, ``RZ(θ) = exp(−iθZ/2)``, angles in radians;
 * a two-qubit matrix acts on ``(a, b)`` with ``a`` the more significant bit: ``CZ = diag(1, 1, 1, −1)``,
-  ``CX`` flips ``b`` when ``a`` is 1, ``SWAP`` exchanges them;
+  ``CX`` flips ``b`` when ``a`` is 1, ``SWAP`` exchanges them, ``RZZ(θ) = exp(−iθ Z⊗Z/2)``; ``CCX`` (Toffoli) acts on
+  ``(a, b, c)`` and flips ``c`` when ``a`` and ``b`` are 1;
 * a measurement in plane ``XY``, ``YZ`` or ``XZ`` at angle ``α`` measures the observable
   ``cos α A + sin α B`` with ``(A, B) = (X, Y)``, ``(Z, Y)`` and ``(Z, X)``; outcome 0 is its
   eigenvalue ``+1``. These are the planes of graphix 0.4.1, whose angles are in units of ``π``.
@@ -23,6 +24,7 @@ from ..core._types import ComplexArray
 from ..errors import InputError
 
 __all__ = [
+    "CCX",
     "CX",
     "CZ",
     "PLANES",
@@ -41,6 +43,7 @@ __all__ = [
     "rx",
     "ry",
     "rz",
+    "rzz",
 ]
 
 
@@ -62,6 +65,7 @@ SDG = _frozen([[1, 0], [0, -1j]])
 CZ = _frozen([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, -1]])
 CX = _frozen([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0]])
 SWAP = _frozen([[1, 0, 0, 0], [0, 0, 1, 0], [0, 1, 0, 0], [0, 0, 0, 1]])
+CCX = _frozen([[float(i == (j ^ (j >= 6))) for j in range(8)] for i in range(8)])  # swaps |110⟩ and |111⟩
 
 #: The measurement planes, and the Paulis ``(A, B)`` that carry ``cos α`` and ``sin α`` in each.
 PLANES = {"XY": (X, Y), "YZ": (Z, Y), "XZ": (Z, X)}
@@ -104,6 +108,18 @@ def rz(theta: float) -> ComplexArray:
         Angle in radians.
     """
     return _rotation(Z, theta)
+
+
+def rzz(theta: float) -> ComplexArray:
+    """``RZZ(θ) = exp(−iθ Z⊗Z/2) = diag(e^{−iθ/2}, e^{iθ/2}, e^{iθ/2}, e^{−iθ/2})``.
+
+    Parameters
+    ----------
+    theta
+        Angle in radians.
+    """
+    half = _checks.finite("theta", theta) / 2
+    return np.diag(np.exp(1j * half * np.array([-1, 1, 1, -1])))
 
 
 def _plane(plane: str) -> tuple[ComplexArray, ComplexArray]:

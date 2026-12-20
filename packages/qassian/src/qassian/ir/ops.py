@@ -280,6 +280,12 @@ SPECS: Mapping[str, OpSpec] = {
         name: OpSpec("gate", 2, {}, gaussian=False, doc=doc, register="qubit")
         for name, doc in (("qCZ", "controlled Z"), ("qCX", "controlled X, first qubit the control"), ("qSWAP", "swap"))
     },
+    "qRZZ": OpSpec(
+        "gate", 2, {"theta": _ANGLE}, gaussian=False, doc="exp(−iθ Z⊗Z/2)", controlled=("theta",), register="qubit"
+    ),
+    "qCCX": OpSpec(
+        "gate", 3, {}, gaussian=False, doc="Toffoli: the third qubit flips when both others are 1", register="qubit"
+    ),
     "qKraus": OpSpec(
         "channel", None, {"kraus": _kraus}, gaussian=False, doc="ρ → Σ K ρ K† (Σ K†K = I)", register="qubit"
     ),

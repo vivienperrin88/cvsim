@@ -2,7 +2,7 @@
 
 A circuit becomes one line per mode: the mode's name, then the label of each operation in its
 column, joined by ``─`` where the wire is live; an operation is written on every wire it covers, the
-control of a CX marked ``●`` and its target ``⊕``, a measurement's outcome label after an arrow. A
+controls of a CX or CCX marked ``●`` and its target ``⊕``, a measurement's outcome label after an arrow. A
 graph becomes its list of neighbours, then the weights of its edges and self-loops when they are not
 all 1; a flow adds its corrections, ``j → k: c``, or ``j → k`` for a qubit flow.
 """
@@ -29,7 +29,7 @@ def _circuit(scene: Scene) -> str:
         text = main.text + (f" → {outcome}" if outcome else "")
         ys = [y for s in own if not isinstance(s, Text) and s.role != "classical" for y in _ys(s)]
         marks = {s.cy: " ●" if s.filled else " ⊕" for s in own if isinstance(s, Circle)}
-        if len(set(marks.values())) < 2:  # only CX tells its control (dot) from its target (ring)
+        if len(set(marks.values())) < 2:  # only CX and CCX have controls (dots) and a target (ring)
             marks = {}
         low, high = min(ys, default=main.y), max(ys, default=main.y)
         for r, y in enumerate(rows):
