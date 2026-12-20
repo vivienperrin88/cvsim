@@ -59,7 +59,7 @@ aside    reference    dense oracles: import NumPy/SciPy only, never qassian
 
 Implemented today: `core`, `ir` (v2, with feed-forward and qubit operations), `gaussian`, `qubit`
 (state vector, density matrix, stabiliser states, Cliffords, channels, Q1 and Q4), `mbqc` (graphs, CV and qubit patterns, CV and
-qubit flows, removal of Pauli measurements, circuits),
+qubit flows, removal of Pauli measurements, CV and qubit circuits),
 `hardware` (sources only), `backends` (Gaussian, dense Fock, state vector, density matrix and stabiliser, with a
 registry), `experiments` (samplers and sweeps) and `viz` (drawings and the step view). Every other name is registered in `qassian/_layers.py`, so that the
 layer rule applies to it from its first module, and appears in `qassian.KNOWN_FEATURES` with the
@@ -76,7 +76,7 @@ has one home (D9, D11, D20):
 
 | Level | What it holds | Home (layer) | Sessions |
 | --- | --- | --- | --- |
-| logical circuit | gates on logical modes or qubits (`Circuit`) | `mbqc` (2) | S17, Q5 |
+| logical circuit | gates on logical modes (`Circuit`) or qubits (`QubitCircuit`) | `mbqc` (2) | S17, Q5 |
 | encoding | GKP qubits in modes: qubit pattern → CV pattern | `mbqc` (2), states from `lcg` (2) | Q7, S28, S32 |
 | graph and flow | open graphs, graph states, flows | `mbqc` (2) | S14, S16, Q3 |
 | pattern | commands N, E, M, X, Z (and C for qubits); rewriting; removal of Pauli measurements; lowering to a program | `mbqc` (2) | S15, Q2, Q4 |
@@ -389,7 +389,7 @@ neither circuits, targets nor encodings.
    `Z(t)` (D18). Simulating a pattern means running its lowered program on a backend. The
    canonical target of D11 is defined as the target whose compilation gives this same program, and
    a compiler test checks it. Compilation for any target stays in `compiler`.
-2. *Circuits are logical.* `Circuit`, for CV modes (S17) and for qubits (Q5), and its
+2. *Circuits are logical.* `Circuit` for CV modes (S17), `QubitCircuit` for qubits (Q5), and their
    transpilation to patterns live in `mbqc`; transpilation needs no device. A circuit can be lowered
    gate by gate to a program as the reference against which its pattern is tested; a program is
    never turned back into a circuit or a pattern. In code and documentation "circuit" means the

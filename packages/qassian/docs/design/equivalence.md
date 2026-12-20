@@ -456,6 +456,30 @@ Checked otherwise (`tests/test_stabilizer.py`, `tests/test_pauli_removal.py`):
 | Theorem 4.12 of Backens et al. | 40 patterns with a flow on 9 to 24 nodes | no Pauli measurement left but on inputs, a flow is kept |
 | Space | exhaustive search over the orders, 40 flow patterns | never more than one node above the least, equal on at least nine in ten |
 
+## Q5: qubit circuits
+
+graphix 0.4.1 is the reference for circuits and transpilation, qiskit 2.6.3 (with qiskit-qasm3-import 0.6.0) the independent reader of the
+OpenQASM text (markers `graphix` and `qiskit`, `tests/contract/test_contract_qubit_circuits.py`). Angles are radians here and units of π in
+graphix; qiskit's matrices have the qubits in reverse order.
+
+| Comparison | Test | Agreement |
+| --- | --- | --- |
+| Random circuits of the common gates | `test_circuits_have_the_same_output` | same state, 1e-10 |
+| Our transpiled pattern, run by graphix | `test_our_pattern_in_graphix` | same state, 1e-10 |
+| Number of nodes on 30 random circuits and for one CCX | `test_patterns_are_not_longer_than_graphix` | never more than graphix; CCX: 14 ancillas against 30 |
+| OpenQASM text read by qiskit | `test_qiskit_reads_the_same_circuit`, `test_qiskit_reads_the_parameters` | same matrix, global phase included, 1e-10; parameters bound in qiskit or here |
+| graphix's own OpenQASM text | `test_graphix_writes_the_same_circuit` | same matrix up to a phase, 1e-10 |
+| Names refused for parameters | `test_reserved_names_are_refused_by_qiskit_too` | qiskit refuses them too |
+
+Checked otherwise (`tests/test_qubit_circuits.py`):
+
+| Feature | Check | Agreement |
+| --- | --- | --- |
+| Matrix of every gate and of random circuits | dense oracle `reference.qubit_dense` | 1e-11 |
+| Transpilation | every branch of small patterns against the oracle's matrix; every gate and circuits of 40 gates on random branches against the same matrix | 1e-11 |
+| Free parameters | pattern bound after the transpilation against the circuit bound before | 1e-11 |
+| Circuit of a flow | round trip of transpiled circuits; random graphs with a causal flow against the dense pattern oracle | 1e-11 |
+
 ## Only in qassian, and how it is checked
 
 | Feature | Check |
@@ -478,6 +502,7 @@ Checked otherwise (`tests/test_stabilizer.py`, `tests/test_pauli_removal.py`):
 | Qubit patterns run as qubit programs, determinism over every branch (Q2) | dense pattern oracle on every branch, closed forms, see "Q2: qubit patterns" |
 | Way back from a signal-shifted pattern, determinism of flow patterns, flow drawings (Q3) | dense pattern oracle on every branch, structure and reference files, see "Q3: qubit flows" |
 | Removal that follows certain outcomes, chosen outcomes, the branch of the original pattern (Q4) | dense pattern oracle on every branch, see "Q4: stabiliser states and Pauli measurements" |
+| Free parameters kept through transpilation and the removal of Pauli measurements, merged rotations, circuit of a causal flow (Q5) | dense oracles, round trips, the closed form of tutorial 18, see "Q5: qubit circuits" |
 
 ## Only in the references (for now)
 

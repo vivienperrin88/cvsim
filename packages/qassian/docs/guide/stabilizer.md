@@ -41,7 +41,7 @@ outcome. Nothing in between exists.
   `expectation({qubit: pauli})` (exactly $-1$, 0 or 1), `isclose(other)` (exact), `to_state_vector()` (up to
   20 qubits).
 - **Backend** `"stabilizer"`: qubit programs whose angles are multiples of $\pi/2$, with sampled Pauli
-  measurements and corrections `qX`, `qZ`, and no limit on the number of qubits. `backends.run` tries the
+  measurements and corrections `qX`, `qZ`, and no limit on the number of qubits; `qRZZ` and `qCCX` are refused at any angle. `backends.run` tries the
   state vector first, so the stabiliser backend is chosen alone only for programs that hold more than 20 qubits.
 
 ## Examples
