@@ -53,7 +53,7 @@ from typing import Any
 
 from ..core import _checks
 from ..errors import InputError
-from ..ir import Free, Op, Poly, Program, free_from_json, op
+from ..ir import Free, Op, Poly, Program, free_from_json, op, values_to_bind
 from ..qubit import clifford
 from ..qubit.gates import PLANES
 from .graphs import Graph
@@ -273,9 +273,7 @@ class QubitPattern:
         InputError
             A name is not a free parameter of the pattern, or a value is not a finite real number.
         """
-        given = {**(values or {}), **kwargs}
-        if unknown := set(given) - self.parameters:
-            raise InputError(f"no free parameter(s) {sorted(unknown)}; free: {sorted(self.parameters)}")
+        given = values_to_bind(self.parameters, values, kwargs)
         return QubitPattern([_bound(c, given) for c in self.commands], self.inputs)
 
     def graph(self) -> Graph:

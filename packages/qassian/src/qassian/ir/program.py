@@ -26,7 +26,7 @@ import numpy as np
 from ..errors import InputError
 from .expr import Poly
 from .ops import SPECS, Op
-from .parameters import Free, free_from_json
+from .parameters import Free, free_from_json, values_to_bind
 
 __all__ = ["READABLE_SCHEMAS", "SCHEMA", "Mode", "Program"]
 
@@ -250,10 +250,7 @@ class Program:
         **kwargs
             The same, as keywords.
         """
-        vals = {**(values or {}), **kwargs}
-        unknown = set(vals) - self.parameters
-        if unknown:
-            raise InputError(f"no free parameter(s) {sorted(unknown)}; free: {sorted(self.parameters)}")
+        vals = values_to_bind(self.parameters, values, kwargs)
         return Program(self._modes, (o.bind(vals) for o in self._ops), self._name)
 
     # ------------------------------------------------------------------------- JSON

@@ -26,7 +26,7 @@ from typing import Any
 from ..core import _checks
 from ..errors import InputError
 
-__all__ = ["Affine", "Free", "Parameter", "free_from_json"]
+__all__ = ["Affine", "Free", "Parameter", "free_from_json", "values_to_bind"]
 
 
 class _Expression:
@@ -200,6 +200,29 @@ def simplest(terms: Mapping[str, float], constant: float) -> Affine | Parameter 
     if constant == 0.0 and list(kept.values()) == [1.0]:
         return Parameter(next(iter(kept)))
     return Affine(tuple(kept.items()), constant)
+
+
+def values_to_bind(
+    free: frozenset[str], values: Mapping[str, Any] | None, keywords: Mapping[str, Any]
+) -> dict[str, Any]:
+    """The arguments of a ``bind(values, **keywords)`` as one mapping, checked to name parameters of ``free``.
+
+    Parameters
+    ----------
+    free
+        Names of the free parameters of the object to bind.
+    values, keywords
+        The arguments of ``bind``.
+
+    Raises
+    ------
+    InputError
+        A name is not in ``free``.
+    """
+    given = {**(values or {}), **keywords}
+    if unknown := set(given) - free:
+        raise InputError(f"no free parameter(s) {sorted(unknown)}; free: {sorted(free)}")
+    return given
 
 
 def free_from_json(data: Mapping[str, Any]) -> Any:

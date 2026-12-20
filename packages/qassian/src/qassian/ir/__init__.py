@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from .expr import QUADRATURES, Poly, Ref, ref
 from .ops import KINDS, PLANES, SPECS, Op, OpSpec, op
-from .parameters import Affine, Free, Parameter, free_from_json
+from .parameters import Affine, Free, Parameter, free_from_json, values_to_bind
 from .program import READABLE_SCHEMAS, SCHEMA, Mode, Program
 
 __all__ = [
@@ -41,4 +41,5 @@ __all__ = [
     "free_from_json",
     "op",
     "ref",
+    "values_to_bind",
 ]

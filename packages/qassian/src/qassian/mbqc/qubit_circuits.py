@@ -45,7 +45,7 @@ import numpy as np
 
 from ..core._types import ComplexArray
 from ..errors import InputError
-from ..ir import Op, op
+from ..ir import Op, op, values_to_bind
 from ..qubit import clifford
 from ..qubit.gates import quarter_turns
 from ..qubit.program_ops import op_matrix
@@ -128,9 +128,7 @@ class QubitCircuit(GateSequence):
         InputError
             A name is not a free parameter of the circuit, or a value is not a finite real number.
         """
-        given = {**(values or {}), **kwargs}
-        if unknown := set(given) - self.parameters:
-            raise InputError(f"no free parameter(s) {sorted(unknown)}; free: {sorted(self.parameters)}")
+        given = values_to_bind(self.parameters, values, kwargs)
         return QubitCircuit(self._size, [g.bind(given) for g in self._gates])
 
     def unitary(self) -> ComplexArray:
