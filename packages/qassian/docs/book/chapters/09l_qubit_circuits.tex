@@ -1,0 +1,245 @@
+\chapter{Qubit circuits}
+\label{ch:qubit-circuits}
+
+A circuit says what to compute, a pattern one way to do it with measurements. Session Q5 adds the logical circuit of qubit gates
+(\code{qassian.mbqc.QubitCircuit}), its translation to a pattern, the way back from a causal flow, and an export to
+OpenQASM~3. Angles may stay free all along: a circuit is translated once and its pattern is bound for each value. The
+references of this chapter were identified on arXiv for this session; their text was not read again, and every rule the code uses is
+derived here.
+
+\section{The circuit}
+\label{sec:qcirc-circuit}
+
+A \code{QubitCircuit} is a number of qubits and a tuple of gates, the first gate first. The gates are those of
+\cref{sec:qubit-states} and two new ones:
+\begin{equation}
+R_{ZZ}(\theta) = e^{-i\theta Z\otimes Z/2}, \qquad
+\mathrm{CCX}\,|a,b,c\rangle = |a,b,c\oplus ab\rangle .
+\label{eq:qcirc-new}
+\end{equation}
+No measurement and no channel is allowed. \code{unitary()} multiplies the gates, with qubit 0 as the most significant bit.
+\code{to_program(inputs)} gives the same gates as a program: this is the reference for the pattern.
+It shares its base class, \code{GateSequence}, with the circuits of modes of \cref{ch:circuits}.
+
+\paragraph{Free angles.} \code{ir.Parameter("t")} is a name. Sums of names and products by numbers give an \code{ir.Affine},
+$c_0 + \sum_k c_k t_k$, kept in one form only: sorted names, no zero coefficient, a plain number or a plain name when it is one. Two equal
+expressions are therefore equal objects. This family is enough. All the rewriting of
+\cref{ch:qubit-patterns,ch:stabilizer} and of this chapter only adds angles, changes their signs and shifts them by multiples of
+$\pi/2$. A product of two names is refused, and so is a mix with measurement outcomes, which belong to the
+programs (\cref{sec:feedforward}).
+
+\section{Every gate from \texorpdfstring{$J$}{J} and CZ}
+\label{sec:qcirc-j}
+
+By \cref{sec:qpat-commands}, a node measured at angle $\theta$ in the $XY$ plane hands its state to the next node with
+\begin{equation}
+J(\theta) = H\,R_Z(-\theta)
+\label{eq:qcirc-j}
+\end{equation}
+applied, up to $X^m$. An edge between the nodes of two qubits is a $CZ$. These two are enough (Danos, Kashefi and Panangaden, Phys.\ Rev.\
+A 72, 064301, 2005, arXiv:quant-ph/0411071, where $J(\alpha)$ is $J(-\alpha)$ here). All equalities below hold up to a global
+phase, and the rightmost factor acts first.
+
+\paragraph{One qubit.} $J(0) = H$. Since $H^2 = I$ and $HR_Z(\alpha)H = R_X(\alpha)$,
+\begin{equation}
+R_Z(\alpha) = J(0)\,J(-\alpha) , \qquad R_X(\alpha) = J(-\alpha)\,J(0) , \qquad
+R_Y(\alpha) = R_Z(\tfrac{\pi}{2})\,R_X(\alpha)\,R_Z(-\tfrac{\pi}{2}) ,
+\label{eq:qcirc-rotations}
+\end{equation}
+the last one because $SXS^\dagger = Y$. The Paulis and $S$ are rotations by $\pi$ and $\pi/2$, and a Clifford is the product of the
+letters of its word.
+
+\paragraph{Two qubits.} $\mathrm{CX} = H_b\,CZ\,H_b$. It writes the parity $a\oplus b$ on $b$, where a rotation gives the phase
+$e^{i\theta(a\oplus b)}$ up to a global phase. Undoing the $\mathrm{CX}$ leaves this phase, which is $R_{ZZ}(\theta)$:
+\begin{equation}
+R_{ZZ}(\theta) = \mathrm{CX}\,R_{Z,b}(\theta)\,\mathrm{CX} .
+\label{eq:qcirc-rzz}
+\end{equation}
+
+\paragraph{Three qubits.} $\mathrm{CCX} = H_c\,CCZ\,H_c$, and $CCZ$ is the phase $e^{i\pi abc}$. For bits, $2ab = a+b-(a\oplus b)$.
+Using it twice,
+\[
+4abc = 2c\,(a + b - a\oplus b) = (a + c - a\oplus c) + (b + c - b\oplus c) - (a\oplus b + c - a\oplus b\oplus c) ,
+\]
+so that
+\begin{equation}
+4abc = a + b + c - a\oplus b - b\oplus c - a\oplus c + a\oplus b\oplus c .
+\label{eq:qcirc-ccz}
+\end{equation}
+The phase is thus a product of seven rotations $R_Z(\pm\pi/4)$, one on each parity. Four $\mathrm{CX}$ on $c$, with controls
+$b, a, b, a$, make it carry $b\oplus c$, $a\oplus b\oplus c$, $a\oplus c$ and $c$ in turn. Two more write and erase $a\oplus b$ on $b$.
+
+\section{Fewer nodes}
+\label{sec:qcirc-merge}
+
+Written gate by gate, the angles of a qubit contain many zeros. Two rules, both from $J(0)=H$, shorten them:
+\begin{equation}
+J(a)\,J(0)\,J(b) = J(a+b) , \qquad J(0)\,J(0) = I .
+\label{eq:qcirc-merge}
+\end{equation}
+The first holds since $HR_Z(-a)\,HH\,R_Z(-b) = HR_Z(-a-b)$. A pair $J(0)J(\theta) = R_Z(-\theta)$ at the end of the angles of a qubit
+also commutes with a $CZ$. It can wait behind it and merge with the next rotation. A $\mathrm{SWAP}$ exchanges the places of two
+qubits and costs nothing. \Cref{alg:qcirc-transpile} does all of this in one pass.
+
+\begin{algorithm}[ht]
+\caption{\code{transpile_qubits}}
+\label{alg:qcirc-transpile}
+\begin{algorithmic}[1]
+\Require a circuit on $n$ qubits
+\State node$[q] \gets q$; pending$[q] \gets$ empty list of angles, for each qubit $q$
+\For{each gate, written with $H$, $R_Z$, $R_X$, $CZ$, $\mathrm{SWAP}$} \Comment{\code{_as_rotations}}
+  \If{it is a rotation or $H$ on $q$}
+    \State append its angles to pending$[q]$ and apply \cref{eq:qcirc-merge} at the end of the list \Comment{\code{_append}}
+  \ElsIf{it is $\mathrm{SWAP}$ on $p, q$} exchange node and pending of $p$ and $q$
+  \Else{} \Comment{$CZ$ on $p, q$}
+    \State \Call{Flush}{$p$} and \Call{Flush}{$q$}, each without its last two angles if they are an $R_Z$
+    \State emit $E$ between node$[p]$ and node$[q]$
+  \EndIf
+\EndFor
+\State \Call{Flush}{$q$} for each $q$; \Return the commands, and node as \code{outputs}
+\Statex
+\Procedure{Flush}{$q$}
+  \For{each angle $\theta$ of pending$[q]$}
+    \State $u \gets$ node$[q]$; $v \gets$ a new node; emit $N_v$, $E_{uv}$, $M_u^{XY,\theta}$, $X_v^{\{u\}}$; node$[q] \gets v$
+  \EndFor
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Cost.} Linear in the number of gates. Each measurement is corrected at once on the next node, so at most $n+1$ nodes are
+alive together and the state vector needs $2^{n+1}$ amplitudes at most. One gate alone measures $\valQCircNodesH$ node for $H$,
+$\valQCircNodesRZ$ for $R_Z$ or $R_X$, $\valQCircNodesRY$ for $R_Y$, $\valQCircNodesCX$ for $\mathrm{CX}$, $\valQCircNodesRZZ$ for
+$R_{ZZ}$ and $\valQCircNodesCCX$ for $\mathrm{CCX}$.
+
+\paragraph{Safeguard.} An angle counts as zero when it is a number within $10^{-12}$ of a multiple of $2\pi$. A free angle never does,
+whatever it is bound to later.
+
+\paragraph{What is not done.} The rules are local. A long alternation of $R_Z$ and $R_X$ on one qubit is not brought back to three
+rotations. \Cref{fig:qcirc-nodes} measures what the rules bring: for 40 random gates on four qubits, $\valQCircPlain$ nodes gate by gate on
+average, $\valQCircMerged$ after merging, and $\valQCircLeft$ once the Pauli measurements are removed (\cref{sec:stab-removal}), at most one per
+rotation by a general angle.
+
+\begin{figure}[ht]
+\centering
+\includegraphics{figures/qubit_circuits.pdf}
+\caption{Measured nodes in the pattern of random circuits of $H$, $\mathrm{CX}$, $R_X$, $R_Y$ and $R_Z$ on four qubits started in $|+\rangle$.
+Orange: each gate translated alone. Blue: with \cref{eq:qcirc-merge}. Green: after the removal of the Pauli measurements. Mean, least and
+most over $\valQCircDraws$ circuits. Generated by \code{tools/build_book.py}.}
+\label{fig:qcirc-nodes}
+\end{figure}
+
+\section{From a causal flow to a circuit}
+\label{sec:qcirc-flow}
+
+Let $f$ be a causal flow of an open graph (\cref{sec:qflow-labels}): each measured node $u$ is corrected by its neighbour $f(u)$, and
+is measured before $f(u)$ and before the other neighbours of $f(u)$. Since $f$ is injective, the edges $u - f(u)$ form disjoint
+paths, one per output. Read each path as a qubit. Its step from $u$ to $f(u)$ is $J(\theta_u)$, and each edge outside the paths is
+a $CZ$ between two qubits (de Beaudrap, Phys.\ Rev.\ A 77, 022328, 2008, arXiv:quant-ph/0611284). A path that does not start on an
+input starts in $|+\rangle$.
+
+\paragraph{The order.} \code{circuit_of_flow} takes the nodes in the order of the flow. For each $u$ it writes the $CZ$ gates of $u$ not yet
+written, then $J(\theta_u)$. This is right if, at that time, the qubit of each neighbour $w$ joined to $u$ by such a gate has reached
+$w$ and not left it. It has not left it: the gates of $w$ are written before the step out of $w$, so the edge would be written
+already. It has reached it: if $w = f(p)$, then $u$ is a neighbour of $f(p)$ other than $p$, so $p$ is measured before $u$, and its
+step is done. If $w$ starts a path there is nothing to reach. The edges left at the end join outputs.
+
+\paragraph{Cost.} Each node looks through the edges left: at most nodes times edges.
+
+\paragraph{Only causal flows.} By the owner's decision, a flow whose corrections use several nodes, or the planes $XZ$ and $YZ$, is
+refused. A circuit exists for such patterns too, but it needs an extraction algorithm that is not in the roadmap.
+
+\section{OpenQASM 3}
+\label{sec:qcirc-qasm}
+
+\code{to_qasm3} writes the circuit in the language of Cross et al.\ (ACM Trans.\ Quantum Comput.\ 3, 12, 2022, arXiv:2104.14722),
+with the gates of its standard library. Angles are in radians in both. Qubit $k$ is \code{q[k]}. $R_{ZZ}$, which the library lacks, is
+declared in the text by \cref{eq:qcirc-rzz}. A Clifford is written as the letters of its word, the last letter first, since the word is a
+product of matrices. Each free parameter is an \code{input float[64]}, and numbers are written with all their digits. A parameter
+cannot have a name that OpenQASM already uses, such as \code{t}, which is a gate: the function refuses it, and \code{bind} renames it.
+The text has no preparation: the language leaves the initial state undefined, and most readers take $|0\rangle$.
+
+\section{An example with two angles}
+\label{sec:qcirc-example}
+
+The approximate optimisation algorithm of Farhi, Goldstone and Gutmann (arXiv:1411.4028) looks for the colouring of a graph with
+two colours that cuts the most edges. On a square its first step is $e^{-i\beta\sum X_k}e^{-i\gamma C}$ on $|{+}{+}{+}{+}\rangle$, with
+$C = \sum_{(a,b)}(1-Z_aZ_b)/2$ the number of cut sides. \Cref{fig:qcirc-circuit} is this circuit.
+
+\paragraph{The mean cut, derived.} In the Heisenberg picture the mixer turns $Z$ into $\cos 2\beta\,Z + \sin 2\beta\,Y$. So
+$Z_aZ_b$ becomes a sum of $ZZ$, $YZ+ZY$ and $YY$ with coefficients $\cos^2 2\beta$, $\sin 2\beta\cos 2\beta$ and $\sin^2 2\beta$. Their means
+are taken in $e^{-i\gamma C}|{+}{+}{+}{+}\rangle$. $ZZ$ commutes with $C$ and has mean 0. $Y_aZ_b$ meets the two sides of $a$: only the
+term with $X_a$ alone survives, and it needs $\sin\gamma$ from the side $(a,b)$ and $\cos\gamma$ from the other, so that its mean is
+$-\sin\gamma\cos\gamma$. $Y_aY_b$ gives terms with a $Z$ on the other neighbour of $a$, of $b$, or a $Y$ left on $a$ or $b$. Their means are 0
+because these two neighbours differ in a ring of at least four corners. Together
+$\langle Z_aZ_b\rangle = -\frac12\sin 4\beta\sin 2\gamma$, and
+\begin{equation}
+\langle C\rangle = 4\left(\tfrac12 + \tfrac14\sin 4\beta\,\sin 2\gamma\right) , \qquad \max\langle C\rangle = 3 .
+\label{eq:qcirc-cut}
+\end{equation}
+Wang, Hadfield, Jiang and Rieffel (Phys.\ Rev.\ A 97, 022304, 2018, arXiv:1706.02998) treat the general graph.
+
+\begin{figure}[ht]
+\centering
+{\let\scriptsize\tiny % the labels are long for their boxes
+\input{generated/tikz_qubit_circuit.tex}}
+\caption{One step of the optimisation on a square, with two free angles, drawn by \code{viz.draw}.}
+\label{fig:qcirc-circuit}
+\end{figure}
+
+\paragraph{One pattern.} The pattern has $\valQCircNodesFull$ nodes measured in $\valQCircRoundsFull$ rounds. Most of them are wires and
+Hadamards, measured along $X$. They are removed before the angles are known, and \cref{fig:qcirc-flow} is what is left: $\valQCircNodesLeft$ nodes
+and $\valQCircRoundsLeft$ rounds, first the four nodes of $\gamma$, then the four of $\beta$. Its flow is not causal. The build binds this pattern
+to $\valQCircTrials$ random pairs of angles, runs it with random outcomes, and finds \cref{eq:qcirc-cut} within $\valQCircTolerance$. The
+circuit read back from the causal flow of the first pattern has $\valQCircBackGates$ gates $R_Z$, $H$ and $CZ$ and the same matrix.
+
+\begin{figure}[ht]
+\centering
+\input{generated/tikz_qubit_circuit_flow.tex}
+\caption{The pattern of \cref{fig:qcirc-circuit} without its Pauli measurements, for any $\gamma$ and $\beta$: its graph and its flow. The
+first column holds the nodes of $\gamma$, the second those of $\beta$, the third the four outputs.}
+\label{fig:qcirc-flow}
+\end{figure}
+
+\begin{incode}
+\code{qassian.mbqc.qubit_circuits}: \code{QubitCircuit} (\code{parameters}, \code{bind}, \code{unitary}, \code{to_program}),
+\code{GATES}, \code{transpile_qubits}, \code{circuit_of_flow}, and the results \code{TranspiledQubits} and \code{FlowCircuit}.
+\code{qassian.mbqc.qasm.to_qasm3}. \code{qassian.ir.parameters}: \code{Parameter}, \code{Affine}.
+\code{QubitPattern.parameters}, \code{bind}. \code{qassian.qubit.gates}: \code{rzz}, \code{CCX}.
+\end{incode}
+
+\section{Verification}
+\label{sec:qcirc-verification}
+
+\paragraph{Independent checks} (\code{tests/test_qubit_circuits.py}). The matrices are compared with the dense oracle
+(\code{reference.qubit_dense}), which shares no code with the gates. The pattern of every gate, and of circuits of 40 gates, is run on random
+inputs and random branches against the same matrices. For small circuits the pattern oracle of \cref{sec:qpat-verification} runs every branch.
+Patterns bound after the translation are compared with circuits bound before it. For the way back, the circuit of a flow is compared with the
+original circuit, and, on random graphs with a causal flow, with the pattern oracle.
+
+\paragraph{Against graphix 0.4.1 and qiskit 2.6.3.} graphix gives the same output for the same circuits, and for our patterns in its own simulator. Its patterns never have fewer nodes on
+the circuits tried: it uses the same $J$ and $CZ$ without merging, and takes 30 nodes for a $\mathrm{CCX}$. qiskit reads the OpenQASM text as
+the same matrix, global phase included, with its parameters. This comparison found an error during the session: the identity
+of a Clifford was written \code{i}, which is not a gate of the library; it is now \code{id}.
+The tests are in \code{test_contract_qubit_circuits.py}.
+
+\section{Pitfalls}
+\label{sec:qcirc-pitfalls}
+
+\begin{pitfall}[Qubit circuits]
+\begin{itemize}
+\item A program starts its qubits in $|0\rangle$, a pattern its inputs in $|+\rangle$: give both the same \code{inputs}.
+\item The output state of a pattern is in increasing node order; \code{outputs[k]} is the node of qubit $k$.
+\item $J(\theta)$ here is $J(-\theta)$ in the paper of Danos, Kashefi and Panangaden and in graphix.
+\item Patterns and exported Cliffords keep the gates up to a global phase. $T$ is $R_Z(\pi/4)$ up to a phase.
+\item A free angle is never treated as a Pauli: bind first to remove a measurement that becomes one.
+\item Only a causal flow gives a circuit; after the removal of Pauli measurements the flow is usually not causal.
+\item qiskit orders the bits of its matrices the other way: qubit 0 is the least significant.
+\end{itemize}
+\end{pitfall}
+
+\begin{planned}
+Noise models and drawings of qubit patterns (Q6); the GKP encoding (Q7).
+\end{planned}
+
+\booklisting{21_qubit_circuits.py}{The phase of a CCX, nodes per gate, a pattern bound twice, the circuit of its flow, and the OpenQASM
+text.}{ex:qubit-circuits}

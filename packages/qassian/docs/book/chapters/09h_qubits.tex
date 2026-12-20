@@ -6,7 +6,7 @@ package as the CV layer, with graphix as the reference. This chapter covers what
 subpackage \code{qassian.qubit} (layer 2) with pure and mixed states of qubits, the gates, the bases of
 measurements in the three planes of the Bloch sphere, the 24 single-qubit Cliffords and three
 channels; the qubit operations of the IR; and two backends that run them. Qubit patterns (Q2, \cref{ch:qubit-patterns}) and flows (Q3, \cref{ch:qubit-flows}) use these pieces;
-circuits come in Q5. Nothing here is new physics; everything is derived in
+circuits follow in \cref{ch:qubit-circuits}. Nothing here is new physics; everything is derived in
 \qa's conventions, which follow graphix 0.4.1 where a choice was free (owner's decisions for Q1).
 
 \section{States and gates}
@@ -23,7 +23,7 @@ The gates are $X$, $Y$, $Z$, $H = (X + Z)/\sqrt2$, $S = \diag(1, \ii)$, $S^\dagg
 R_P(\theta) = \ee^{-\ii\theta P/2} = \cos\tfrac\theta2\, I - \ii \sin\tfrac\theta2\, P \qquad (P = X, Y, Z,\ P^2 = I),
 \end{equation}
 angles in radians, and on two qubits $(a, b)$, $a$ the more significant, $CZ = \diag(1, 1, 1, -1)$,
-$CX$ (control $a$) and $SWAP$. A gate $U$ on qubits $(q_1, \dots, q_k)$ is a $2^k \times 2^k$ matrix whose
+$CX$ (control $a$) and $SWAP$; Q5 added $R_{ZZ}$ and the Toffoli gate (\cref{eq:qcirc-new}). A gate $U$ on qubits $(q_1, \dots, q_k)$ is a $2^k \times 2^k$ matrix whose
 first qubit $q_1$ is the most significant; reshaped into a tensor with $2k$ axes, it is contracted with
 the axes $q_1, \dots, q_k$ of the state (\cref{alg:qubit-apply}). On a density matrix the same
 contraction is done with $U$ on the ket axes and with $U^*$ on the bra axes, giving $U\rho U^\dagger$.
@@ -173,7 +173,7 @@ four qubits.}
 
 The IR gains operations whose names start with \code{q} (owner's decision: the CV gates already use
 $X$, $Z$, $S$, $CZ$ and $CX$): preparations \code{qZero}, \code{qPlus}, \code{qPlanar(plane, angle)};
-gates \code{qH} to \code{qSWAP}, \code{qClifford(index)}, \code{qRX}, \code{qRY}, \code{qRZ} (their
+gates \code{qH} to \code{qSWAP}, \code{qCCX}, \code{qRZZ}, \code{qClifford(index)}, \code{qRX}, \code{qRY}, \code{qRZ} (their
 angles may depend on outcomes), and the Paulis \code{qX}, \code{qY}, \code{qZ} with a \code{power} that may
 depend on outcomes, the corrections $X^s$ and $Z^t$ (the Pauli when the power is odd, $I$ when even); channels \code{qKraus} (its number of qubits from the size of its
 operators), \code{qDepolarizing}, \code{qDephasing}, \code{qAmplitudeDamping}; and
@@ -245,7 +245,7 @@ $\lambda = 4p/3$.
 \end{pitfall}
 
 \begin{planned}
-Qubit circuits (Q5); noise models of patterns (Q6); the GKP encoding (Q7).
+Noise models of patterns (Q6); the GKP encoding (Q7).
 \end{planned}
 
 \booklisting{17_qubits.py}{Plane bases, the Clifford table, a measurement with feed-forward, and a channel on
