@@ -22,6 +22,7 @@ import numpy as np
 from ..core import _checks
 from ..core._types import ComplexArray
 from ..errors import InputError
+from ..ir import Free
 
 __all__ = [
     "CCX",
@@ -128,8 +129,8 @@ def _plane(plane: str) -> tuple[ComplexArray, ComplexArray]:
     return PLANES[plane]
 
 
-def quarter_turns(angle: float) -> int | None:
-    """``k`` when ``angle`` is ``k π/2`` within 1e-12, else ``None``.
+def quarter_turns(angle: float | Free) -> int | None:
+    """``k`` when ``angle`` is ``k π/2`` within 1e-12, else ``None`` (also for an angle with a free parameter).
 
     A rotation by such an angle is a Clifford gate, and a measurement at it, in any plane, measures a
     Pauli: ``A``, ``B``, ``−A``, ``−B`` for ``k`` = 0, 1, 2, 3 modulo 4.
@@ -139,6 +140,8 @@ def quarter_turns(angle: float) -> int | None:
     angle
         Angle in radians.
     """
+    if isinstance(angle, Free):
+        return None
     k = round(angle / (math.pi / 2))
     return k if abs(angle - k * math.pi / 2) <= _QUARTER_ATOL else None
 

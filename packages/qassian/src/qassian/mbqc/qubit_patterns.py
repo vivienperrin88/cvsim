@@ -16,8 +16,10 @@ conventions (CONVENTIONS.md, "Qubits" and "Qubit patterns"):
 * ``C(node, index)``: the single-qubit Clifford ``CLIFFORDS[index]`` (:mod:`qassian.qubit.clifford`,
   graphix's order).
 
-Angles are in radians (graphix: units of π). Input nodes start in ``|+⟩`` unless other operations
-prepare them (:func:`to_program`).
+Angles are in radians (graphix: units of π). An angle may hold free parameters (:class:`~qassian.ir.Affine`):
+every rewriting below only changes its sign and adds multiples of ``π/2``, so a pattern is rewritten once
+and bound afterwards (:meth:`QubitPattern.bind`) for each value of its parameters. Input nodes start in
+``|+⟩`` unless other operations prepare them (:func:`to_program`).
 
 **Standard form**: all ``N``, then all ``E``, then all ``M``, then the corrections left on outputs:
 ``Z``, ``X``, then ``C``. The rules, written as operators (the rightmost acts first), hold up to a
@@ -51,7 +53,7 @@ from typing import Any
 
 from ..core import _checks
 from ..errors import InputError
-from ..ir import Op, Poly, Program, op
+from ..ir import Free, Op, Poly, Program, free_from_json, op
 from ..qubit import clifford
 from ..qubit.gates import PLANES
 from .graphs import Graph
@@ -83,18 +85,26 @@ def _domain(name: str, nodes: Iterable[int]) -> Domain:
     return frozenset(_checks.integer(name, n, 0) for n in nodes)
 
 
+#: An angle: a number in radians, or an expression of free parameters.
+Angle = float | Free
+
+
+def _angle(value: object) -> Angle:
+    return value if isinstance(value, Free) else _checks.finite("angle", value)
+
+
 @dataclass(frozen=True)
 class N:
     """Prepare ``node`` in the ``+1`` eigenstate of the plane observable (default ``|+⟩``)."""
 
     node: int
     plane: str = "XY"
-    angle: float = 0.0
+    angle: Angle = 0.0
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "node", _node(self.node))
         object.__setattr__(self, "plane", _plane(self.plane))
-        object.__setattr__(self, "angle", _checks.finite("angle", self.angle))
+        object.__setattr__(self, "angle", _angle(self.angle))
 
 
 @dataclass(frozen=True)
@@ -117,14 +127,14 @@ class M:
 
     node: int
     plane: str = "XY"
-    angle: float = 0.0
+    angle: Angle = 0.0
     s_domain: Domain = frozenset()
     t_domain: Domain = frozenset()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "node", _node(self.node))
         object.__setattr__(self, "plane", _plane(self.plane))
-        object.__setattr__(self, "angle", _checks.finite("angle", self.angle))
+        object.__setattr__(self, "angle", _angle(self.angle))
         object.__setattr__(self, "s_domain", _domain("s_domain", self.s_domain))
         object.__setattr__(self, "t_domain", _domain("t_domain", self.t_domain))
 
@@ -181,6 +191,18 @@ def _domains(c: Command) -> tuple[Domain, ...]:
     return ()
 
 
+def _free_angle(c: Command) -> Free | None:
+    """The angle of ``c`` when it holds a free parameter."""
+    return c.angle if isinstance(c, (N, M)) and isinstance(c.angle, Free) else None
+
+
+def _bound(c: Command, values: Mapping[str, Any]) -> Command:
+    """``c`` with the free parameters of its angle replaced."""
+    if isinstance(c, (N, M)) and isinstance(c.angle, Free):
+        return replace(c, angle=c.angle.bind(values))
+    return c
+
+
 @dataclass(frozen=True)
 class QubitPattern:
     """Qubit commands in time order on numbered nodes; ``inputs`` start in a state given when the pattern runs.
@@ -227,9 +249,34 @@ class QubitPattern:
         return tuple(sorted(set(self.inputs) | {c.node for c in self.commands if isinstance(c, N)}))
 
     @property
-    def measurements(self) -> dict[int, tuple[str, float]]:
+    def measurements(self) -> dict[int, tuple[str, Angle]]:
         """``{node: (plane, angle)}`` of the measured nodes, in time order (angles in radians)."""
         return {c.node: (c.plane, c.angle) for c in self.commands if isinstance(c, M)}
+
+    @property
+    def parameters(self) -> frozenset[str]:
+        """Names of the free parameters in the angles."""
+        return frozenset().union(*(a.names for c in self.commands if (a := _free_angle(c))))
+
+    def bind(self, values: Mapping[str, float] | None = None, **kwargs: float) -> QubitPattern:
+        """The pattern with free parameters of its angles replaced by values.
+
+        Parameters
+        ----------
+        values
+            ``{name: value}``, numbers in radians or other expressions of parameters.
+        **kwargs
+            The same, as keywords.
+
+        Raises
+        ------
+        InputError
+            A name is not a free parameter of the pattern, or a value is not a finite real number.
+        """
+        given = {**(values or {}), **kwargs}
+        if unknown := set(given) - self.parameters:
+            raise InputError(f"no free parameter(s) {sorted(unknown)}; free: {sorted(self.parameters)}")
+        return QubitPattern([_bound(c, given) for c in self.commands], self.inputs)
 
     def graph(self) -> Graph:
         """The graph of the ``E`` commands on :attr:`nodes` (row ``k`` is node ``nodes[k]``).
@@ -435,7 +482,7 @@ def _z_flip(index: int, k: int, node: int) -> bool:
     return sign < 0
 
 
-def _plane_angle(plane: str, angle: float, index: int) -> tuple[str, float]:
+def _plane_angle(plane: str, angle: Angle, index: int) -> tuple[str, Angle]:
     """The plane and angle of ``C† O C`` for ``O = cos α A + sin α B``, ``C = CLIFFORDS[index]``.
 
     ``C† A C = a A'`` and ``C† B C = b B'`` (signs ``a``, ``b``); ``(A', B')`` or ``(B', A')`` is a plane.
@@ -452,7 +499,7 @@ def _plane_angle(plane: str, angle: float, index: int) -> tuple[str, float]:
     raise AssertionError("a Clifford maps a plane to a plane")  # pragma: no cover
 
 
-def _signed(angle: float, cos_sign: int, sin_sign: int) -> float:
+def _signed(angle: Angle, cos_sign: int, sin_sign: int) -> Angle:
     """The angle ``α'`` with ``cos α' = cos_sign · cos α`` and ``sin α' = sin_sign · sin α``."""
     if sin_sign > 0:
         return angle if cos_sign > 0 else math.pi - angle
@@ -556,10 +603,15 @@ def _text(c: Command) -> str:
 
 def _encode(c: Command) -> dict[str, Any]:
     fields = {k: sorted(v) if isinstance(v, frozenset) else v for k, v in vars(c).items()}
+    if angle := _free_angle(c):
+        fields["angle"] = angle.to_json()
     return {type(c).__name__: fields}
 
 
 def _decode(data: object) -> Command:
     name, fields = split_command(data, _COMMANDS)
+    angle = fields.get("angle")
+    if isinstance(angle, Mapping) and (free := free_from_json(angle)) is not None:
+        fields = {**fields, "angle": free}
     command: Command = _COMMANDS[name](**fields)
     return command
