@@ -273,7 +273,7 @@ def test_qasm_text():
     c = QubitCircuit(
         3,
         [
-            op("qH", 0), op("qSDG", 2), op("qX", 1, power=3), op("qZ", 1, power=0), op("qClifford", 0, index=7),
+            op("qH", 0), op("qSDG", 2), op("qX", 1, power=3), op("qZ", 1, power=0), op("qClifford", 0, index=13),
             op("qRX", 1, theta=0.1), op("qRZ", 0, theta=w), op("qRY", 0, theta=1.2 - w / 2 + v),
             op("qCX", (2, 0)), op("qRZZ", (0, 2), theta=2 * w), op("qSWAP", (0, 1)), op("qCCX", (2, 0, 1)),
             op("qClifford", 1, index=0),
@@ -295,7 +295,7 @@ h q[0];
 sdg q[2];
 x q[1];
 id q[1];
-sdg q[0];
+s q[0];
 h q[0];
 sdg q[0];
 rx(0.1) q[1];
