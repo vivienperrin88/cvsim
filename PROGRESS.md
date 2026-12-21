@@ -25,7 +25,8 @@ decision D17).
 | Q | Q2 | qubit patterns: commands N, E, M, X, Z, C with domains, standard form, signal shifting, lowering to qubit programs, graphix baseline | **done** |
 | Q | Q3 | qubit flows: GF(2) algebra, causal flow, g-flow, Pauli flow, flow to pattern and back, flow view, graphix baseline | **done** |
 | Q | Q4 | stabiliser states and backend, removal of Pauli measurements, space minimisation, graphix baseline | **done** |
-| Q | Q5–Q7 | qubit engine: circuits, noise, GKP bridge | Q5 next |
+| Q | Q5 | qubit circuits: RZZ and CCX, free parameters in patterns, transpilation, circuit of a causal flow, OpenQASM 3 export, graphix and qiskit baselines | in review |
+| Q | Q6–Q7 | qubit engine: noise, GKP bridge | |
 | C | S19–S25, V2 | mode bases and shaper, phase matching, detectors, targets, compilation to the platform, platform view (V2, after S23), reproductions, time multiplexing | |
 | D | S26 | routing in complex networks | |
 | E | S27–S32, TN0 | Fock layer, LCG, Gaussian × polynomial, subtraction hardware, tensor-network assessment, non-Gaussian MBQC | |

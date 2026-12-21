@@ -8,6 +8,7 @@ rules, and every branch of small patterns.
 
 from __future__ import annotations
 
+import dataclasses
 import itertools
 import math
 
@@ -20,6 +21,7 @@ from qubit_pattern_cases import (
     oracle_branch,
     oracle_clifford,
     random_pattern,
+    random_pauli_pattern,
     same_up_to_phase,
 )
 
@@ -27,9 +29,13 @@ from qassian import backends, ir
 from qassian.errors import InputError
 from qassian.ir import op
 from qassian.mbqc import qubit_patterns as qp
+from qassian.mbqc.pauli_removal import remove_pauli_measurements
+from qassian.mbqc.qubit_flows import flow_of_pattern
 from qassian.mbqc.qubit_patterns import C, E, M, N, QubitPattern, X, Z
 from qassian.qubit import StateVector, gates
 from qassian.reference import qubit_dense as dense
+
+TOL = 1e-12  # round-off of a few gates
 
 
 def assert_same_branches(a: QubitPattern, b: QubitPattern, relabel=lambda bits: bits) -> None:
@@ -405,3 +411,77 @@ def test_signal_shifting_by_plane():
     shifted, signals = p.shift_signals()
     assert signals == {1: frozenset({0}), 2: frozenset({0, 1}), 3: frozenset({0, 1})}  # 1 in a domain expands to {0}
     assert str(shifted) == "N1 N2 N3 N4 M0(XY, 0) M1(XY, 0.1)[s={0}] M2(YZ, 0.2)[t={0}] M3(XZ, 0.3)[t={1}] X4{0,1,2,3}"
+
+
+# ----------------------------------------------------------------------------- free parameters
+def with_free_angles(pattern: QubitPattern, rng: np.random.Generator) -> tuple[QubitPattern, dict[str, float]]:
+    """``pattern`` with each angle that is not a Pauli written as ``c a_k + d`` (one in three as ``a_k``), and the
+    values of the ``a_k`` that give it back."""
+    commands, values = [], {}
+    for k, c in enumerate(pattern.commands):
+        if isinstance(c, (N, M)) and gates.quarter_turns(c.angle) is None:
+            scale, shift = (1.0, 0.0) if rng.random() < 1 / 3 else (float(rng.uniform(0.5, 2)), float(rng.normal()))
+            values[f"a{k}"] = (c.angle - shift) / scale
+            c = dataclasses.replace(c, angle=scale * ir.Parameter(f"a{k}") + shift)
+        commands.append(c)
+    return QubitPattern(commands, pattern.inputs), values
+
+
+def assert_same_commands(a: QubitPattern, b: QubitPattern) -> None:
+    """Equal commands, angles within the round-off of a few additions (1e-12)."""
+    assert len(a.commands) == len(b.commands) and a.inputs == b.inputs
+    for c, d in zip(a.commands, b.commands, strict=True):
+        if isinstance(c, (N, M)):
+            assert c.angle == pytest.approx(d.angle, rel=0, abs=1e-12)
+            c = dataclasses.replace(c, angle=d.angle)
+        assert c == d
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_rewriting_then_binding_is_binding_then_rewriting(seed):
+    """Standard form, signal shifting, space minimisation and Pauli removal of a pattern with free angles, bound
+    afterwards, give the commands that they give on the numbers (which the oracle checks in the tests above)."""
+    rng = np.random.default_rng([84, seed])
+    pattern = random_pauli_pattern(rng, int(rng.integers(0, 3)), 7, 2)
+    free, values = with_free_angles(pattern, rng)
+    assert free.parameters == set(values) and len(values) > 0
+    assert_same_commands(free.bind(values), pattern)
+    rewritings = {
+        "standardize": lambda p: p.standardize(),
+        "shift": lambda p: p.standardize().shift_signals()[0],
+        "space": lambda p: p.minimize_space(),
+        "pauli": lambda p: remove_pauli_measurements(p).pattern,
+        "json": lambda p: QubitPattern.from_json(p.to_json()),
+    }
+    for rewrite in rewritings.values():
+        result = rewrite(free)
+        assert_same_commands(result.bind({k: values[k] for k in result.parameters}), rewrite(pattern))
+
+
+def test_free_angles_in_programs_text_and_flows():
+    """A pattern with free angles lowers to a program with the same free parameters, prints them, and is the pattern of
+    its flow; a free angle is labelled with its plane even at a Pauli value."""
+    t = ir.Parameter("t")
+    pattern = wire(0.5 * t)
+    assert str(pattern).startswith("N1 E0,1 M0(XY, 0.5*t)") and pattern.measurements == {0: ("XY", 0.5 * t)}
+    program = qp.to_program(pattern)
+    assert program.parameters == {"t"}
+    for bit in (0, 1):
+        a = backends.run(program.bind(t=1.4), outcomes={"m0": bit}).state
+        b = backends.run(qp.to_program(wire(0.7)), outcomes={"m0": bit}).state
+        assert np.allclose(a.vector, b.vector, rtol=0, atol=TOL)
+    flow = flow_of_pattern(pattern, pauli=True)
+    assert flow.labels == {0: "XY"} and flow.to_pattern(pattern.measurements) == pattern
+    assert pattern.bind({"t": 2 * t}).measurements[0] == ("XY", t)
+
+
+def test_binding_is_checked():
+    """An unknown name, a value that is not a number and a malformed expression in JSON raise InputError."""
+    pattern = wire(ir.Parameter("t") + 1)
+    with pytest.raises(InputError, match=r"no free parameter\(s\) \['u'\]; free: \['t'\]"):
+        pattern.bind(u=1.0)
+    with pytest.raises(InputError, match="t must be a real number"):
+        pattern.bind(t="1")
+    data = {"schema": qp.SCHEMA, "inputs": [0], "commands": [{"M": {"node": 0, "angle": {"angle": 1}}}]}
+    with pytest.raises(InputError, match=r"angle must be a real number, got \{"):
+        QubitPattern.from_dict(data)

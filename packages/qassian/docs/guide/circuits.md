@@ -152,6 +152,6 @@ assert np.allclose(a.mean, b.mean, rtol=0, atol=1e-11) and np.allclose(a.cov, b.
   splitter: a beam splitter with its Fourier transforms costs many nodes.
 - **Pre-contraction needs the standard form**, and usually signal shifting first: before it, the
   settings of later measurements depend on outcomes and no node is removable.
-- **Other libraries.** graphix transpiles qubit circuits (Q5); qlustrix has no circuits. The Walrus
+- **Other libraries.** graphix transpiles [qubit circuits](qubit_circuits.md) only; qlustrix has no circuits. The Walrus
   and MrMustard have no measurement-based computation; the maps are checked against the deferred-
   measurement program on qassian's backends and the Fock oracle (`docs/design/equivalence.md`, "S17").

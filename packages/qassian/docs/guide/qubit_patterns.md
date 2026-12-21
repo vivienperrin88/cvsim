@@ -74,6 +74,8 @@ measurements then depend on fewer outcomes, and the corrections on more.
   `qMeasure`. Input nodes start in $\lvert +\rangle$ unless an operation in `inputs` prepares them.
   The program runs on the `"statevector"` and `"density_matrix"` backends with every outcome
   policy: sampled, post-selected `{"m0": 1}`, or `"zero"`.
+- An angle may hold [free parameters](qubit_circuits.md): `M(0, "XY", 2 * t)` with `t = ir.Parameter("t")`.
+  `pattern.parameters` lists them, `pattern.bind(t=0.3)` replaces them; all the rewriting above keeps them.
 - `pattern.to_json()` and `QubitPattern.from_json(text)` (schema `qassian.qubit-pattern/1`), and
   `str(pattern)`, graphix's notation in time order: `N1 E0,1 M0(XY, 0.3) X1{0}`.
 

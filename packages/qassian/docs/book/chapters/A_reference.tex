@@ -61,7 +61,7 @@ Module & Main names \\
   \code{homodyne_lo}, \code{homodyne_noise}, \code{homodyne_density}, \code{sample_homodyne} \\
 \code{gaussian.photon} & \code{fock_density_matrix}, \code{pattern_probability},
   \code{pnr_distribution}, \code{click_probability}, \code{click_distribution}, \code{herald} \\
-\code{ir} & \code{op}, \code{Op}, \code{Parameter}, \code{Program}, \code{SPECS}, \code{ref},
+\code{ir} & \code{op}, \code{Op}, \code{Parameter}, \code{Affine}, \code{Program}, \code{SPECS}, \code{ref},
   \code{Poly}, \code{Ref} \\
 \code{backends} & \code{run}, \code{select_backend}, \code{GaussianBackend}, \code{FockBackend},
   \code{FockState}, \code{Result}, \code{Outcome}, \code{Shots}, \code{Capabilities}, \code{register},
@@ -72,6 +72,8 @@ Module & Main names \\
   \code{to_program} \\
 \code{mbqc.gadgets} & \code{wire}, \code{chain}, \code{cz_gadget}, \code{wire_map},
   \code{chain_map}, \code{cz_map}, \code{fidelity_to_ideal} \\
+\code{mbqc} (qubits) & \code{QubitPattern}, \code{find_qubit_flow}, \code{flow_of_pattern},
+  \code{remove_pauli_measurements}, \code{QubitCircuit}, \code{transpile_qubits}, \code{circuit_of_flow}, \code{to_qasm3} \\
 \code{viz} & \code{draw}, \code{Drawing}, \code{Scene}, \code{layouts} (\code{grid},
   \code{circle}, \code{line}, \code{spectral}, \code{layered}) \\
 \code{hardware.jsa} & \code{FrequencyGrid}, \code{Pump}, \code{PhaseMatching},
@@ -175,6 +177,8 @@ shifting renames the outcomes (\cref{sec:qpat-pitfalls}).
 (\cref{sec:qflow-pitfalls}).
 \item The graph of a stabiliser state is not unique; a removed Pauli measurement can have the certain outcome 1; fewer nodes
 can need more space (\cref{sec:stab-pitfalls}).
+\item A circuit program starts in $|0\rangle$, a qubit pattern in $|+\rangle$; $J(\theta)$ is $J(-\theta)$ in the literature and in graphix; a
+free angle is never treated as a Pauli; qiskit's qubit 0 is the least significant (\cref{sec:qcirc-pitfalls}).
 \item The step view shows the Gaussian graphs, which do not depend on the outcomes; $\beta$ must be a
 number, so shift the signals first (\cref{sec:steps}).
 \end{enumerate}

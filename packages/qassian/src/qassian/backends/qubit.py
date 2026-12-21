@@ -9,7 +9,8 @@ They run the IR operations whose names start with ``q`` (:data:`qassian.ir.SPECS
   ``qDepolarizing``, ``qDephasing`` and ``qAmplitudeDamping``;
 * :class:`StabilizerBackend` (``"stabilizer"``): Clifford programs on any number of qubits. The angles of
   its rotations, preparations and measurements are multiples of ``π/2``; one that depends on outcomes
-  is checked when the program runs.
+  is checked when the program runs. ``qRZZ`` and ``qCCX`` are not among its gates: write ``qRZZ(θ)`` as
+  ``qCX``, ``qRZ(θ)`` on the second qubit, ``qCX``.
 
 Every qubit starts in ``|0⟩``. It joins the state when an operation first uses it (the qubits that no
 operation uses join at the end), so that the memory follows the number of qubits held at once and not
@@ -30,7 +31,8 @@ import numpy as np
 
 from ..errors import InputError
 from ..ir import Op, Program, Ref
-from ..qubit import DensityMatrix, StabilizerState, StateVector, channels, clifford, gates
+from ..qubit import DensityMatrix, StabilizerState, StateVector, channels, gates
+from ..qubit.program_ops import ZERO, op_kraus, op_matrix, op_state
 from ..qubit.states import NORM_ATOL
 from .base import (
     Capabilities,
@@ -49,75 +51,14 @@ __all__ = ["DensityMatrixBackend", "StabilizerBackend", "StateVectorBackend"]
 
 _PREPARE = ("qZero", "qPlus", "qPlanar")
 _GATES = ("qX", "qY", "qZ", "qH", "qS", "qSDG", "qRX", "qRY", "qRZ", "qClifford", "qCZ", "qCX", "qSWAP")
+_BEYOND_STABILIZER = ("qRZZ", "qCCX")  # gates that StabilizerState.apply does not take
 _CHANNELS = ("qKraus", "qDepolarizing", "qDephasing", "qAmplitudeDamping")
 _MEASURE = ("qMeasure",)
-_PAULIS = {"qX": gates.X, "qY": gates.Y, "qZ": gates.Z}
-_FIXED = {
-    "qH": gates.H,
-    "qS": gates.S,
-    "qSDG": gates.SDG,
-    "qCZ": gates.CZ,
-    "qCX": gates.CX,
-    "qSWAP": gates.SWAP,
-}
-_ZERO = np.array([1, 0], dtype=complex)
-_ROTATIONS = {"qRX": gates.rx, "qRY": gates.ry, "qRZ": gates.rz}
-
 State = StateVector | DensityMatrix | StabilizerState
 
 #: A post-selected outcome less likely than this is impossible: an exact zero comes out of the
 #: projection as round-off of order 1e-32 to 1e-17 (products of entries such as cos(π/2) ~ 6e-17).
 IMPOSSIBLE = 1e-14
-
-
-def gate_matrix(o: Op) -> np.ndarray:
-    """The matrix of a qubit gate operation (its expressions already evaluated).
-
-    Parameters
-    ----------
-    o
-        A gate ``q…`` of the IR.
-    """
-    if o.name in _PAULIS:  # P^power: the Pauli when the power is odd, the identity when even
-        return _PAULIS[o.name] if int(o.params["power"]) % 2 else gates.I
-    if o.name in _FIXED:
-        return _FIXED[o.name]
-    if o.name in _ROTATIONS:
-        return _ROTATIONS[o.name](o.params["theta"])
-    return clifford.clifford(o.params["index"])
-
-
-def kraus_operators(o: Op) -> np.ndarray:
-    """The Kraus operators of a qubit channel operation (checked: ``Σ K†K = I``).
-
-    Parameters
-    ----------
-    o
-        A channel ``q…`` of the IR.
-    """
-    p = o.params
-    if o.name == "qDepolarizing":
-        return channels.depolarizing(p["p"])
-    if o.name == "qDephasing":
-        return channels.dephasing(p["p"])
-    if o.name == "qAmplitudeDamping":
-        return channels.amplitude_damping(p["gamma"])
-    return channels.check_kraus(p["kraus"])
-
-
-def prepared_state(o: Op) -> np.ndarray:
-    """The single-qubit state of a preparation operation.
-
-    Parameters
-    ----------
-    o
-        ``qZero``, ``qPlus`` or ``qPlanar``.
-    """
-    if o.name == "qZero":
-        return _ZERO
-    if o.name == "qPlus":
-        return gates.plane_state("XY", 0.0)
-    return gates.plane_state(o.params["plane"], o.params["angle"])
 
 
 class _QubitBackend:
@@ -200,16 +141,16 @@ class _QubitBackend:
                 if q in live:
                     state = None if len(live) == 1 else self._remove(state, live.index(q), k)  # type: ignore[arg-type]
                     live.remove(q)
-                state = self._add(state, live, q, prepared_state(o))
+                state = self._add(state, live, q, op_state(o))
                 unused.discard(q)
                 continue
             for m in sorted(unused.intersection(o.modes)):
-                state = self._add(state, live, m, _ZERO)
+                state = self._add(state, live, m, ZERO)
                 unused.discard(m)
             assert state is not None  # a measured qubit is only used again after a preparation (IR check)
             local = [live.index(m) for m in o.modes]
             if o.kind == "gate":
-                state = state.apply(gate_matrix(o), local)
+                state = state.apply(op_matrix(o), local)
             elif o.kind == "channel":
                 state = self._channel(state, o, local)
             else:
@@ -219,7 +160,7 @@ class _QubitBackend:
                 values.update(labelled_values(o, bit))
                 live.remove(q)
         for m in sorted(unused):
-            state = self._add(state, live, m, _ZERO)
+            state = self._add(state, live, m, ZERO)
         if state is None:
             return Result(None, (), tuple(records), self.name)
         return Result(state, tuple(live), tuple(records), self.name)
@@ -274,7 +215,7 @@ class StateVectorBackend(_QubitBackend):
 
     name = "statevector"
     max_qubits = 20
-    _operations = _PREPARE + _GATES + _MEASURE
+    _operations = _PREPARE + _GATES + _BEYOND_STABILIZER + _MEASURE
 
     def _single(self, vector: np.ndarray) -> StateVector:
         return StateVector(vector)
@@ -302,14 +243,14 @@ class DensityMatrixBackend(_QubitBackend):
 
     name = "density_matrix"
     max_qubits = 10
-    _operations = _PREPARE + _GATES + _CHANNELS + _MEASURE
+    _operations = _PREPARE + _GATES + _BEYOND_STABILIZER + _CHANNELS + _MEASURE
 
     def _single(self, vector: np.ndarray) -> DensityMatrix:
         return StateVector(vector).density_matrix()
 
     def _channel(self, state: State, o: Op, local: list[int]) -> DensityMatrix:
         assert isinstance(state, DensityMatrix)
-        kraus = kraus_operators(o)
+        kraus = op_kraus(o)
         if kraus.shape[-1] != 2 ** len(local):  # pragma: no cover - the IR fixes the qubits from the shape
             raise InputError(f"{o.name}: Kraus operators of size {kraus.shape[-1]} on {len(local)} qubit(s)")
         return state.apply_kraus(kraus, local)

@@ -46,6 +46,7 @@ FEATURE_TESTS: dict[str, tuple[str, ...]] = {
     "qubit_patterns": ("test_qubit_patterns.py", "contract/test_contract_qubit_patterns.py"),
     "qubit_flows": ("test_gf2.py", "test_qubit_flows.py", "contract/test_contract_qubit_flows.py"),
     "stabilizer": ("test_stabilizer.py", "contract/test_contract_stabilizer.py"),
+    "qubit_circuits": ("test_qubit_circuits.py", "contract/test_contract_qubit_circuits.py"),
     "pauli_removal": ("test_pauli_removal.py", "contract/test_contract_pauli_removal.py"),
 }
 
@@ -76,4 +77,5 @@ FEATURE_GUIDE: dict[str, str] = {
     "qubit_flows": "qubit_flows.md",
     "stabilizer": "stabilizer.md",
     "pauli_removal": "pauli_removal.md",
+    "qubit_circuits": "qubit_circuits.md",
 }

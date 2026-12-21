@@ -330,6 +330,24 @@ decision D20:
 * **Space.** `max_space()` is the largest number of nodes alive at once, inputs alive from the start;
   `minimize_space()` returns the pattern itself when its greedy order is not better (CV and qubit patterns).
 
+## Qubit circuits **[tested]**
+
+`qassian.mbqc.QubitCircuit`, `transpile_qubits`, `circuit_of_flow`, `to_qasm3`, roadmap Q5, decision D20:
+
+* **Gates** are the qubit gates of the IR, first gate first; Q5 adds `qRZZ` (`exp(−iθ Z⊗Z/2)`) and `qCCX` (controls first, target
+  last). Equalities of circuits and patterns hold up to a global phase. `T` is `qRZ` at `π/4`.
+* **J.** `J(θ) = H RZ(−θ)` is a node measured at `θ` in `XY`. Danos, Kashefi and Panangaden, and graphix, call it `J(−θ)`.
+* **Nodes.** Qubit `k` is input node `k`; `outputs[k]` holds it at the end, while the output state of a pattern is in increasing node
+  order. A program starts its qubits in `|0⟩`, a pattern its inputs in `|+⟩`: give both the same `inputs`.
+* **Free parameters.** Owner's decision for Q5: a pattern keeps them, so a circuit is transpiled once and its pattern bound
+  many times. `ir.Parameter` with `+`, `−` and products by numbers gives `ir.Affine`, always in simplest form (a number or a
+  parameter when it is one); no product of two parameters, no mix with measurement outcomes. A free angle is never
+  treated as a Pauli. JSON: `{"affine": {"terms": {name: coefficient}, "constant": c}}`.
+* **Circuit of a flow.** Owner's decision for Q5: causal flows only. `starts[k]` and `ends[k]` are the nodes of qubit `k`.
+* **OpenQASM 3.** Qubit `k` is `q[k]`, radians, every digit written, `rzz` declared in the text, free parameters as
+  `input float[64]`; names that OpenQASM uses are refused. qiskit's matrices take qubit 0 as the least significant bit,
+  qassian's as the most significant.
+
 ## Experiments: samplers and sweeps **[tested]**
 
 `qassian.experiments`, roadmap S18:
@@ -361,9 +379,10 @@ circuit column or one layout unit), `y` pointing down; renderers map each shape'
 * **Labels.** Short name and the parameters that differ from their defaults, three significant
   digits (coefficients of expressions included), complex numbers as `a+bi`, expressions and free parameters as written; a homodyne shows
   `x`, `p` or `x(φ)`; matrices and mode functions are not printed.
-* **Styles.** `"gates"` (default): boxes, CZ and CX as dots and a line, channels dashed. `"optics"`:
+* **Styles.** `"gates"` (default): boxes, CZ as two dots and a line, channels dashed. `"optics"`:
   beam splitters as crossing paths, phase shifts as circles, loss as a mirror and a leak, detectors as
-  D shapes.
+  D shapes. In both, CX is a dot on its control (first mode) and a ring on its target, `●` and `⊕` in
+  text **[tested]**.
 * **Graph.** Numbered nodes, straight edges, weights written unless all are 1 (three significant
   digits, imaginary parts as `i0.135`), self-loops into the widest free angle. Layouts `grid` (row
   by row), `circle` (node 0 at the top, clockwise), `line`, `spectral` (eigenvectors 2 and 3 of

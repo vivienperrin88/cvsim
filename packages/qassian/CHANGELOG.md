@@ -39,6 +39,12 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Q5 — qubit circuits** (`qassian.mbqc.QubitCircuit`, `transpile_qubits`, `circuit_of_flow`, `to_qasm3`, decision D20). A
+  logical circuit of qubit gates, its pattern of `J` and CZ with merged rotations, the circuit read back from a causal flow,
+  and the OpenQASM 3 text. New gates `qRZZ` and `qCCX` (`gates.rzz`, `gates.CCX`). Free parameters can be combined
+  (`2 * t - u / 2 + 0.3`, an `ir.Affine`) and stay free in a `QubitPattern` (`parameters`, `bind`), through standard form,
+  signal shifting and the removal of Pauli measurements. Feature `qubit_circuits`. Contract tests against graphix 0.4.1 and
+  qiskit 2.6.3 (marker `qiskit`, extra `compare`); guide page "qubit circuits", tutorial 18, guide-book chapter (edition 1.18).
 - **Q4 — stabiliser states and removal of Pauli measurements** (`qassian.qubit.StabilizerState`,
   `qassian.mbqc.remove_pauli_measurements`, decision D16). `StabilizerState` holds a graph and a Clifford per qubit:
   Clifford gates, Pauli projections, exact expectations, stabilisers, local complementation, conversion to a state
@@ -342,6 +348,8 @@ All notable changes are documented here ([Keep a Changelog](https://keepachangel
 
 ### Fixed
 
+- Drawings show which mode of a CX is the control: `CX(1, 0)` was drawn as `CX(0, 1)`. The dot is now on the control
+  and the ring on the target in both styles, marked `●` and `⊕` in text.
 - The docstring example of `mbqc.graphs` (S14) was never run: its module is now doctested.
 - `core.conventions.cz` reported a complex or non-symmetric matrix as "got shape (2, 2)"; each
   problem now has its own message.

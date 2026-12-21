@@ -29,7 +29,7 @@ with probability $\gamma$).
 
 ## In qassian
 
-- `qassian.qubit.gates`: `X`, `Y`, `Z`, `H`, `S`, `SDG`, `CZ`, `CX`, `SWAP`, `rx`, `ry`, `rz`
+- `qassian.qubit.gates`: `X`, `Y`, `Z`, `H`, `S`, `SDG`, `CZ`, `CX`, `SWAP`, `CCX`, `rx`, `ry`, `rz`, `rzz`
   ($e^{-i\theta P/2}$), `observable(plane, angle)`, `plane_state(plane, angle)`,
   `measurement_basis(plane, angle)` (the states of outcomes 0 and 1).
 - `qassian.qubit.clifford`: the 24 Cliffords in **graphix's order** (`CLIFFORDS[k]`, `NAMES[k]`, the word
@@ -38,8 +38,8 @@ with probability $\gamma$).
   `check_kraus(operators)`.
 - `qassian.qubit.StateVector` and `DensityMatrix`: `apply(gate, qubits)`, `apply_kraus` (density
   matrix), `project(qubit, state)` (probability and the other qubits), `insert`, `expectation`.
-- **Programs**: the IR operations named `q…` (`qZero`, `qPlus`, `qPlanar`, `qX` … `qSWAP`,
-  `qClifford`, `qRX`/`qRY`/`qRZ`, the Paulis `qX`/`qY`/`qZ` with a `power` (the corrections $X^s$, $Z^t$:
+- **Programs**: the IR operations named `q…` (`qZero`, `qPlus`, `qPlanar`, `qX` … `qSWAP`, `qCCX`,
+  `qClifford`, `qRX`/`qRY`/`qRZ`, `qRZZ`, the Paulis `qX`/`qY`/`qZ` with a `power` (the corrections $X^s$, $Z^t$:
   the Pauli when the power is odd), `qKraus`, `qDepolarizing`, `qDephasing`, `qAmplitudeDamping`,
   `qMeasure(plane, angle)`). A program holds qubit operations or mode operations, never both. Every
   qubit starts in $|0\rangle$; a measurement consumes its qubit.

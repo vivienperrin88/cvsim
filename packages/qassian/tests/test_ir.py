@@ -17,7 +17,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from qassian.errors import InputError, ShapeError
-from qassian.ir import SCHEMA, SPECS, Mode, Op, Parameter, Poly, Program, Ref, op, ref
+from qassian.ir import SCHEMA, SPECS, Affine, Mode, Op, Parameter, Poly, Program, Ref, free_from_json, op, ref
 
 SETTINGS = settings(max_examples=60, deadline=None)
 
@@ -423,6 +423,84 @@ class TestExpressions:
     def test_invalid(self, call, match):
         """Complex, boolean and non-finite numbers, negative or fractional powers, division by zero, bad labels and
         quadratures, missing values and undecodable JSON raise InputError naming the problem."""
+        with pytest.raises(InputError, match=match):
+            call()
+
+
+class TestFreeExpressions:
+    """Expressions of free parameters (Q5): a constant plus a linear combination, checked against the same arithmetic on
+    the numbers bound to the parameters."""
+
+    @SETTINGS
+    @given(
+        a=st.floats(-3, 3), b=st.floats(-3, 3), c=st.floats(-3, 3), d=st.floats(0.1, 3), t=st.floats(-3, 3),
+        u=st.floats(-3, 3),
+    )  # fmt: skip
+    def test_arithmetic_is_that_of_the_bound_numbers(self, a, b, c, d, t, u):
+        """Sums, differences, products and quotients by numbers, then binding, equal the same operations on floats
+        (round-off of a few operations on numbers below 100: 1e-12)."""
+
+        def expression(x, y):
+            return c - (a * x - y / d) * b + (x - 2.0) - (-y)
+
+        free = expression(Parameter("x"), Parameter("y"))
+        value = free.bind({"x": t, "y": u}) if isinstance(free, (Affine, Parameter)) else free
+        assert value == pytest.approx(expression(t, u), rel=0, abs=1e-12)
+
+    def test_simplest_form(self):
+        """Parameters that cancel leave a number, a lone parameter is itself, equal expressions are equal whatever the
+        order, and a NumPy number on the left works as on the right."""
+        x, y = Parameter("x"), Parameter("y")
+        assert x - x == 0.0 and isinstance(x - x, float)
+        assert (x + y) - y == x and x * -1 * -1 == x and (2 * x + 1) / 2 - 0.5 == x
+        assert 1 + x - 2 * y == -2 * y + x + 1 and hash(x + y) == hash(y + x)
+        assert np.float64(2.0) * x == x * 2 and np.float64(2.0) - x == 2 - x
+        assert (x - 2 * y).names == {"x", "y"}
+
+    def test_partial_binding_and_renaming(self):
+        """Binding some parameters leaves the others free, and a parameter can be replaced by an expression."""
+        x, y = Parameter("x"), Parameter("y")
+        assert (2 * x + y + 1).bind({"x": 0.5}) == y + 2
+        assert (2 * x + y).bind({"y": -2 * x}) == 0.0
+        o = op("qRZ", 0, theta=-x / 2 + y)
+        assert o.free_parameters == {"x", "y"} and o.bind({"x": 2.0}).params["theta"] == y - 1
+        assert o.bind({"x": 2.0, "y": 1.5}).params["theta"] == 0.5
+
+    def test_text(self):
+        """An expression is written with its terms sorted by name, then its constant, in the number format asked."""
+        x, y = Parameter("x"), Parameter("y")
+        assert str(1.5 - x / 2 + y) == "-0.5*x + y + 1.5" and repr(y - x) == "Affine(-x + y)"
+        assert f"{x / 3 - 0.12345:.2g}" == "0.33*x - 0.12" and f"{x:.3g}" == str(x) == "x"
+
+    def test_json_round_trip(self):
+        """A program whose angles are expressions is the same after JSON, and its expressions are data."""
+        x, y = Parameter("x"), Parameter("y")
+        p = Program(1) >> op("qRZ", 0, theta=0.5 * x - y + 0.25) >> op("qRX", 0, theta=x)
+        assert Program.from_json(p.to_json()) == p and p.parameters == {"x", "y"}
+        assert p.to_dict()["ops"][0]["params"]["theta"] == {
+            "affine": {"terms": {"x": 0.5, "y": -1.0}, "constant": 0.25}
+        }
+        assert free_from_json({"re": 1.0}) is None
+
+    @pytest.mark.parametrize(
+        "call, match",
+        [
+            (lambda: Parameter("x") / 0, "division of an expression by zero"),
+            (lambda: Parameter("x") + "y", "a number combined with a parameter must be a real number"),
+            (lambda: Parameter("x") * Parameter("y"), "a number combined with a parameter"),
+            (lambda: Parameter("x") - np.inf, "finite"),
+            (lambda: Parameter("x") + ref("m"), "a number combined with a parameter"),
+            (lambda: ref("m") * Parameter("x"), "a number in an expression"),
+            (lambda: (Parameter("x") + 1).bind({"x": 1j}), "x must be a real number"),
+            (lambda: free_from_json({"affine": {"terms": {"x": 1.0}}}), "needs 'terms' and 'constant'"),
+            (lambda: free_from_json({"affine": {"terms": {"1x": 1.0}, "constant": 0}}), "identifier"),
+            (lambda: free_from_json({"affine": {"terms": {"x": "a"}, "constant": 0}}), "a coefficient"),
+            (lambda: op("X", 0, s=Parameter("x") + 1).bind({"x": np.inf}), "x must be a finite real number"),
+        ],
+    )  # fmt: skip
+    def test_invalid(self, call, match):
+        """Division by zero, a product of parameters, a mix with outcomes, a value that is not a real number and
+        malformed JSON raise InputError saying what was received."""
         with pytest.raises(InputError, match=match):
             call()
 

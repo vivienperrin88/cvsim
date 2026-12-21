@@ -74,9 +74,9 @@ jobs:
           path: .reference-envs
           key: reference-envs-mrmustard-0.7.3-qlustrix-11fac38-mm1.0.0a1-${{ runner.os }}
       - run: PYTHON311=python3.11 tools/setup_reference_envs.sh
-      - name: Contract tests against The Walrus, MrMustard and qlustrix (no skips allowed)
+      - name: Contract tests against The Walrus, MrMustard, qlustrix, graphix and qiskit (no skips allowed)
         shell: bash
-        run: uv run pytest tests/contract -m "thewalrus or mrmustard or qlustrix or graphix" -v -rs -p no:cacheprovider | tee baseline.log && ! grep -q SKIPPED baseline.log
+        run: uv run pytest tests/contract -m "thewalrus or mrmustard or qlustrix or graphix or qiskit" -v -rs -p no:cacheprovider | tee baseline.log && ! grep -q SKIPPED baseline.log
 
   docs:
     needs: lint

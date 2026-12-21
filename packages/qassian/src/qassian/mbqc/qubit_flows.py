@@ -78,7 +78,7 @@ from ..errors import InputError
 from ..qubit.gates import PLANES, quarter_turns
 from ._layers import Layers, causal_corrections, search_by_layers
 from .open_graphs import OpenGraph
-from .qubit_patterns import PLANE_AXES, Command, E, M, N, QubitPattern, X, Z
+from .qubit_patterns import PLANE_AXES, Angle, Command, E, M, N, QubitPattern, X, Z
 
 __all__ = ["AXES", "LABELS", "QubitFlow", "find_qubit_flow", "flow_of_pattern", "pauli_label", "qubit_causal_flow"]
 
@@ -97,7 +97,7 @@ _DEFAULT = {
 # An angle this close to a multiple of π/2 is a Pauli axis: the round-off of angles computed from π.
 
 
-def pauli_label(plane: str, angle: float) -> str:
+def pauli_label(plane: str, angle: Angle) -> str:
     """The label of a measurement: its Pauli axis when ``angle`` is a multiple of ``π/2``, else its plane.
 
     Parameters
@@ -105,7 +105,8 @@ def pauli_label(plane: str, angle: float) -> str:
     plane
         ``"XY"``, ``"YZ"`` or ``"XZ"``.
     angle
-        Angle in radians; within ``1e-12`` of a multiple of ``π/2`` it counts as one.
+        Angle in radians; within ``1e-12`` of a multiple of ``π/2`` it counts as one, with a free parameter it
+        does not.
 
     Raises
     ------
@@ -280,7 +281,7 @@ class QubitFlow:
         return {n for layer in self.layers[:k] for n in layer}
 
     # ------------------------------------------------------------------------- to a pattern
-    def to_pattern(self, measurements: Mapping[int, tuple[str, float]] | None = None) -> QubitPattern:
+    def to_pattern(self, measurements: Mapping[int, tuple[str, Angle]] | None = None) -> QubitPattern:
         """The pattern that runs the flow: ``N``, ``E``, then each layer's measurements and their corrections.
 
         Every non-input node is prepared in ``|+⟩``; the layers are measured from the first; the
@@ -290,9 +291,9 @@ class QubitFlow:
         Parameters
         ----------
         measurements
-            ``{node: (plane, angle)}``, angles in radians. The plane must be the node's label, or the
-            measurement must lie on its axis (:func:`pauli_label`), either way along it. A node left
-            out is measured at angle 0 of its plane, or along its axis.
+            ``{node: (plane, angle)}``, angles in radians or with free parameters. The plane must be the
+            node's label, or the measurement must lie on its axis (:func:`pauli_label`), either way along
+            it. A node left out is measured at angle 0 of its plane, or along its axis.
 
         Raises
         ------
@@ -300,7 +301,7 @@ class QubitFlow:
             ``measurements`` names a node that is not measured, or a measurement does not fit the label.
         """
         og = self.open_graph
-        settings = {u: _DEFAULT[label] for u, label in self.labels.items()}
+        settings: dict[int, tuple[str, Angle]] = {u: _DEFAULT[label] for u, label in self.labels.items()}
         for u, (plane, angle) in (measurements or {}).items():
             self._measured(u)
             label = self.labels[u]

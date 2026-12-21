@@ -26,6 +26,7 @@ notebooks/14_any_single_qubit_gate_on_a_cluster_chain
 notebooks/15_the_measurement_calculus_a_chain_and_a_cnot
 notebooks/16_which_outcomes_can_be_corrected_qubit_flows
 notebooks/17_doing_the_clifford_part_first
+notebooks/18_one_circuit_many_angles
 ```
 
 | Tutorial | Features | Guide page |
@@ -47,6 +48,7 @@ notebooks/17_doing_the_clifford_part_first
 | The measurement calculus: a chain and a CNOT as qubit patterns | qubit patterns, corrections at once, standard form, signal shifting recovering tutorial 14's byproducts, the CNOT pattern on every branch and shot by shot, a pattern with no standard form, JSON | [qubit patterns](../guide/qubit_patterns.md) |
 | Which outcomes can be corrected? Qubit flows | the effect of uncorrected outcomes, causal flow, generalised flow and Pauli flow from the search, the CNOT in one round, rounds of a chain against its Clifford angles, the flow read back from a pattern, g-flow against CV flow | [qubit flows](../guide/qubit_flows.md), [CV flow](../guide/flows.md) |
 | Doing the Clifford part first | local complementation, Pauli measurements as graph operations, removal of the Pauli measurements of a two-qubit computation, the branch it keeps, an outcome that must be 1, nodes alive at once before and after, 301 nodes on the stabiliser backend | [stabiliser states](../guide/stabilizer.md), [Pauli measurements](../guide/pauli_removal.md) |
+| One circuit, many angles | a qubit circuit with free angles, its pattern, 26 nodes reduced to 12 before the angles are known, a landscape of 625 points against its formula, the circuit of the flow, OpenQASM | [qubit circuits](../guide/qubit_circuits.md), [Pauli measurements](../guide/pauli_removal.md) |
 
 Reproductions of published experiments arrive with the hardware layer; they will run in quick mode
 by default and at full size with `QASSIAN_PAPER_SIZE=1`.

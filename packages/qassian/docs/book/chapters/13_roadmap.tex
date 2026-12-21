@@ -27,8 +27,8 @@ step-by-step view of a pattern. The
 semantics follow the existing
 libraries \textsf{qlustrix} (CV) and \textsf{graphix} (qubits), which become reference
 implementations for comparison tests. A qubit engine with the same pattern language is under way:
-since Q1 to Q4 (\cref{ch:qubits,ch:qubit-patterns,ch:qubit-flows,ch:stabilizer}) qubit states, gates, Cliffords, channels,
-three backends, qubit patterns, flows and the removal of Pauli measurements, sharing the graph and flow code; circuits follow.
+since Q1 to Q5 (\cref{ch:qubits,ch:qubit-patterns,ch:qubit-flows,ch:stabilizer,ch:qubit-circuits}) qubit states, gates, Cliffords, channels,
+three backends, qubit patterns, flows, the removal of Pauli measurements and circuits, sharing the graph and flow code; noise models follow.
 
 \paragraph{Compilation.} A pipeline of passes from a pattern to an \code{ir.Program} for a
 \emph{target}: the ideal canonical device, or a description of the laboratory set-up. For the
@@ -101,7 +101,7 @@ execution and the first device models exist, the rest is planned.
 \toprule
 Level & What it holds & Home (layer) & Sessions \\
 \midrule
-logical circuit & Gaussian gates on modes (done); qubit gates & \code{mbqc} (2) & S17 (done), Q5 \\
+logical circuit & Gaussian gates on modes, qubit gates (done) & \code{mbqc} (2) & S17, Q5 (done) \\
 encoding & GKP qubits in modes: qubit pattern to CV pattern & \code{mbqc}, \code{lcg} (2) & Q7, S28, S32 \\
 graph and flow & graph states, open graphs, CV and qubit flows (done) & \code{mbqc} (2) & S14--S16, Q3 (done) \\
 pattern & commands $N, E, M, X, Z$; standard form; ideal lowering; signal shifting; space; Pauli measurements removed & \code{mbqc} (2) & S15, S16, Q2, Q4 (done) \\

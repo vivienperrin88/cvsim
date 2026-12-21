@@ -12,8 +12,8 @@ Numbers, including the coefficients of expressions, have three significant digit
 **Styles.** ``"gates"`` (default): a box per operation labelled with its name and parameters, CZ
 and CX as dots joined by a line, channels dashed. ``"optics"``: the optical-table look of photonic
 libraries (Perceval's physical skin, read 2026-11-20): a beam splitter as crossing paths, a phase
-shift as a small circle, loss as a mirror leaking light, detectors as D shapes; the other operations
-keep their box.
+shift as a small circle, loss as a mirror leaking light, detectors as D shapes; CX keeps its dot and
+ring, which tell the control from the target; the other operations keep their box.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from typing import Any
 import numpy as np
 
 from ..errors import InputError
-from ..ir import SPECS, Op, Parameter, Poly, Program
+from ..ir import SPECS, Free, Op, Poly, Program
 from .scene import Circle, Line, Polygon, Rect, Scene, Shape, Text
 
 __all__ = ["STYLES", "circuit_scene", "label", "value_text"]
@@ -61,12 +61,12 @@ def value_text(v: Any) -> str:
     Parameters
     ----------
     v
-        A number, an ``ir.Poly``, an ``ir.Parameter`` or a string (a measurement plane).
+        A number, an ``ir.Poly``, an ``ir.Parameter`` or ``ir.Affine``, or a string (a measurement plane).
     """
     if isinstance(v, Poly):  # coefficients with three significant digits, like every other number
         return str(Poly({mono: float(f"{c:.3g}") for mono, c in v.terms}))
-    if isinstance(v, Parameter):
-        return v.name
+    if isinstance(v, Free):
+        return format(v, ".3g")
     if isinstance(v, str):  # a qubit measurement's plane
         return v
     if isinstance(v, (complex, np.complexfloating)) and v.imag != 0:
@@ -94,14 +94,14 @@ def label(o: Op) -> str:
         return f"|{value_text(o.params['alpha'])}⟩"
     if o.name == "Homodyne":
         phi = o.params["phi"]
-        if not isinstance(phi, (Poly, Parameter)) and float(phi) == 0.0:
+        if not isinstance(phi, (Poly, Free)) and float(phi) == 0.0:
             return "x"
-        if not isinstance(phi, (Poly, Parameter)) and math.isclose(float(phi), math.pi / 2, abs_tol=1e-12):
+        if not isinstance(phi, (Poly, Free)) and math.isclose(float(phi), math.pi / 2, abs_tol=1e-12):
             return "p"
         return f"x({value_text(phi)})"
     if o.name in ("qX", "qY", "qZ"):  # a Pauli to a power, the correction X^s or Z^t
         power = o.params["power"]
-        if isinstance(power, (Poly, Parameter)) or power != 1:
+        if isinstance(power, (Poly, Free)) or power != 1:
             text = value_text(power)
             return f"{o.name[1]}^{text}" if text.isdigit() or text.isidentifier() else f"{o.name[1]}^({text})"
         return o.name[1]
@@ -109,7 +109,7 @@ def label(o: Op) -> str:
     for name, v in o.params.items():
         if isinstance(v, np.ndarray) or v is None or name in ("outcome", "efficiency", "electronic"):
             continue
-        if name in spec.defaults and not isinstance(v, (Poly, Parameter)) and v == spec.defaults[name]:
+        if name in spec.defaults and not isinstance(v, (Poly, Free)) and v == spec.defaults[name]:
             continue
         shown.append(value_text(v))
     short = _SHORT.get(o.name, o.name[1:] if spec.register == "qubit" else o.name)  # qubit names lose their "q"
@@ -233,10 +233,14 @@ def _operation(k: int, o: Op, x: float, w: float, ys: list[float], text: str, st
     top, bottom = ys[0] - BOX_H / 2, ys[-1] + BOX_H / 2
     role = "gate" if o.kind == "gate" else o.kind
     label_above = Text(x, top - 0.12, text, "label", owner=k)
-    if o.name in ("CZ", "CX", "qCZ", "qCX") and style == "gates":
+    if o.name in ("CX", "qCX", "qCCX"):  # in both styles: a box would not say which mode is the target
+        height = dict(zip(sorted(o.modes), ys, strict=True))
+        *controls, target = (height[m] for m in o.modes)
+        dots = [Circle(x, y, 0.08, "gate", owner=k, filled=True) for y in controls]
+        ring = Circle(x, target, 0.16, "gate", owner=k)
+        return [Line(x, ys[0], x, ys[-1], "gate", owner=k), *dots, ring, label_above]
+    if o.name in ("CZ", "qCZ") and style == "gates":
         dots = [Circle(x, y, 0.08, "gate", owner=k, filled=True) for y in ys]
-        if o.name in ("CX", "qCX"):
-            dots[1] = Circle(x, ys[1], 0.16, "gate", owner=k)
         return [Line(x, ys[0], x, ys[-1], "gate", owner=k), *dots, label_above]
     if style == "optics":
         if o.name == "BS":

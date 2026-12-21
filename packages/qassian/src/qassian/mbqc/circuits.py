@@ -20,6 +20,7 @@ things are done with it:
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Sequence
+from typing import ClassVar, Self
 
 import numpy as np
 
@@ -30,7 +31,7 @@ from ..errors import InputError
 from ..gaussian.program_ops import op_alpha, op_symplectic
 from ..ir import Op, Program
 
-__all__ = ["GATES", "Circuit", "mode_name"]
+__all__ = ["GATES", "Circuit", "GateSequence", "mode_name"]
 
 #: The gates a circuit may hold (names of ``ir.op``).
 GATES = ("R", "S", "P", "F", "D", "X", "Z", "CZ", "CX", "BS")
@@ -48,7 +49,83 @@ def mode_name(mode: int) -> str:
     return f"c{mode}"
 
 
-class Circuit:
+class GateSequence:
+    """Gates on numbered wires, first gate first: what :class:`Circuit` and
+    :class:`~qassian.mbqc.qubit_circuits.QubitCircuit` share. A subclass names its gates and its wires.
+
+    Parameters
+    ----------
+    size
+        Number of wires, ``>= 1``.
+    gates
+        Operations made with ``ir.op``, each named in :attr:`allowed`.
+    """
+
+    __slots__ = ("_gates", "_size")
+    allowed: ClassVar[tuple[str, ...]] = ()
+    wire: ClassVar[str] = ""
+
+    def __init__(self, size: int, gates: Iterable[Op] = ()):
+        self._size = _checks.integer(f"num_{self.wire}s", size, 1)
+        self._gates = tuple(gates)
+        for k, g in enumerate(self._gates):
+            if not isinstance(g, Op) or g.name not in self.allowed:
+                raise InputError(f"gate {k} must be an ir.op among {self.allowed}, got {g!r}")
+            if any(m >= self._size for m in g.modes):
+                raise InputError(
+                    f"gate {k} ({g.name}) acts on {self.wire}s {list(g.modes)}, the circuit has {self._size}"
+                )
+            self._check_parameters(k, g)
+
+    def _check_parameters(self, k: int, g: Op) -> None:
+        """Raise ``InputError`` when the parameters of gate ``k`` are not allowed in this kind of circuit."""
+        raise NotImplementedError  # pragma: no cover - both subclasses define it
+
+    @property
+    def gates(self) -> tuple[Op, ...]:
+        """The gates, first gate first."""
+        return self._gates
+
+    def __rshift__(self, gate: Op) -> Self:
+        return type(self)(self._size, (*self._gates, gate))
+
+    def __len__(self) -> int:
+        return len(self._gates)
+
+    def __iter__(self) -> Iterator[Op]:
+        return iter(self._gates)
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, type(self)):
+            return NotImplemented
+        return self._size == other._size and self._gates == other._gates
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self.wire}s={self._size}, gates={len(self._gates)})"
+
+    def to_program(self, inputs: Sequence[Op] = ()) -> Program:
+        """The circuit lowered gate by gate, after the operations ``inputs`` that prepare its wires.
+
+        Parameters
+        ----------
+        inputs
+            Preparations and gates (``ir.op``) on the circuit's wires, run first; without them
+            modes start in vacuum and qubits in ``|0⟩``.
+
+        Raises
+        ------
+        InputError
+            An input operation is not a preparation or a gate.
+        """
+        for o in inputs:
+            if o.kind not in ("prepare", "gate"):
+                raise InputError(f"inputs must be preparations or gates, got {o!r}")
+        return Program([mode_name(k) for k in range(self._size)], [*inputs, *self._gates])
+
+
+class Circuit(GateSequence):
     """Gaussian gates on ``num_modes`` logical modes, first gate first.
 
     Parameters
@@ -73,60 +150,29 @@ class Circuit:
     Circuit(modes=2, gates=3)
     """
 
-    __slots__ = ("_gates", "_num_modes")
+    __slots__ = ()
+    allowed = GATES
+    wire = "mode"
 
     def __init__(self, num_modes: int, gates: Iterable[Op] = ()):
-        self._num_modes = _checks.integer("num_modes", num_modes, 1)
-        self._gates = tuple(gates)
-        for k, g in enumerate(self._gates):
-            self._check(k, g)
+        super().__init__(num_modes, gates)
 
-    def _check(self, k: int, g: object) -> None:
-        if not isinstance(g, Op) or g.name not in GATES:
-            raise InputError(f"gate {k} must be an ir.op among {GATES}, got {g!r}")
-        if any(m >= self._num_modes for m in g.modes):
-            raise InputError(f"gate {k} ({g.name}) acts on modes {list(g.modes)}, the circuit has {self._num_modes}")
+    def _check_parameters(self, k: int, g: Op) -> None:
         if g.references or g.free_parameters:
             raise InputError(f"gate {k} ({g.name}) has outcome-dependent or free parameters; a circuit takes numbers")
 
-    # ------------------------------------------------------------------------- views
     @property
     def num_modes(self) -> int:
         """Number of logical modes."""
-        return self._num_modes
+        return self._size
 
-    @property
-    def gates(self) -> tuple[Op, ...]:
-        """The gates, first gate first."""
-        return self._gates
-
-    def __rshift__(self, gate: Op) -> Circuit:
-        return Circuit(self._num_modes, (*self._gates, gate))
-
-    def __len__(self) -> int:
-        return len(self._gates)
-
-    def __iter__(self) -> Iterator[Op]:
-        return iter(self._gates)
-
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, Circuit):
-            return NotImplemented
-        return self._num_modes == other._num_modes and self._gates == other._gates
-
-    __hash__ = None  # type: ignore[assignment]
-
-    def __repr__(self) -> str:
-        return f"Circuit(modes={self._num_modes}, gates={len(self._gates)})"
-
-    # ------------------------------------------------------------------------- meaning
     def gaussian_map(self) -> tuple[FloatArray, FloatArray]:
         """The ideal map ``x → S x + d`` of the whole circuit (xxpp order of its modes).
 
         Each gate's symplectic matrix comes from ``core.conventions``; a displacement adds
         ``(√2 Re α, √2 Im α)`` to its mode's quadratures.
         """
-        M = self._num_modes
+        M = self._size
         S, d = np.eye(2 * M), np.zeros(2 * M)
         for g in self._gates:
             if g.name in SHIFTS:
@@ -137,22 +183,3 @@ class Circuit:
                 G = cv.embed(op_symplectic(g), list(g.modes), M)
                 S, d = G @ S, G @ d
         return S, d
-
-    def to_program(self, inputs: Sequence[Op] = ()) -> Program:
-        """The circuit lowered gate by gate, after the operations ``inputs`` that prepare its modes.
-
-        Parameters
-        ----------
-        inputs
-            Preparations and gates (``ir.op``) on the circuit's modes, run first; without them the
-            modes start in vacuum.
-
-        Raises
-        ------
-        InputError
-            An input operation is not a preparation or a gate.
-        """
-        for o in inputs:
-            if o.kind not in ("prepare", "gate"):
-                raise InputError(f"inputs must be preparations or gates, got {o!r}")
-        return Program([mode_name(k) for k in range(self._num_modes)], [*inputs, *self._gates])

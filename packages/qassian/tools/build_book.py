@@ -51,12 +51,15 @@ from qassian.mbqc import (
     M,
     OpenGraph,
     Pattern,
+    QubitCircuit,
     X,
     Z,
     causal_flow,
     check_order,
+    circuit_of_flow,
     find_cv_flow,
     find_qubit_flow,
+    flow_of_pattern,
     gadgets,
     graph_rules,
     graph_states,
@@ -67,9 +70,11 @@ from qassian.mbqc import (
     remove_pauli_measurements,
     to_program,
     transpile,
+    transpile_qubits,
     witnesses,
 )
 from qassian.mbqc import qubit_patterns as qp
+from qassian.mbqc.qubit_circuits import _as_rotations
 from qassian.mbqc.qubit_flows import QubitFlow
 from qassian.mbqc.stepping import measurement_steps
 from qassian.qubit import DensityMatrix, StabilizerState, StateVector, clifford, gates
@@ -497,6 +502,57 @@ def ladder_sizes() -> np.ndarray:
             assert len(left.nodes) <= 4 + general
             rows.append([f for p in (full, left) for f in (len(p.nodes), p.minimize_space().max_space())])
     return np.array(rows).reshape(-1, LADDER_DRAWS, 4)
+
+
+MAXCUT_SIDES = ((0, 1), (1, 2), (2, 3), (3, 0))
+CIRCUIT_DRAWS = 20
+
+
+def maxcut_circuit() -> QubitCircuit:
+    """One step of the optimisation of the cut of a square (tutorial 18), with ``gamma`` and ``beta`` free."""
+    gamma, beta = ir.Parameter("gamma"), ir.Parameter("beta")
+    mixer = [ir.op("qRX", k, theta=2 * beta) for k in range(4)]
+    return QubitCircuit(4, [*(ir.op("qRZZ", side, theta=-gamma) for side in MAXCUT_SIDES), *mixer])
+
+
+def from_plus(circuit: QubitCircuit) -> tuple[qp.QubitPattern, list[int]]:
+    """The pattern of ``circuit`` with its inputs prepared in ``|+>``, and the output axis of each qubit."""
+    pattern, outputs = transpile_qubits(circuit)
+    n = circuit.num_qubits
+    return qp.QubitPattern([*(qp.N(k) for k in range(n)), *pattern.commands]), [
+        sorted(outputs).index(x) for x in outputs
+    ]
+
+
+def maxcut_cut(pattern: qp.QubitPattern, axes: list[int], gamma: float, beta: float, rng: np.random.Generator) -> float:
+    """Mean number of cut sides in the output of one run of the pattern."""
+    run = backends.run(qp.to_program(pattern.bind(gamma=gamma, beta=beta)), "statevector", rng=rng)
+    probabilities = np.abs(run.state.vector.reshape((2,) * 4).transpose(axes)) ** 2
+    bits = np.indices((2,) * 4)
+    return float(sum((probabilities * (bits[a] != bits[b])).sum() for a, b in MAXCUT_SIDES))
+
+
+@cache
+def circuit_sizes() -> np.ndarray:
+    """``[gates, draw, (nodes without merging, measured, left without Pauli measurements)]`` for random circuits of
+    CX, H and rotations by any angle on four qubits started in ``|+>``."""
+    rng = np.random.default_rng(518)
+    rows = []
+    for count in range(0, 41, 5):
+        for _ in range(CIRCUIT_DRAWS):
+            gates_ = []
+            for _ in range(count):
+                name = str(rng.choice(["qH", "qCX", "qRX", "qRY", "qRZ"]))
+                where = tuple(int(q) for q in rng.permutation(4)[: 2 if name == "qCX" else 1])
+                gates_.append(ir.op(name, where, **({"theta": float(rng.uniform(0.2, 1.3))} if "R" in name else {})))
+            circuit = QubitCircuit(4, gates_)
+            plain = sum({"qH": 1, "qCZ": 0}.get(h.name, 2) for g in circuit for h in _as_rotations(g))
+            pattern, _ = from_plus(circuit)
+            left = remove_pauli_measurements(pattern).pattern
+            rotations = sum("qR" in g.name for g in circuit)
+            assert len(left.measured) <= rotations and len(pattern.measured) <= plain
+            rows.append([plain, len(pattern.measured), len(left.measured)])
+    return np.array(rows).reshape(-1, CIRCUIT_DRAWS, 3)
 
 
 def pattern_cells(pattern: qp.QubitPattern) -> str:
@@ -953,6 +1009,38 @@ def compute_values() -> dict[str, str]:
     out["valStabLadderSpace"], out["valStabDraws"] = str(sizes[0, 0, 1]), str(LADDER_DRAWS)
     out["valStabMoreSpace"] = str(int((sizes[:, :, 3] > sizes[:, :, 1]).sum()))
     out["valStabDrawsTotal"] = str(sizes.shape[0] * sizes.shape[1])
+    # qubit circuits (Q5): nodes per gate, the optimisation step of tutorial 18 against its closed form, node counts
+    for label, name, where, expected in (
+        ("H", "qH", 0, 1), ("RZ", "qRZ", 0, 2), ("RY", "qRY", 0, 4), ("CX", "qCX", (0, 1), 2),
+        ("RZZ", "qRZZ", (0, 1), 4), ("CCX", "qCCX", (0, 1, 2), 14),
+    ):  # fmt: skip
+        gate = QubitCircuit(3, [ir.op(name, where, **({"theta": 0.7} if "R" in name else {}))])
+        count = len(transpile_qubits(gate).pattern.measured)
+        assert count == expected
+        out[f"valQCircNodes{label}"] = str(count)
+    circuit = maxcut_circuit()
+    full, axes = from_plus(circuit)
+    small = remove_pauli_measurements(full).pattern
+    full_flow = flow_of_pattern(full)
+    small_flow = find_qubit_flow(small.open_graph(), {u: plane for u, (plane, _) in small.measurements.items()})
+    assert full_flow is not None and full_flow.is_causal and small_flow is not None
+    assert len(small.measured) == 8 and small_flow.depth == 2  # one node per rotation, one round per angle
+    out["valQCircNodesFull"], out["valQCircNodesLeft"] = str(len(full.nodes)), str(len(small.nodes))
+    out["valQCircRoundsFull"], out["valQCircRoundsLeft"] = str(full_flow.depth), str(small_flow.depth)
+    rng = np.random.default_rng(519)
+    trials = rng.uniform(-1.5, 1.5, size=(50, 2))
+    worst = max(abs(maxcut_cut(small, axes, g, b, rng) - (2 + math.sin(4 * b) * math.sin(2 * g))) for g, b in trials)
+    tolerance = 1e-12  # printed instead of the error itself, whose last digit depends on the number of threads
+    assert worst < tolerance
+    out["valQCircTrials"], out["valQCircTolerance"] = str(len(trials)), sci(tolerance)
+    back = circuit_of_flow(full_flow, full.measurements)
+    values = {"gamma": 0.7, "beta": -0.3}
+    U, W = circuit.bind(values).unitary(), back.circuit.bind(values).unitary()
+    assert abs(abs(np.vdot(U, W)) / 16 - 1) < 1e-12
+    out["valQCircBackGates"] = str(len(back.circuit))
+    sizes = circuit_sizes()
+    out["valQCircDraws"] = str(CIRCUIT_DRAWS)
+    out["valQCircPlain"], out["valQCircMerged"], out["valQCircLeft"] = (f"{x:.0f}" for x in sizes[-1].mean(axis=0))
     return out
 
 
@@ -1027,6 +1115,17 @@ def drawings() -> dict[str, str]:
     arrows = sum(len(p - {u}) for u, p in seven.corrections.items())
     assert roles.count("node") == 7 and roles.count("edge") == 8 and roles.count("correction") == 2 * arrows
     out["tikz_qubit_flow_seven.tex"] = d.tikz()
+    circuit = maxcut_circuit()
+    d = viz.draw(circuit)
+    assert {s.owner for s in d.scene.shapes if s.owner is not None} == set(range(len(circuit)))
+    out["tikz_qubit_circuit.tex"] = d.tikz()
+    small = remove_pauli_measurements(from_plus(circuit)[0]).pattern
+    reduced = find_qubit_flow(small.open_graph(), {u: plane for u, (plane, _) in small.measurements.items()})
+    assert reduced is not None
+    d = viz.draw(reduced)
+    roles = [s.role for s in d.scene.shapes]
+    assert roles.count("node") == 12 and roles.count("output") == 4
+    out["tikz_qubit_circuit_flow.tex"] = d.tikz()
     star = StabilizerState(4, edges=[(0, 1), (0, 2), (0, 3)])
     places = [(0.0, 0.0), (0.0, -1.5), (-1.3, 0.75), (1.3, 0.75)]
     for name, state, count in (("star", star, 3), ("complete", star.local_complement(0), 6)):
@@ -1545,6 +1644,28 @@ def fig_stabilizer() -> None:
     plt.close(fig)
 
 
+def fig_qubit_circuits() -> None:
+    """Measured nodes of random circuits: gate by gate, with merged rotations, without the Pauli measurements."""
+    import matplotlib.pyplot as plt
+
+    sizes = circuit_sizes()
+    counts = 5 * np.arange(len(sizes))
+    fig, ax = plt.subplots(figsize=(4.6, 2.7))
+    for k, (color, text) in enumerate(((ORANGE, "gate by gate"), (BLUE, "merged"), (AQUA, "Paulis removed"))):
+        ax.fill_between(counts, sizes[:, :, k].min(axis=1), sizes[:, :, k].max(axis=1), color=color, alpha=0.15, lw=0)
+        mean = sizes[:, :, k].mean(axis=1)
+        ax.plot(counts, mean, "o-", color=color, ms=3)
+        ax.text(counts[-1] + 1, mean[-1], text, color=color, va="center")
+    ax.set_xlim(0, 56)
+    ax.set_xticks(range(0, 41, 10))
+    ax.set_ylim(0, None)
+    ax.set_xlabel("gates on four qubits")
+    ax.set_ylabel("measured nodes")
+    fig.tight_layout()
+    _save(fig, "qubit_circuits")
+    plt.close(fig)
+
+
 def make_figures() -> None:
     _style()
     (BOOK / "figures").mkdir(exist_ok=True)
@@ -1565,6 +1686,7 @@ def make_figures() -> None:
     fig_qubits()
     fig_qubit_flows()
     fig_stabilizer()
+    fig_qubit_circuits()
 
 
 # ------------------------------------------------------------------------------- listings and LaTeX

@@ -24,7 +24,8 @@ they are, `X(1.41*u)`, `R(θ)`.
 | | `style="gates"` (default) | `style="optics"` |
 | --- | --- | --- |
 | preparation, gate | blue box with name and parameters | same |
-| CZ, CX | dots joined by a line (CX: open circle on the target) | box |
+| CZ | dots joined by a line | box |
+| CX | dot on the control, open circle on the target (`●`, `⊕` in text) | the same |
 | beam splitter | box | crossing paths |
 | phase shift `R` | box | small circle |
 | loss | dashed grey box | mirror and a dashed leak |

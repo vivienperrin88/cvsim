@@ -46,13 +46,14 @@ def random_density(rng: np.random.Generator, n: int) -> DensityMatrix:
 # ----------------------------------------------------------------------------- gates and planes
 class TestGates:
     def test_gates_equal_their_definitions(self):
-        """Every fixed gate and the rotations at several angles equal the oracle's matrices built from definitions."""
+        """Every fixed gate and the rotations (RZZ included) at several angles equal the oracle's matrices built from
+        definitions."""
         fixed = {"X": gates.X, "Y": gates.Y, "Z": gates.Z, "H": gates.H, "S": gates.S, "SDG": gates.SDG}
-        fixed |= {"CZ": gates.CZ, "CX": gates.CX, "SWAP": gates.SWAP}
+        fixed |= {"CZ": gates.CZ, "CX": gates.CX, "SWAP": gates.SWAP, "CCX": gates.CCX}
         for name, m in fixed.items():
             assert np.allclose(m, dense.gate(name), rtol=0, atol=TOL), name
         for theta in (-2.3, 0.0, 0.7, math.pi):
-            for name, f in (("RX", gates.rx), ("RY", gates.ry), ("RZ", gates.rz)):
+            for name, f in (("RX", gates.rx), ("RY", gates.ry), ("RZ", gates.rz), ("RZZ", gates.rzz)):
                 assert np.allclose(f(theta), dense.gate(name, theta=theta), rtol=0, atol=TOL), (name, theta)
 
     def test_measurement_bases(self):

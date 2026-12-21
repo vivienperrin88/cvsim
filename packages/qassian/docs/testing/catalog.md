@@ -6,8 +6,8 @@ Every test of the suite, as pytest collects it. The [test strategy](strategy.md)
 kinds of test and the tolerance policy. This page is generated from the tests; the suite
 fails when it is out of date.
 
-The suite has **867 test functions** in 54 modules,
-**2533 cases** with their parametrisations (Hypothesis tests count
+The suite has **903 test functions** in 56 modules,
+**2749 cases** with their parametrisations (Hypothesis tests count
 once, whatever the number of generated examples).
 
 Columns of the tables:
@@ -30,24 +30,25 @@ Columns of the tables:
 | `gaussian` | [states.md](../guide/states.md) | [`test_gaussian_states.py`](#test-gaussian-states), [`test_symplectic.py`](#test-symplectic), [`contract/test_contract_states.py`](#contract-test-contract-states), [`contract/test_contract_ops.py`](#contract-test-contract-ops), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 72 (112) | 39 (58) |
 | `channels` | [channels.md](../guide/channels.md) | [`test_channels.py`](#test-channels), [`contract/test_contract_channels.py`](#contract-test-contract-channels), [`contract/test_contract_thewalrus_gaussian.py`](#contract-test-contract-thewalrus-gaussian), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 27 (52) | 32 (51) |
 | `gaussian_measure` | [measurements.md](../guide/measurements.md) | [`test_measure.py`](#test-measure), [`contract/test_contract_measure.py`](#contract-test-contract-measure), [`contract/test_contract_mrmustard.py`](#contract-test-contract-mrmustard) | 14 (25) | 23 (42) |
-| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 34 (81) | 0 (0) |
+| `ir` | [programs.md](../guide/programs.md) | [`test_ir.py`](#test-ir) | 40 (97) | 0 (0) |
 | `backends` | [programs.md](../guide/programs.md) | [`test_backends.py`](#test-backends), [`contract/test_contract_backends.py`](#contract-test-contract-backends) | 15 (26) | 7 (7) |
 | `photon_counting` | [photon_counting.md](../guide/photon_counting.md) | [`test_photon.py`](#test-photon), [`contract/test_contract_photon.py`](#contract-test-contract-photon) | 16 (31) | 14 (18) |
 | `sources` | [sources.md](../guide/sources.md) | [`test_jsa.py`](#test-jsa), [`test_sources.py`](#test-sources), [`contract/test_contract_sources.py`](#contract-test-contract-sources) | 81 (145) | 6 (6) |
 | `feedforward` | [feedforward.md](../guide/feedforward.md) | [`test_feedforward.py`](#test-feedforward), [`contract/test_contract_feedforward.py`](#contract-test-contract-feedforward) | 12 (16) | 1 (3) |
 | `execution` | [programs.md](../guide/programs.md) | [`test_execution.py`](#test-execution), [`contract/test_contract_execution.py`](#contract-test-contract-execution) | 23 (37) | 1 (3) |
 | `graphs` | [graphs.md](../guide/graphs.md) | [`test_graphs.py`](#test-graphs), [`contract/test_contract_graphs.py`](#contract-test-contract-graphs) | 34 (64) | 2 (6) |
-| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz), [`test_stepping.py`](#test-stepping) | 41 (79) | 0 (0) |
+| `visualisation` | [visualisation.md](../guide/visualisation.md) | [`test_viz.py`](#test-viz), [`test_stepping.py`](#test-stepping) | 43 (88) | 0 (0) |
 | `patterns` | [patterns.md](../guide/patterns.md) | [`test_patterns.py`](#test-patterns), [`contract/test_contract_patterns.py`](#contract-test-contract-patterns) | 32 (53) | 10 (18) |
 | `cv_flow` | [flows.md](../guide/flows.md) | [`test_flows.py`](#test-flows), [`contract/test_contract_flows.py`](#contract-test-contract-flows) | 18 (100) | 12 (130) |
 | `circuits` | [circuits.md](../guide/circuits.md) | [`test_circuits.py`](#test-circuits), [`test_maps.py`](#test-maps), [`test_precontraction.py`](#test-precontraction), [`contract/test_contract_circuits.py`](#contract-test-contract-circuits) | 27 (67) | 2 (16) |
 | `experiments` | [experiments.md](../guide/experiments.md) | [`test_experiments.py`](#test-experiments) | 9 (9) | 0 (0) |
 | `qubit` | [qubits.md](../guide/qubits.md) | [`test_qubit.py`](#test-qubit), [`test_qubit_backends.py`](#test-qubit-backends), [`contract/test_contract_qubit.py`](#contract-test-contract-qubit) | 25 (36) | 4 (9) |
-| `qubit_patterns` | [qubit_patterns.md](../guide/qubit_patterns.md) | [`test_qubit_patterns.py`](#test-qubit-patterns), [`contract/test_contract_qubit_patterns.py`](#contract-test-contract-qubit-patterns) | 27 (152) | 4 (33) |
+| `qubit_patterns` | [qubit_patterns.md](../guide/qubit_patterns.md) | [`test_qubit_patterns.py`](#test-qubit-patterns), [`contract/test_contract_qubit_patterns.py`](#contract-test-contract-qubit-patterns) | 30 (166) | 4 (33) |
 | `qubit_flows` | [qubit_flows.md](../guide/qubit_flows.md) | [`test_gf2.py`](#test-gf2), [`test_qubit_flows.py`](#test-qubit-flows), [`contract/test_contract_qubit_flows.py`](#contract-test-contract-qubit-flows) | 25 (280) | 9 (373) |
 | `stabilizer` | [stabilizer.md](../guide/stabilizer.md) | [`test_stabilizer.py`](#test-stabilizer), [`contract/test_contract_stabilizer.py`](#contract-test-contract-stabilizer) | 16 (82) | 5 (15) |
+| `qubit_circuits` | [qubit_circuits.md](../guide/qubit_circuits.md) | [`test_qubit_circuits.py`](#test-qubit-circuits), [`contract/test_contract_qubit_circuits.py`](#contract-test-contract-qubit-circuits) | 18 (152) | 7 (26) |
 | `pauli_removal` | [pauli_removal.md](../guide/pauli_removal.md) | [`test_pauli_removal.py`](#test-pauli-removal), [`contract/test_contract_pauli_removal.py`](#contract-test-contract-pauli-removal) | 14 (75) | 3 (3) |
-| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 53 (119) | 0 (0) |
+| package, architecture, tooling | — | [`test_guards.py`](#test-guards), [`test_package.py`](#test-package), [`test_tooling.py`](#test-tooling) | 53 (118) | 0 (0) |
 
 A module that compares several features with one library appears under each of them, so the
 columns do not add up to the totals above.
@@ -303,6 +304,23 @@ Contract: Q1 qubits against graphix 0.4.1 (Apache-2.0, extra `compare`).
 | `test_plane_states_match_graphix` | `PlanarState(plane, α/π)` is `plane_state(plane, α)` with the same phase, in the three planes. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_state_vectors_match_graphix` | 30 random gates (Cliffords, rotations, CZ, CX, SWAP) on 4 qubits from `\|+⟩` states: qassian's state-vector backend and graphix's `Statevector.evolve` give the same state up to a global phase. | — | `atol=1e-11` | 6 |
 | `test_channels_match_graphix` | Depolarising, dephasing and amplitude damping on a random 2-qubit mixed state: qassian's density matrix and graphix's `DensityMatrix.apply_channel` agree entry by entry. | — | `atol=TOL`, `rtol=0` | 1 |
+
+(contract-test-contract-qubit-circuits)=
+## `contract/test_contract_qubit_circuits.py`
+
+Contract: Q5 qubit circuits against graphix 0.4.1 and, for the OpenQASM 3 text, qiskit 2.6.3 (extra `compare`).
+
+7 test functions, 26 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_circuits_have_the_same_output` | A random circuit of every gate on `\|+++⟩` gives graphix's state vector up to a phase. | — | `abs=TOL`, `rel=0` | 8 |
+| `test_our_pattern_in_graphix` | The pattern transpiled here, run by graphix's own simulator on a random branch, gives the output of graphix's circuit, each qubit read on its output node. | — | `abs=TOL`, `rel=0` | 6 |
+| `test_patterns_are_not_longer_than_graphix` | Both transpilers write J and CZ; ours merges rotations and lets RZ pass a CZ, so it never measures more nodes on 30 random circuits, and a CCX takes 14 ancillas against 30. | — | — | 1 |
+| `test_qiskit_reads_the_same_circuit` | qiskit reads the text of a random circuit of every gate as the same matrix, global phase included. | — | `atol=TOL`, `rtol=0` | 8 |
+| `test_qiskit_reads_the_parameters` | Free angles and their expressions are qiskit parameters of the same names, and binding them in qiskit or here gives the same matrix. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_graphix_writes_the_same_circuit` | graphix's OpenQASM text of the same gates, read by qiskit, has the same matrix as ours, up to a phase. | — | `abs=TOL`, `rel=0` | 1 |
+| `test_reserved_names_are_refused_by_qiskit_too` | Names that the export refuses because they are gates or keywords make qiskit fail on the same text: the list is needed. | — | — | 1 |
 
 (contract-test-contract-qubit-flows)=
 ## `contract/test_contract_qubit_flows.py`
@@ -827,7 +845,7 @@ Architecture guards: each check is first shown to catch synthetic violations, th
 
 qassian.ir: operations, programs, binding, JSON round trips, validation; expressions of outcomes.
 
-34 test functions, 81 cases.
+40 test functions, 97 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -860,6 +878,12 @@ qassian.ir: operations, programs, binding, JSON round trips, validation; express
 | `TestExpressions.test_substitute_is_composition` | Replacing `a` by `1 + 2c` and `b` by the number `b`: the result evaluated at `c` equals the original evaluated at `a = 1 + 2c`; an outcome without a replacement is kept. | property | `abs=1e-12`, `rel=1e-12` | 1 |
 | `TestExpressions.test_json_round_trip` | A random polynomial written to JSON and read back is equal to the original and has the same value. | property | — | 1 |
 | `TestExpressions.test_invalid` | Complex, boolean and non-finite numbers, negative or fractional powers, division by zero, bad labels and quadratures, missing values and undecodable JSON raise InputError naming the problem. | — | — | 11 |
+| `TestFreeExpressions.test_arithmetic_is_that_of_the_bound_numbers` | Sums, differences, products and quotients by numbers, then binding, equal the same operations on floats (round-off of a few operations on numbers below 100: 1e-12). | property | `abs=1e-12`, `rel=0` | 1 |
+| `TestFreeExpressions.test_simplest_form` | Parameters that cancel leave a number, a lone parameter is itself, equal expressions are equal whatever the order, and a NumPy number on the left works as on the right. | — | — | 1 |
+| `TestFreeExpressions.test_partial_binding_and_renaming` | Binding some parameters leaves the others free, and a parameter can be replaced by an expression. | — | — | 1 |
+| `TestFreeExpressions.test_text` | An expression is written with its terms sorted by name, then its constant, in the number format asked. | — | — | 1 |
+| `TestFreeExpressions.test_json_round_trip` | A program whose angles are expressions is the same after JSON, and its expressions are data. | — | — | 1 |
+| `TestFreeExpressions.test_invalid` | Division by zero, a product of parameters, a mix with outcomes, a value that is not a real number and malformed JSON raise InputError saying what was received. | — | — | 11 |
 | `TestFeedforwardPrograms.test_references_and_properties` | References to earlier labelled outcomes are accepted; the program lists its labels, says it has feed-forward, and whether all of it is affine and acts through X and Z. | — | — | 1 |
 | `TestFeedforwardPrograms.test_constant_expressions_are_numbers` | An expression whose terms cancel is stored as its value, so the operation has no reference. | — | — | 1 |
 | `TestFeedforwardPrograms.test_resolution_is_validated` | Resolving an expression to a value that is not finite raises InputError naming the parameter, or saying that the expression overflows. | — | — | 1 |
@@ -1024,7 +1048,7 @@ qassian.gaussian.measure.
 
 Package surface: metadata, feature flags, errors and warnings, doctests.
 
-16 test functions, 46 cases.
+16 test functions, 45 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -1035,7 +1059,7 @@ Package surface: metadata, feature flags, errors and warnings, doctests.
 | `TestFeatures.test_require_implemented_features` | require() accepts every implemented feature. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_an_input_error` | A misspelt feature name raises InputError that quotes it. | — | — | 1 |
 | `TestFeatures.test_unknown_feature_is_still_a_value_error` | The same error can be caught as ValueError. | — | — | 1 |
-| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 21 |
+| `TestFeatures.test_planned_feature_raises_import_error_naming_it` | Requiring a planned feature raises ImportError naming it, for every feature not yet implemented. | — | — | 20 |
 | `TestErrors.test_hierarchy` | Each error class derives from QassianError and from the matching built-in exception. | — | — | 5 |
 | `TestErrors.test_one_except_catches_all` | Every qassian error can be caught as QassianError. | — | — | 1 |
 | `TestErrors.test_builtin_errors_are_not_qassian_errors` | A plain ValueError raised by NumPy must not be mistaken for a deliberate qassian error. | — | — | 1 |
@@ -1161,7 +1185,7 @@ qassian.qubit (Q1): gates, measurement planes, Cliffords, channels and states.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
-| `TestGates.test_gates_equal_their_definitions` | Every fixed gate and the rotations at several angles equal the oracle's matrices built from definitions. | oracle | `atol=TOL`, `rtol=0` | 1 |
+| `TestGates.test_gates_equal_their_definitions` | Every fixed gate and the rotations (RZZ included) at several angles equal the oracle's matrices built from definitions. | oracle | `atol=TOL`, `rtol=0` | 1 |
 | `TestGates.test_measurement_bases` | In each plane, outcome 0 is the eigenvector for +1 of `cos α A + sin α B` and outcome 1 for −1, the two orthonormal; the observable is the oracle's; the Bloch vector of the plane state is `cos α a + sin α b`. | oracle | `atol=TOL`, `rtol=0` | 1 |
 | `TestGates.test_plane_states_have_the_documented_phase` | The closed forms of the docstring: `(\|0⟩ + e^{iα}\|1⟩)/√2`, `cos(α/2)\|0⟩ + i sin(α/2)\|1⟩`, `cos(α/2)\|0⟩ + sin(α/2)\|1⟩`. | — | `atol=TOL`, `rtol=0` | 1 |
 | `TestGates.test_invalid_planes_and_angles` | An unknown plane or a non-finite angle raises InputError (and the oracle knows no gate `T`). | oracle | — | 1 |
@@ -1196,6 +1220,34 @@ Qubit operations of the IR and the qubit backends (Q1): `statevector` and `densi
 | `test_selection_and_errors` | The registry picks the state vector without channels and the density matrix with them; CV backends refuse qubit operations; size limits, an impossible post-selection, a sampled outcome without a generator and a Kraus set that is not trace preserving raise InputError; measuring every qubit leaves no state. | — | `TOL` | 1 |
 | `test_qubits_join_when_first_used` | A chain of 60 qubits with two held at once runs. Each X measurement with outcome m applies X^m H to the wire, so 59 of them with outcomes 0 give H\|+⟩ = \|0⟩, and one outcome 1 in the last gives X\|0⟩ = \|1⟩. | — | `atol=TOL`, `rtol=0` | 1 |
 | `test_most_live_modes` | A mode counts from its first use to its measurement, again after a new preparation, and at the end when nothing used it. | — | `atol=TOL` | 1 |
+
+(test-qubit-circuits)=
+## `test_qubit_circuits.py`
+
+Qubit circuits (roadmap Q5): gates, transpilation to patterns, the circuit of a flow, OpenQASM 3.
+
+18 test functions, 152 cases.
+
+| Test | What it verifies | Method | Tolerances | Cases |
+| --- | --- | --- | --- | --- |
+| `test_each_gate_is_its_definition` | The matrix of a one-gate circuit on three qubits is the oracle's, phase included, in the order of the gate's qubits. | — | `atol=TOL`, `rtol=0` | 41 |
+| `test_random_circuits_multiply_their_gates` | The matrix of a random circuit of every gate is the oracle's product, and the program of the circuit applies it to the state prepared by the inputs. | — | `atol=TOL`, `rtol=0` | 6 |
+| `test_a_circuit_is_a_value` | Circuits are extended by `>>` without changing, compared by their gates, and never equal to a circuit of modes; parameters are listed, bound in part, and replaced by expressions. | — | — | 1 |
+| `test_each_gate_has_its_pattern` | The pattern of one gate, on three random inputs and for three random branches, gives the oracle's output up to a phase, each qubit on its output node. | — | — | 41 |
+| `test_every_branch_gives_the_circuit` | On every branch of the pattern of a small random circuit, run by the pattern oracle on random inputs, the output is the circuit's, and all branches have the same probability `2^−m`. | — | `abs=1e-12`, `rel=0` | 12 |
+| `test_long_circuits` | Patterns of 40 random gates on four qubits (about 100 measurements) hold at most five nodes at once and give the oracle's output, also in standard form with few nodes alive. | — | — | 8 |
+| `test_node_counts` | Ancillas of each gate, counted by hand from the decompositions into J and CZ with the merging rules. | — | — | 1 |
+| `test_pattern_of_one_rotation` | `RZ(α)` is the two-step wire measured at `−α` then 0, each correction right after its measurement. | — | — | 1 |
+| `test_swap_moves_the_output_only` | A SWAP gives no command; the outputs tell where each qubit is, also between other gates. | — | — | 1 |
+| `test_parameters_are_bound_after_transpilation` | A circuit whose rotations all have free angles is transpiled once: the pattern bound to the numbers, and the pattern left by the removal of its Pauli measurements, both run the bound circuit. | — | — | 6 |
+| `test_parameters_that_cancel_leave_the_pattern` | `RZ(t) RZ(1 − t)` is one rotation by 1, with no parameter left and no measurement more. | — | — | 1 |
+| `test_the_flow_of_a_transpiled_circuit_gives_it_back` | The pattern of a circuit has a causal flow, whose circuit starts on the inputs, ends on the outputs, has the same matrix up to a phase once its qubits are put where the SWAPs left them, and transpiles to no more measurements. | — | — | 8 |
+| `test_the_circuit_of_a_random_causal_flow` | For random open graphs with a causal flow, prepared nodes and fewer inputs than outputs, the circuit started in `\|+⟩` on the prepared starts gives the output of the flow's pattern, run by the pattern oracle on one branch. | — | — | 12 |
+| `test_the_circuit_of_a_flow_keeps_parameters_and_refuses_the_rest` | Free angles go through; a measurement left out is at angle 0; a flow that is not causal is refused. | — | — | 1 |
+| `test_qasm_text` | The exported text of a circuit with every kind of statement, written by hand. | — | — | 1 |
+| `test_qasm_reserved_names` | A parameter named like a gate, a keyword or the register is refused, and renaming it by `bind` is enough. | — | — | 1 |
+| `test_invalid` | A gate that is not a qubit gate, a qubit out of range, an outcome or a free parameter where none is allowed, and an unbound matrix raise InputError saying what was received. | — | — | 9 |
+| `test_pattern_commands_are_only_wires` | A transpiled pattern prepares every ancilla in `\|+⟩` and measures only in the `XY` plane without domains. | — | — | 1 |
 
 (test-qubit-flows)=
 ## `test_qubit_flows.py`
@@ -1232,7 +1284,7 @@ qassian.mbqc.qubit_flows (Q3): causal flow, generalised flow and Pauli flow, to 
 
 Qubit patterns (roadmap Q2): commands, validation, standard form, signal shifting, lowering and execution.
 
-27 test functions, 152 cases.
+30 test functions, 166 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
@@ -1263,6 +1315,9 @@ Qubit patterns (roadmap Q2): commands, validation, standard form, signal shiftin
 | `test_a_clifford_that_does_not_keep_z_cannot_pass_an_entangler` | H before an E has no standard form (graphix raises too). | — | — | 1 |
 | `test_signal_shifting_relabels_the_outcomes` | Branch `m'` of the shifted pattern is branch `m_j = m'_j ⊕ parity(signal_j)` of the original: same probability and output state; no measurement keeps the domain that only flips its outcome. | — | — | 20 |
 | `test_signal_shifting_by_plane` | XY gives up its t domain, YZ its s domain, XZ its s domain (which also joins t); later domains are expanded by the signals of the nodes they hold. | — | — | 1 |
+| `test_rewriting_then_binding_is_binding_then_rewriting` | Standard form, signal shifting, space minimisation and Pauli removal of a pattern with free angles, bound afterwards, give the commands that they give on the numbers (which the oracle checks in the tests above). | — | — | 12 |
+| `test_free_angles_in_programs_text_and_flows` | A pattern with free angles lowers to a program with the same free parameters, prints them, and is the pattern of its flow; a free angle is labelled with its plane even at a Pauli value. | — | `atol=TOL`, `rtol=0` | 1 |
+| `test_binding_is_checked` | An unknown name, a value that is not a number and a malformed expression in JSON raise InputError. | — | — | 1 |
 
 (test-sources)=
 ## `test_sources.py`
@@ -1417,12 +1472,14 @@ The project's own tooling: version, licence, workspace wiring, test documentatio
 
 qassian.viz (V1, decision D19): drawings checked by structure, not by pixels.
 
-37 test functions, 73 cases.
+39 test functions, 82 cases.
 
 | Test | What it verifies | Method | Tolerances | Cases |
 | --- | --- | --- | --- | --- |
 | `TestCircuit.test_pauli_powers_are_written_as_exponents` | A Pauli of power 1 is its letter; another power, an outcome or an expression is its exponent. | — | — | 1 |
 | `TestCircuit.test_qubit_cz_and_cx_have_control_dots` | In the gates style a qubit CZ is two filled dots joined by a line and a qubit CX a dot and a ring, as for modes. | — | — | 1 |
+| `TestCircuit.test_cx_shows_its_control_and_its_target` | The dot of a CX is on its first mode, the control, and the ring on the second, whichever is above, in both styles; the text marks them too, and leaves the wire in between unmarked. | — | — | 8 |
+| `TestCircuit.test_ccx_shows_its_controls_and_its_target` | The ring of a CCX is on its third mode, here the middle wire, and the dots are on the two others. | — | — | 1 |
 | `TestCircuit.test_every_operation_is_drawn_once_with_its_label` | Each operation owns shapes and exactly one main label equal to label(op), in both styles. | — | — | 6 |
 | `TestCircuit.test_order_rows_and_no_overlap` | On every mode the operations appear left to right in program order; each covers the wires of its modes; two operations in the same column do not overlap. | — | `TOL` | 3 |
 | `TestCircuit.test_feed_forward_lines_run_from_measurement_to_target` | Each operation with an expression owns double lines that start just right of its source measurement, on that measurement's wire, and end on its own box; the outcome label sits on that line. | — | `TOL` | 1 |

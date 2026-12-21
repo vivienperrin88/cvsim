@@ -12,7 +12,8 @@ figure. Two views exist (V1):
   measurements (S15);
 * an ``mbqc.CVFlow`` is drawn as its open graph by layers, with the correction arrows (S16),
   and so is an ``mbqc.QubitFlow`` (Q3);
-* an ``mbqc.Circuit`` is drawn as the circuit of its gate-by-gate lowering, on modes ``c0, c1, …`` (S17).
+* an ``mbqc.Circuit`` (S17) or ``mbqc.QubitCircuit`` (Q5) is drawn as the circuit of its gate-by-gate lowering, on
+  wires ``c0, c1, …``.
 
 ``steps(pattern)`` gives the step-by-step view of a pattern: the Gaussian graph of the nodes left after
 each measurement, one frame each, in a self-contained HTML page (S18).
@@ -38,7 +39,8 @@ import numpy.typing as npt
 
 from ..errors import InputError
 from ..ir import Program
-from ..mbqc import Circuit, CVFlow, Graph, Pattern, QubitFlow
+from ..mbqc import CVFlow, Graph, Pattern, QubitFlow
+from ..mbqc.circuits import GateSequence
 from . import layouts
 from .circuit import STYLES, circuit_scene
 from .graph import flow_scene, graph_scene, pattern_scene
@@ -123,7 +125,7 @@ class Drawing:
 
 
 def draw(
-    obj: Program | Circuit | Pattern | CVFlow | QubitFlow | Graph | npt.ArrayLike,
+    obj: Program | GateSequence | Pattern | CVFlow | QubitFlow | Graph | npt.ArrayLike,
     *,
     style: str = "gates",
     positions: npt.ArrayLike | None = None,
@@ -133,8 +135,8 @@ def draw(
     Parameters
     ----------
     obj
-        An ``ir.Program``, an ``mbqc.Circuit``, an ``mbqc.Pattern``, an ``mbqc.CVFlow``, an ``mbqc.QubitFlow``,
-        an ``mbqc.Graph`` or an adjacency matrix.
+        An ``ir.Program``, an ``mbqc.Circuit`` or ``mbqc.QubitCircuit``, an ``mbqc.Pattern``, an ``mbqc.CVFlow``,
+        an ``mbqc.QubitFlow``, an ``mbqc.Graph`` or an adjacency matrix.
     style
         For a program or a circuit: ``"gates"`` or ``"optics"``.
     positions
@@ -147,7 +149,7 @@ def draw(
     InputError
         ``obj`` cannot be drawn, or an option does not apply to it.
     """
-    if isinstance(obj, Circuit):
+    if isinstance(obj, GateSequence):
         obj = obj.to_program()
     if isinstance(obj, Program):
         if positions is not None:
@@ -162,6 +164,6 @@ def draw(
     if isinstance(obj, (Graph, np.ndarray, list, tuple)):
         return Drawing(graph_scene(obj, positions))
     raise InputError(
-        f"cannot draw a {type(obj).__name__}: give an ir.Program, an mbqc.Circuit, an mbqc.Pattern, an mbqc.CVFlow,"
-        " an mbqc.QubitFlow, an mbqc.Graph or an adjacency matrix"
+        f"cannot draw a {type(obj).__name__}: give an ir.Program, an mbqc.Circuit or QubitCircuit, an mbqc.Pattern,"
+        " an mbqc.CVFlow, an mbqc.QubitFlow, an mbqc.Graph or an adjacency matrix"
     )

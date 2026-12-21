@@ -57,7 +57,7 @@ def _gate(matrix: npt.ArrayLike, k: int) -> ComplexArray:
     return m.reshape((2,) * (2 * k))
 
 
-def _apply(tensor: np.ndarray, gate: np.ndarray, axes: list[int]) -> np.ndarray:
+def apply_to_axes(tensor: np.ndarray, gate: np.ndarray, axes: list[int]) -> np.ndarray:
     """``gate`` (one axis of size 2 per output and per input qubit) contracted with ``tensor`` on ``axes``."""
     k = len(axes)
     out = np.tensordot(gate, tensor, axes=(list(range(k, 2 * k)), axes))
@@ -141,7 +141,7 @@ class StateVector:
             The ``k`` qubits it acts on.
         """
         qs = checked_qubits(qubits, self.num_qubits)
-        return StateVector._from_tensor(_apply(self._tensor, _gate(gate, len(qs)), qs))
+        return StateVector._from_tensor(apply_to_axes(self._tensor, _gate(gate, len(qs)), qs))
 
     def project(self, qubit: int, outcome_state: npt.ArrayLike) -> tuple[float, StateVector | None]:
         """Probability of finding ``qubit`` in ``outcome_state``, and the normalised state of the other qubits.
@@ -191,7 +191,7 @@ class StateVector:
             The ``k`` qubits it acts on.
         """
         qs = checked_qubits(qubits, self.num_qubits)
-        image = _apply(self._tensor, _gate(observable, len(qs)), qs)
+        image = apply_to_axes(self._tensor, _gate(observable, len(qs)), qs)
         return float(np.vdot(self._tensor, image).real)
 
     def density_matrix(self) -> DensityMatrix:
@@ -284,8 +284,8 @@ class DensityMatrix:
     def _sandwich(self, ket: np.ndarray, qs: list[int]) -> np.ndarray:
         """``A ρ A†`` with ``A`` = ``ket`` (as a tensor) on ``qs``."""
         n = self.num_qubits
-        out = _apply(self._tensor, ket, qs)
-        return _apply(out, ket.conj(), [n + q for q in qs])
+        out = apply_to_axes(self._tensor, ket, qs)
+        return apply_to_axes(out, ket.conj(), [n + q for q in qs])
 
     def apply(self, gate: npt.ArrayLike, qubits: Sequence[int]) -> DensityMatrix:
         """``U ρ U†`` for a gate ``U`` on ``qubits``.
@@ -370,7 +370,7 @@ class DensityMatrix:
             The ``k`` qubits it acts on.
         """
         qs = checked_qubits(qubits, self.num_qubits)
-        image = _apply(self._tensor, _gate(observable, len(qs)), qs)
+        image = apply_to_axes(self._tensor, _gate(observable, len(qs)), qs)
         d = 2**self.num_qubits
         return float(np.real(np.trace(image.reshape(d, d))))
 

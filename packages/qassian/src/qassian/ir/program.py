@@ -10,8 +10,8 @@ kind (a heterodyne outcome is referred to by one of its quadratures, the others 
 
 :meth:`Program.to_json` / :meth:`Program.from_json` give a versioned, self-describing text form
 (complex numbers and arrays as ``{"re": …, "im": …}``, free parameters as ``{"param": name}``,
-expressions of outcomes as ``{"poly": …}``). Schema ``qassian.ir/2`` is written; ``qassian.ir/1``
-(no labels, no expressions) is still read.
+expressions of them as ``{"affine": …}``, expressions of outcomes as ``{"poly": …}``). Schema
+``qassian.ir/2`` is written; ``qassian.ir/1`` (no labels, no expressions) is still read.
 """
 
 from __future__ import annotations
@@ -25,7 +25,8 @@ import numpy as np
 
 from ..errors import InputError
 from .expr import Poly
-from .ops import SPECS, Op, Parameter
+from .ops import SPECS, Op
+from .parameters import Free, free_from_json, values_to_bind
 
 __all__ = ["READABLE_SCHEMAS", "SCHEMA", "Mode", "Program"]
 
@@ -249,10 +250,7 @@ class Program:
         **kwargs
             The same, as keywords.
         """
-        vals = {**(values or {}), **kwargs}
-        unknown = set(vals) - self.parameters
-        if unknown:
-            raise InputError(f"no free parameter(s) {sorted(unknown)}; free: {sorted(self.parameters)}")
+        vals = values_to_bind(self.parameters, values, kwargs)
         return Program(self._modes, (o.bind(vals) for o in self._ops), self._name)
 
     # ------------------------------------------------------------------------- JSON
@@ -361,8 +359,8 @@ def _field(obj: Mapping[str, Any], key: str, kind: Any, where: str, default: Any
 
 
 def _encode(v: Any) -> Any:
-    if isinstance(v, Parameter):
-        return {"param": v.name}
+    if isinstance(v, Free):
+        return v.to_json()
     if isinstance(v, Poly):
         return {"poly": v.to_json()}
     if isinstance(v, np.ndarray):
@@ -376,8 +374,9 @@ def _encode(v: Any) -> Any:
 
 def _decode(v: Any) -> Any:
     if isinstance(v, dict):
-        if set(v) == {"param"}:
-            return Parameter(v["param"])
+        free = free_from_json(v)
+        if free is not None:
+            return free
         if set(v) == {"poly"}:
             return Poly.from_json(v["poly"])
         if "re" in v:

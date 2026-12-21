@@ -69,7 +69,8 @@ raises \code{InputError} with the index of the offending operation.
 \item[Free parameters]
 \code{ir.Parameter("theta")} is a placeholder in any parameter slot. \code{program.parameters}
 lists the free names; \code{program.bind(theta=0.3)} returns a bound copy, each value validated
-against the specification. Backends refuse unbound programs.
+against the specification. Backends refuse unbound programs. Sums of parameters and products by numbers are also accepted, as
+\code{ir.Affine} (\cref{sec:qcirc-circuit}).
 \item[Introspection]
 \code{is_gaussian} (every operation keeps states Gaussian), \code{is_bound},
 \code{measured_modes}, \code{mode_index(name)}, iteration and \code{len}.
@@ -77,7 +78,7 @@ against the specification. Backends refuse unbound programs.
 \code{to_json()} and \code{from_json()} give a versioned text form (schema
 \code{"qassian.ir/2"}; programs written as \code{"qassian.ir/1"} are still read). Complex numbers
 and arrays are written as \code{{"re": ..., "im": ...}}, free parameters as
-\code{{"param": name}}, expressions as \code{{"poly": ...}}. A program read back is equal to the
+\code{{"param": name}}, their combinations as \code{{"affine": ...}}, expressions of outcomes as \code{{"poly": ...}}. A program read back is equal to the
 original; a malformed one raises \code{InputError} naming the faulty field.
 \end{description}
 

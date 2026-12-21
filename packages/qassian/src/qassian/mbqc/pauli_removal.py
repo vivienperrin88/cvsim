@@ -1,6 +1,7 @@
 """Removal of the Pauli measurements of a qubit pattern (roadmap Q4).
 
-A measurement whose angle is a multiple of ``π/2`` measures a Pauli. It maps a graph state to another graph
+A measurement whose angle is a multiple of ``π/2`` measures a Pauli (an angle with a free parameter never counts
+as one: the Pauli part is removed once, for every value of the parameters). It maps a graph state to another graph
 state, up to single-qubit Cliffords, which is computed here once and for all: the pattern that is left
 has only its other measurements, on fewer nodes, and ends in the same state. This is how the
 Clifford part of a computation is taken out of a measurement-based one (R. Raussendorf, D. E. Browne

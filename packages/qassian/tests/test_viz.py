@@ -32,6 +32,7 @@ from qassian.mbqc import (
     N,
     OpenGraph,
     Pattern,
+    QubitCircuit,
     find_cv_flow,
     find_qubit_flow,
     gadgets,
@@ -98,6 +99,7 @@ def every_qubit_operation() -> ir.Program:
         >> [op(name, 1) for name in ("qX", "qY", "qZ", "qH", "qS", "qSDG")]
         >> [op("qRX", 0, theta=0.2), op("qRY", 1, theta=0.4), op("qClifford", 2, index=7)]
         >> [op("qCZ", (0, 2)), op("qCX", (1, 0)), op("qSWAP", (1, 2))]
+        >> [op("qRZZ", (2, 0), theta=0.3), op("qCCX", (2, 0, 1))]
         >> [op("qDepolarizing", 0, p=0.1), op("qDephasing", 1, p=0.1), op("qAmplitudeDamping", 2, gamma=0.2)]
         >> op("qKraus", (0, 2), kraus=[np.eye(4)])
         >> op("qMeasure", 0, plane="XZ", angle=0.5, label="m")
@@ -159,6 +161,29 @@ class TestCircuit:
         for k, filled in ((0, [True, True]), (1, [True, False])):
             dots = [s for s in scene.owned_by(k) if isinstance(s, Circle)]
             assert [d.filled for d in dots] == filled and not any(isinstance(s, Rect) for s in scene.owned_by(k))
+
+    @pytest.mark.parametrize("style", viz.STYLES)
+    @pytest.mark.parametrize("name", ["CX", "qCX"])
+    @pytest.mark.parametrize("modes", [(0, 2), (2, 0)])
+    def test_cx_shows_its_control_and_its_target(self, modes, name, style):
+        """The dot of a CX is on its first mode, the control, and the ring on the second, whichever is above, in both
+        styles; the text marks them too, and leaves the wire in between unmarked."""
+        params = {"g": 0.5} if name == "CX" else {}
+        drawing = viz.draw(ir.Program(3, [op(name, modes, **params)]), style=style)
+        names = {s.y: int(s.text[1]) for s in drawing.scene.with_role("mode")}
+        dots = {s.filled: names[s.cy] for s in drawing.scene.owned_by(0) if isinstance(s, Circle)}
+        assert dots == {True: modes[0], False: modes[1]}
+        lines = drawing.text().splitlines()
+        assert [("●" in line, "⊕" in line) for line in lines] == [(k == modes[0], k == modes[1]) for k in range(3)]
+
+    def test_ccx_shows_its_controls_and_its_target(self):
+        """The ring of a CCX is on its third mode, here the middle wire, and the dots are on the two others."""
+        drawing = viz.draw(ir.Program(3, [op("qCCX", (2, 0, 1))]))
+        dots = sorted((s.cy, s.filled) for s in drawing.scene.owned_by(0) if isinstance(s, Circle))
+        assert [filled for _, filled in dots] == [True, False, True]
+        assert [("●" in line, "⊕" in line) for line in drawing.text().splitlines()] == [
+            (True, False), (False, True), (True, False),
+        ]  # fmt: skip
 
     @pytest.mark.parametrize("name", PROGRAMS)
     @pytest.mark.parametrize("style", viz.STYLES)
@@ -300,6 +325,7 @@ class TestCircuit:
             (op("Squeezed", 0, r=0.5), "sq(0.5)"),
             (op("S", 0, r=0.5, phi=0.1), "S(0.5, 0.1)"),
             (op("R", 0, theta=ir.Parameter("θ")), "R(θ)"),
+            (op("R", 0, theta=ir.Parameter("θ") / 3 - 0.12345), "R(0.333*θ - 0.123)"),
             (op("X", 0, s=2 * ir.ref("m")), "X(2*m)"),
             (op("BS", (0, 1), theta=math.pi / 4), "BS(0.785)"),
             (op("Interferometer", (0, 1), U=np.eye(2)), "U"),
@@ -463,6 +489,9 @@ class TestLogicalCircuit:
         assert viz.draw(c).text().splitlines()[0].startswith("c0 ")
         with pytest.raises(InputError, match="positions apply"):
             viz.draw(c, positions=[[0, 0], [1, 0]])
+        q = QubitCircuit(2, [op("qH", 1), op("qCX", (1, 0)), op("qRZ", 0, theta=ir.Parameter("t") / 2)])
+        assert viz.draw(q).svg() == viz.draw(q.to_program()).svg()
+        assert viz.draw(q).text().splitlines() == ["c0 ─────CX ⊕──RZ(0.5*t)", "c1 ──H──CX ●───────────"]
 
 
 class TestSteps:

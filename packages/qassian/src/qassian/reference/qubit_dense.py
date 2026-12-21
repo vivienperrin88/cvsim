@@ -33,9 +33,9 @@ def gate(name: str, **params: float) -> np.ndarray:
     ----------
     name
         ``I``, ``X``, ``Y``, ``Z``, ``H``, ``S``, ``SDG``, ``RX``, ``RY``, ``RZ``, ``CZ``, ``CX`` (first qubit the
-        control) or ``SWAP``.
+        control), ``SWAP``, ``RZZ`` or ``CCX`` (third qubit the target).
     **params
-        ``theta`` for the rotations.
+        ``theta`` for the rotations and ``RZZ``.
     """
     if name in _PAULI:
         return _PAULI[name]
@@ -53,6 +53,10 @@ def gate(name: str, **params: float) -> np.ndarray:
         return np.asarray(np.kron(_P0, _PAULI["I"]) + np.kron(_P1, _PAULI["X"]))
     if name == "SWAP":
         return np.asarray(sum(np.kron(_PAULI[p], _PAULI[p]) for p in "IXYZ")) / 2
+    if name == "RZZ":
+        return np.asarray(expm(-0.5j * params["theta"] * np.kron(_PAULI["Z"], _PAULI["Z"])))
+    if name == "CCX":  # I, plus X − I on the target when both controls are 1
+        return np.asarray(np.eye(8) + np.kron(np.kron(_P1, _P1), _PAULI["X"] - _PAULI["I"]))
     raise KeyError(name)
 
 

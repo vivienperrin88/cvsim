@@ -27,7 +27,8 @@ light orthogonal to $b$ is lost too.
 
 `qassian.ir`: `op(name, modes, component="", noise_kind="", label="", **params)` builds an
 operation from the registry `SPECS`; `Program(modes) >> op >> ...` builds an immutable program; `Parameter(name)`
-leaves a value free until `program.bind(...)`; `to_json` / `from_json` serialise.
+leaves a value free until `program.bind(...)`, and so does a
+combination such as `2 * t - u / 2 + 0.3`; `to_json` / `from_json` serialise.
 
 | Kind | Operations |
 | --- | --- |
